@@ -8,16 +8,33 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe search pages
+      - name: jina + uptodown probe
         run: |
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
           probe() {
             echo "=== $1"
-            code=$(curl -sSL -A "$UA" -H 'Accept-Language: en-US,en;q=0.9' --max-time 40 -o /tmp/r -w '%{http_code}' "$1" 2>/dev/null || echo 000)
+            code=$(curl -sSL -A "$UA" --max-time 60 -o /tmp/r -w '%{http_code}' "$1" 2>/dev/null || echo 000)
             echo "  http=$code size=$(stat -c%s /tmp/r 2>/dev/null || echo 0)"
-            grep -oiE '<title>[^<]*</title>' /tmp/r | head -2
-            grep -oiE 'href="[^"]*(weather)[^"]*"' /tmp/r | sort -u | head -12
+            head -c 500 /tmp/r; echo
+            grep -oiE 'href="[^"]*(weather|download)[^"]*"' /tmp/r | sort -u | head -10
           }
-          probe "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s=samsung+weather+watch"
-          probe "https://apkpure.com/search?q=samsung%20weather%20watch"
-          probe "https://apkpure.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather"
+          probe "https://r.jina.ai/https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/"
+          probe "https://en.uptodown.com/search/samsung%20weather%20watch"
+          probe "https://samsung-weather-watch-wear-os.en.uptodown.com/android"
+      - name: cloudscraper probe
+        run: |
+          python3 -m pip install -q cloudscraper 2>&1 | tail -2
+          python3 - <<'PY'
+          import cloudscraper, re
+          s = cloudscraper.create_scraper(browser={'browser':'chrome','platform':'windows','mobile':False})
+          for url in ["https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/",
+                      "https://apkpure.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather"]:
+              try:
+                  r = s.get(url, timeout=60)
+                  print("==", url, r.status_code, len(r.text))
+                  print(r.text[:300].replace("\n"," "))
+                  links = sorted(set(re.findall(r'href="(/apk/[^"]*weather[^"]*)"', r.text)))[:10]
+                  print("links:", links)
+              except Exception as e:
+                  print("ERR", url, e)
+          PY
