@@ -25,7 +25,8 @@ final class ModScheduler {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
             long interval = Math.max(1L, cfg.refreshMinutes) * 60_000L;
-            am.setRepeating(AlarmManager.RTC_WAKEUP,
+            // API 19+ setRepeating 本就不精确；显式用 setInexactRepeating 对齐系统批量唤醒策略
+            am.setInexactRepeating(AlarmManager.RTC_WAKEUP,
                     System.currentTimeMillis() + 1_000L, interval, pi);
         } catch (Throwable t) {
             Log.d(ModConfig.TAG, "schedule alarm failed: " + t);

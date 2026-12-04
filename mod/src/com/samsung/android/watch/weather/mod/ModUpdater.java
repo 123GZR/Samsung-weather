@@ -76,6 +76,9 @@ public final class ModUpdater {
             refresh.start();
         } catch (Throwable t) {
             Log.d(TAG, "mod updater failed: " + t);
+        } finally {
+            // 断点续排：本轮结束后无论成败都重排下一轮闹钟
+            ModScheduler.ensure(appCtx);
         }
     }
 

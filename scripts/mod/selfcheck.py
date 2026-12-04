@@ -22,13 +22,14 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
 AAPT = os.path.join(BUILD_TOOLS, "aapt")
 DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
 
-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.1.apk")
+DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.2.apk")
 DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
+
+MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
 
 REQUIRED_CLASSES = [
     "com/samsung/android/watch/weather/mod/ModUpdater",
     "com/samsung/android/watch/weather/mod/ModReceiver",
-    "com/samsung/android/watch/weather/mod/ModService",
     "com/samsung/android/watch/weather/mod/ModConfig",
     "com/samsung/android/watch/weather/mod/QWeatherClient",
     "com/samsung/android/watch/weather/mod/WearDtoBuilder",
@@ -92,6 +93,36 @@ def manifest_checks(manifest: str) -> None:
               f"permission missing: {perm}")
 
 
+def component_coverage_check(manifest: str) -> None:
+    """mod 代码里 Intent(ctx, X.class) 引用到的组件类，必须在 manifest 中声明。
+
+    防止「广播拉起未声明 Service / 组件」这类运行时静默失败复发。
+    """
+    with open(manifest, encoding="utf-8") as f:
+        manifest_text = f.read()
+    declared = set(re.findall(r'android:name="([^"]+)"', manifest_text))
+
+    refs = set()
+    src_root = os.path.join(ROOT, "mod/src")
+    intent_re = re.compile(
+        r"new\s+Intent\s*\([^;]*?([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\.class\)")
+    for dp, _, fns in os.walk(src_root):
+        for fn in fns:
+            if not fn.endswith(".java"):
+                continue
+            text = open(os.path.join(dp, fn), encoding="utf-8").read()
+            for simple in intent_re.findall(text):
+                fqn = simple if "." in simple else MOD_PACKAGE + "." + simple
+                refs.add(fqn)
+
+    if not refs:
+        print("PASS: no Intent component reference in mod source")
+        return
+    for fqn in sorted(refs):
+        check(fqn in declared, f"component declared in manifest: {fqn}",
+              f"component referenced in code but missing in manifest: {fqn}")
+
+
 def badging_checks(apk: str) -> None:
     if not os.path.exists(apk):
         return
@@ -123,6 +154,7 @@ def main() -> int:
     apk_checks(apk)
     print("== Manifest ==")
     manifest_checks(manifest)
+    component_coverage_check(manifest)
     print("== Badging ==")
     badging_checks(apk)
     print("== JSON key set ==")

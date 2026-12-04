@@ -63,21 +63,21 @@
 AlarmManager(每 N 分钟) / BOOT_COMPLETED / 网络恢复
         │
         ▼
-ModUpdateService.onStartCommand
+ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36 后台禁启 Service）
   1) ModConfig：host/key/lat/lon/name/tz   ← assets/mod/config.properties
-  2) QWeatherClient：
+  2) QWeatherClient（连接/读取超时 6s，三接口串行，首个失败即短路放弃本轮）：
        GET https://{host}/v7/weather/now?location={lon},{lat}&lang=zh&unit=m
        GET https://{host}/v7/weather/24h?...
        GET https://{host}/v7/weather/7d?...
        头：X-QW-Api-Key: {key}（同时带 key 查询参数，兼容两种鉴权）
-       失败：任一接口失败→本次放弃（不清库），下轮重试
+       响应按 Content-Encoding 手动 gzip 解压；失败：本轮放弃（不清库），下轮重试
   3) 组装 WearDto JSON（字段/单位/哨兵值严格按 docs/parts/model.md §7）
   4) GZIP → WearConverterKt.toWearDto(byte[])（反射，空 weathers 视为失败）
   5) 反射取 ModBridge.handler → 字段 b（X2/s）→ invoke(List, Continuation)
        Continuation 用「fire-and-forget」实现：resumeWith 只记日志，
        落库若挂起到 Room 调度器，由官方协程继续完成（不需要我们阻塞）
   6) 落库完成后 ≈1s：反射刷新 5 个 Complication + 对 3 个 Provider URI notifyChange
-  7) AlarmManager 排下一轮
+  7) 本轮结束（无论成败）ModScheduler.ensure() 重排下一轮；finally → PendingResult.finish()
 ```
 
 关键约定（来自三条逆向线，改动前必须回归核对）：
@@ -139,7 +139,9 @@ ModUpdateService.onStartCommand
 | 5 | Provider `notifyChange` 路径为兜底枚举 | 三个 authority（主 / dangerous / system）轮询 `weatherinfo`、`weatherinfo_hour`、`weatherinfo_daily`、`settings`；URI 路径未在包内源码闭环确认，真机阶段需对照 Provider 匹配规则校准。 |
 | 6 | Complication 刷新走反射 `Companion.create(...).requestUpdateAll()` | 5 个服务类全名取自 manifest；整段 try/catch，失败只记日志。 |
 | 7 | 配置默认值 | 默认坐标/城市/时区写在 `ModConfig` 与 `inject-config.sh`（佛山 113.12,23.02 / Asia/Shanghai / 60min），`local.properties` 的 `mod.default.*` 可覆盖。 |
-| 8 | §2 草案类名/数量与实现不同 | 实现为 9 个类：`ModConfig / QWeatherClient / WearDtoBuilder / ModBridge / ModCont / ModUpdater / ModReceiver / ModService / ModScheduler`；草案中的 `ModUpdateService` 拆为 `ModService` + `ModUpdater`。 |
+| 8 | 不引入 Service，Receiver 内 `goAsync()` 子线程执行 | targetSdk 36 后台广播禁启 Service，且未声明的 Service 会抛 `Unable to start service`；`ModReceiver.onReceive` 用 `PendingResult goAsync()` 拿约 10s 预算，子线程跑 `ModUpdater.run`，`finally` 中 `finish()`。实现为 8 个类：`ModConfig / QWeatherClient / WearDtoBuilder / ModBridge / ModCont / ModUpdater / ModReceiver / ModScheduler`（mod.2 起删除 `ModService`）。 |
+| 9 | 闹钟用 `setInexactRepeating` | API 19+ `setRepeating` 本就不精确；显式改用 `RTC_WAKEUP` 不精确重复，便于系统批量唤醒；每轮 `ModUpdater.run` 结束 `finally` 中再 `ensure()` 断点续排。 |
+| 10 | 取数超时压到 6s、首败短路 | 配合 `goAsync()` 10s 预算，connect/read 超时 6s；三接口串行，首个失败即抛异常放弃本轮，不再打后两个。 |
 
 ### 8.3 未完成 / 未验证项（不阻塞本轮交付）
 
@@ -147,4 +149,4 @@ ModUpdateService.onStartCommand
 - 未接入：AQI / PM10 / PM2.5、气象预警、生活指数文案、紫外线级别文案、日月相位文案；对应子实体按 model.md §7.5 填哨兵值 / 空串 / 0。
 - 内部图标 code 0~28 与天气现象的一一对应未闭环（model.md §6.2），`internalCode` 用 §6.3 兜底分组，真机截图后校准。
 - `ModUpdater.refreshIntent()` 为预留辅助方法，当前未被调用。
-- 静态自检覆盖：dex 类存在、manifest 项、包名/版本、JSON 键集合；未做字节码级反射签名校验（方法签名已逐条对照 smali）。
+- 静态自检覆盖：dex 类存在、manifest 项、mod 代码 Intent 引用组件均在 manifest 声明、包名/版本、JSON 键集合；未做字节码级反射签名校验（方法签名已逐条对照 smali）。

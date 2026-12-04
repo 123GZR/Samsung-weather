@@ -59,3 +59,17 @@
 - 官方类改动面：仅 2 个 smali 文件各 +1 行 `sput-object`（+注释），manifest 仅 standalone 与 receiver（见 `docs/artifact.md` §11.3）。
 - 未验证：运行时取数/落库/图标/独立联网表现（本轮无虚拟机、无真机，design.md §6 风险表）。
 - 断点复现命令见 `DEVELOPMENT.md` §5。
+- 注：mod.1 中的 `ModService` 拉起方式在 mod.2 中判定为缺陷并删除，见下条。
+
+## 2026-12-05 · 阶段 4 修复包 mod.2：删除 Service，Receiver 改 goAsync 线程
+
+### 缺陷与修复
+- **缺陷**：mod.1 的 `ModReceiver` 用 `startService(new Intent(ctx, ModService.class))` 拉起后台 Service；`ModService` 未在 manifest 声明，且 targetSdk 36 下后台广播禁启 Service，两处异常均被 try/catch 吞掉，链路静默不触发。
+- **修复**：删除 `ModService.java` 及全部引用；`ModReceiver.onReceive` 改 `goAsync()` + 子线程，线程内 `ModScheduler.ensure` → `ModUpdater.run`，`finally` 中 `PendingResult.finish()`。
+- `ModScheduler` 由 `setRepeating` 改 `setInexactRepeating(RTC_WAKEUP, ...)`；`ModUpdater.run` 在 `finally` 中 `ensure()` 断点续排。
+- `QWeatherClient` 连接/读取超时 10s → **6s**（配合 goAsync 约 10s 预算）；三接口串行，首个失败即短路，不再请求后两个。
+- `selfcheck.py`：类清单同步为 8 类；新增**组件覆盖断言**——mod 源码 `Intent(ctx, X.class)` 引用到的组件必须在 manifest 声明，否则 FAIL。
+
+### 验证结果
+- 产物 `build/Weather-1.1.30.60-mod.2.apk`，28,980,684 B，SHA-256 `10756b0694601b803b8a0463e4a43d7f5df38b1b47f6d7d64da0f050be32d493`；`apksigner verify` v3 通过；包名/versionCode 与原版一致；`classes4.dex` 25,116 B / mod 8 类；JSON 656 键 0 缺失 / 0 多余；组件覆盖断言 PASS。
+- mod.1 保留在 `build/` 便于对比回滚；官方类改动面未变（仍仅两行 `sput-object` + manifest receiver/standalone）。

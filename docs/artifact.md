@@ -271,3 +271,47 @@ $ unzip -l build/Weather-1.1.30.60-mod.1.apk | grep -E "classes.*dex|assets/mod"
 +     sput-object p0, Lcom/samsung/android/watch/weather/mod/ModBridge;->bus:Ljava/lang/Object;
 ```
 
+## 12. 2026-12-05 补记：阶段 4 修复包 mod.2（删除 Service，改 goAsync 线程）
+
+> mod.1 保留在 `build/` 便于对比回滚；**当前有效产物为 mod.2**。
+> 修复背景：mod.1 的 `ModReceiver` 用 `startService(ModService)` 拉起未在 manifest 声明的 Service，
+> 且 targetSdk 36 后台广播禁启 Service，异常被 try/catch 吞掉导致链路静默不触发。
+
+### 12.1 产物（`build/`，gitignore，不入库）
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `build/Weather-1.1.30.60-mod.2.apk` |
+| 文件大小 | **28,980,684 字节** |
+| SHA-256 | `10756b0694601b803b8a0463e4a43d7f5df38b1b47f6d7d64da0f050be32d493` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致） |
+| 新增 dex | `classes4.dex`（25,116 字节，mod 8 个类；无 Service 类） |
+| 签名 | 同 mod.1 自签 keystore；`apksigner verify` v3 scheme 通过 |
+
+### 12.2 复核命令与输出（实测）
+
+```bash
+$ sha256sum build/Weather-1.1.30.60-mod.2.apk
+10756b0694601b803b8a0463e4a43d7f5df38b1b47f6d7d64da0f050be32d493  build/Weather-1.1.30.60-mod.2.apk
+
+$ apksigner verify -v build/Weather-1.1.30.60-mod.2.apk
+Verifies
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+
+$ aapt dump badging build/Weather-1.1.30.60-mod.2.apk | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
+package: name='com.samsung.android.watch.weather' versionCode='113060000' versionName='1.1.30.60' ...
+sdkVersion:'30'
+targetSdkVersion:'36'
+native-code: 'armeabi-v7a'
+
+$ unzip -l build/Weather-1.1.30.60-mod.2.apk | grep -E "classes.*dex|assets/mod"
+  8725944  classes.dex
+  8199212  classes2.dex
+   418872  classes3.dex
+      191  assets/mod/config.properties
+    25116  classes4.dex
+```
+
+静态自检（`scripts/mod/selfcheck.py`，输出 `work/out/selfcheck-mod2.txt`）：mod 8 类齐全；manifest standalone/receiver/权限齐全；**新增组件覆盖断言**——mod 代码 `Intent(ctx, X.class)` 引用到的组件均在 manifest 声明；包名/versionCode 一致；JSON 656 键 0 缺失 / 0 多余。官方类改动面与 §11.3 相同（仍仅两行 `sput-object` + manifest receiver/standalone）。
+

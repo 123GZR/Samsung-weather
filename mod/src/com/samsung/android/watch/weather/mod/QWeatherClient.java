@@ -26,7 +26,7 @@ import java.util.zip.GZIPInputStream;
  */
 public final class QWeatherClient {
     private static final String TAG = ModConfig.TAG;
-    private static final int TIMEOUT_MS = 10_000;
+    private static final int TIMEOUT_MS = 6_000;
 
     private final ModConfig cfg;
 
