@@ -22,7 +22,8 @@ secrets/
 /android-sdk/
 /Android/
 
-# 日志与临时文件
+# 日志与临时文件（§10）
+.cache/
 *.log
 *.tmp
 *.bak

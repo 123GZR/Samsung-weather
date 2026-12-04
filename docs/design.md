@@ -119,3 +119,32 @@ ModUpdateService.onStartCommand
 - 阶段 4（本轮）：实现 §1–§3，产出可编译、可签名、含 mod dex 的 APK，并给出 `scripts/mod/selfcheck.py` 静态自检（JSON 字段对齐 `model.md`、dex 类存在、manifest 项齐全）。
 - 阶段 5（后续）：云电脑内虚拟机（需 `/dev/kvm`，见 `docs/vm-feasibility.md`）安装本 APK，抓 logcat 验证 §3 第 4/5 步。
 - 阶段 6（后续）：Galaxy Watch 4 Classic LTE 真机侧载与视角识别验收。
+
+## 8. 本轮实现偏离登记与未完成项（2026-12-05 阶段 4）
+
+### 8.1 实测补充事实（影响 QWeatherClient 实现）
+
+- **响应强制 gzip**：`/v7/weather/{now,24h,7d}` 即使不带 `Accept-Encoding`，服务端也回 `Content-Encoding: gzip`（首字节 0x8b）；`HttpURLConnection` 不自动解压，客户端必须按响应头用 `GZIPInputStream` 包一层再按 UTF-8 解析（`QWeatherClient.fetch`）。
+- **location 顺序**：经度在前、纬度在后（`location={lon},{lat}`，佛山 113.12,23.02 实测命中）。
+- **时间格式**：`obsTime` / `fxTime` 为带偏移的 ISO8601（如 `2026-12-05T00:25+08:00`），按 `OffsetDateTime` 解析为 epoch 毫秒；`fxDate` 拼当日 `T12:00` 取正午毫秒。
+
+### 8.2 与 §1–§3 草案的偏离（均已落地，列出备查）
+
+| # | 偏离 | 说明 / 依据 |
+| --- | --- | --- |
+| 1 | WearDto 的 `settings` / `profile` 置 `null` | 本轮定案（task A）；落库链中 settings/units 保存遇 null 跳过，profile 保存入参为 WearDto。 |
+| 2 | 保存方法反射名按 smali 实际取 `a`，`invoke` 为合成桥 | `X2.n`/`X2.l`/`X2.p` 真实保存方法名是 `a(WearSettingsDto/WearDto, Continuation)`；反射按 `invoke`→`a` 顺序尝试，避免依赖 jadx 重命名。 |
+| 3 | `providerName` 缺省 `"TWC"` | 与样例脚本的 `"QWeather"` 不同，按本轮定案；`hasIdx="1"`。 |
+| 4 | 风速公制直填 | `windSpeed` 按 km/h 直填 `Wind.speed`，未按 `SpeedUnits.MS(2)` 转 m/s；目标单位随手表设置，属 model.md §7.1 未确认项。 |
+| 5 | Provider `notifyChange` 路径为兜底枚举 | 三个 authority（主 / dangerous / system）轮询 `weatherinfo`、`weatherinfo_hour`、`weatherinfo_daily`、`settings`；URI 路径未在包内源码闭环确认，真机阶段需对照 Provider 匹配规则校准。 |
+| 6 | Complication 刷新走反射 `Companion.create(...).requestUpdateAll()` | 5 个服务类全名取自 manifest；整段 try/catch，失败只记日志。 |
+| 7 | 配置默认值 | 默认坐标/城市/时区写在 `ModConfig` 与 `inject-config.sh`（佛山 113.12,23.02 / Asia/Shanghai / 60min），`local.properties` 的 `mod.default.*` 可覆盖。 |
+| 8 | §2 草案类名/数量与实现不同 | 实现为 9 个类：`ModConfig / QWeatherClient / WearDtoBuilder / ModBridge / ModCont / ModUpdater / ModReceiver / ModService / ModScheduler`；草案中的 `ModUpdateService` 拆为 `ModService` + `ModUpdater`。 |
+
+### 8.3 未完成 / 未验证项（不阻塞本轮交付）
+
+- 运行时行为未验证：取数、`toWearDto` 解析、落库链触发、Complication/Provider 刷新、断网降级——本轮无虚拟机、无真机（§6 风险 6）。
+- 未接入：AQI / PM10 / PM2.5、气象预警、生活指数文案、紫外线级别文案、日月相位文案；对应子实体按 model.md §7.5 填哨兵值 / 空串 / 0。
+- 内部图标 code 0~28 与天气现象的一一对应未闭环（model.md §6.2），`internalCode` 用 §6.3 兜底分组，真机截图后校准。
+- `ModUpdater.refreshIntent()` 为预留辅助方法，当前未被调用。
+- 静态自检覆盖：dex 类存在、manifest 项、包名/版本、JSON 键集合；未做字节码级反射签名校验（方法签名已逐条对照 smali）。

@@ -207,3 +207,67 @@ jadx -d reverse/jadx --no-res work/Weather-1.1.30.60-original.apk     # 6033 类
 ```
 
 反编译产物全部位于 `reverse/`（gitignore，不入库），可用上述命令随时重建。
+
+## 11. 2026-12-05 补记：阶段 4 改造包 mod.1（可编译 + 可签名 + 静态自检）
+
+> 本轮只做静态验证：不装虚拟机、不装真机；运行时行为见 `docs/design.md` §6 风险表。
+> 复现命令与断点见 `DEVELOPMENT.md` §5；脚本幂等，重复执行不产生重复插入。
+
+### 11.1 产物（`build/`，gitignore，不入库）
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `build/Weather-1.1.30.60-mod.1.apk` |
+| 文件大小 | **28,980,684 字节**（约 27.64 MB） |
+| SHA-256 | `354c18e81d2d40371546e5dfd103b09a270e824fd01610eb88c3fecd4ed21870` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致） |
+| versionName / ABI | `1.1.30.60` / `armeabi-v7a` |
+| 新增 dex | `classes4.dex`（25,604 字节，mod 模块；stub 未打入） |
+| 签名 | 自签 `work/weather-mod.jks`（alias `weathermod`，口令不入库）；`apksigner verify` v3 scheme 通过 |
+
+### 11.2 复核命令与输出（实测）
+
+```bash
+$ sha256sum build/Weather-1.1.30.60-mod.1.apk
+354c18e81d2d40371546e5dfd103b09a270e824fd01610eb88c3fecd4ed21870  build/Weather-1.1.30.60-mod.1.apk
+
+$ apksigner verify -v build/Weather-1.1.30.60-mod.1.apk
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+
+$ aapt dump badging build/Weather-1.1.30.60-mod.1.apk | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
+package: name='com.samsung.android.watch.weather' versionCode='113060000' versionName='1.1.30.60' ...
+sdkVersion:'30'
+targetSdkVersion:'36'
+native-code: 'armeabi-v7a'
+
+$ unzip -l build/Weather-1.1.30.60-mod.1.apk | grep -E "classes.*dex|assets/mod"
+  8725944  classes.dex
+  8199212  classes2.dex
+   418872  classes3.dex
+      191  assets/mod/config.properties
+    25604  classes4.dex
+```
+
+静态自检（`scripts/mod/selfcheck.py`）结果：mod 9 个类全部存在于 `classes4.dex`；manifest `standalone=true`、`ModReceiver`、`RECEIVE_BOOT_COMPLETED`/`WAKE_LOCK` 齐全；包名/versionCode 与原版一致；JVM 生成的 WearDto JSON 与已校验样例键集合 0 缺失 / 0 多余（656 键）。输出落盘 `work/out/selfcheck.txt`、`work/out/check-keys.txt`。
+
+### 11.3 官方类改动面（diff 摘要）
+
+`reverse/apk-full`（原样）与 `reverse/apk-mod`（改造副本）smali 全量比对：仅 `B3/v.smali`、`A3/j.smali` 两个文件各多 1 行 `sput-object`（另加 1 行 `# [MOD]` 注释），`smali_classes2/3` 无改动；manifest 仅 standalone `false→true` 与新增 `ModReceiver` 声明。
+
+```diff
+# B3/v.smali（<init> 末尾 return-void 前）
++     # [MOD] register mod bridge instance (design.md §2)
++     sput-object p0, Lcom/samsung/android/watch/weather/mod/ModBridge;->handler:Ljava/lang/Object;
+
+# A3/j.smali（<init> 末尾 return-void 前）
++     # [MOD] register mod bridge instance (design.md §2)
++     sput-object p0, Lcom/samsung/android/watch/weather/mod/ModBridge;->bus:Ljava/lang/Object;
+```
+

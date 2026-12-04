@@ -60,6 +60,23 @@
   - 断点提交前缀：`checkpoint:` + 阶段名，例如 `checkpoint: 阶段4 首次重编译通过`
   - 一个断点必须包含：代码与脚本改动、当次产出的文档或日志、可复现的命令
   - 禁止长时间只在本地累积改动不推送
+
+### 5.1 已记录断点：阶段 4 mod.1（2026-12-05）
+
+- 改动：新增 `mod/`（mod Java 源码 + 协程桩）、`scripts/mod/` 全套脚本、`config/mod-config.example.properties`；官方 smali 仅两处 `sput-object` 打桩，manifest 仅 receiver + standalone。
+- 日志/产物：`build/Weather-1.1.30.60-mod.1.apk`（SHA-256 见 `docs/artifact.md` §11）；自检输出 `work/out/selfcheck.txt`、`work/out/check-keys.txt`、`work/out/verify-mod1.txt`。
+- 从零复现命令（脚本幂等，可重复执行）：
+
+  ```bash
+  bash scripts/mod/inject-config.sh \
+   && bash scripts/mod/patch-smali.py \
+   && bash scripts/mod/patch-manifest.py \
+   && bash scripts/mod/build-mod-dex.sh \
+   && bash scripts/mod/build-mod-apk.sh \
+  && python3 scripts/mod/selfcheck.py
+  ```
+
+- 凭据：`local.properties` 不入库；`config.properties` 明文入包但不进 git；仓库内 grep 不到真实 key/host。
 - 提交信息：`<type>(<scope>): <subject>`
   - type：feat / fix / refactor / build / docs / test / chore / checkpoint
   - scope：reverse / smali / ui / net / build / vm / test

@@ -41,3 +41,21 @@
 - 签名证书：CN=Samsung Weather Mod，SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`（自签，用于自用安装）。
 - 复现：`bash scripts/make-keystore.sh && bash scripts/build.sh reverse/apk-mod build/Weather-1.1.30.60-mod.0.apk`
 - 备注：当前产物只是「原样重打包」，功能与原版一致，作为改造基线。
+
+## 2026-12-05 · 阶段 4：QWeather 自取数 → 官方 DTO → 官方落库（静态自检通过）
+
+### 新增模块（`mod/`，独立 `classes4.dex` 注入）
+- `com.samsung.android.watch.weather.mod` 包：`ModConfig`（assets 配置读取 + 默认回退）、`QWeatherClient`（now/24h/7d，10s 超时，按 `Content-Encoding: gzip` 手动解压，`location={lon},{lat}`，`X-QW-Api-Key` 头 + `key` 参数双鉴权）、`WearDtoBuilder`（按 model.md §7 组装 WearDto JSON）、`ModBridge`（smali 打桩登记 handler/bus）、`ModCont`（fire-and-forget 协程 Continuation）、`ModUpdater`（取数→toWearDto→反射落库链→刷新 Complication/Provider）、`ModReceiver`/`ModService`/`ModScheduler`（开机/替换/网络恢复/周期闹钟）。
+- 协程桩 `mod/stubs/`（`M4.d/M4.i/O4.a/O4.c` 最小声明）仅参与编译，**不打入 dex**。
+
+### 反射落库链（字段名来自 smali，非 jadx 重命名）
+- 顺序照 `B3/u.java`：settings(空跳过) → weathers(`b:X2.s.invoke`) → profile(`d:X2.l`) → units(空跳过) → `f:RestoreAutoRefresh.invoke` → `i:DataSyncManager.sync(WEAR_DATA_RECEIVED, null, cont)`；每个调用独立 try/catch，单点失败不阻断其它。
+
+### 脚本（`scripts/mod/`，全部幂等）
+- `inject-config.sh`：`local.properties` → `reverse/apk-mod/assets/mod/config.properties`（明文入包，目录 gitignore）；`patch-smali.py`：两处 `sput-object` 打桩；`patch-manifest.py`：receiver + 权限 + standalone=true；`build-mod-dex.sh`：javac → d8 → `classes4.dex`；`build-mod-apk.sh`：重编译 → 注入 dex → zipalign → 签名；`gen-payload-jvm.sh`：JVM 侧复用同一 Builder 生成 `work/out/wear-dto-jvm.json`；`check-keys.py` / `selfcheck.py`：键集合与包内静态自检。
+
+### 验证结果
+- 产物 `build/Weather-1.1.30.60-mod.1.apk`，28,980,684 B，SHA-256 `354c18e81d2d40371546e5dfd103b09a270e824fd01610eb88c3fecd4ed21870`；`apksigner verify` v3 通过；包名/versionCode 与原版一致；`classes4.dex` 含 mod 9 类；WearDto JSON 656 键与样例 0 缺失 / 0 多余。
+- 官方类改动面：仅 2 个 smali 文件各 +1 行 `sput-object`（+注释），manifest 仅 standalone 与 receiver（见 `docs/artifact.md` §11.3）。
+- 未验证：运行时取数/落库/图标/独立联网表现（本轮无虚拟机、无真机，design.md §6 风险表）。
+- 断点复现命令见 `DEVELOPMENT.md` §5。
