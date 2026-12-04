@@ -56,11 +56,11 @@ def main():
             m = re.search(r'-(\d+)-(\d+)-(\d+)-(\d+)-release', u)
             return tuple(int(x) for x in m.groups()) if m else (0, 0, 0, 0)
 
-        target = rel[0] if not args.version else None
+        target = None
         for u in rel:
             if args.version and args.version in u.replace("-", "."):
                 target = u
-        target = target or rel[0]
+        target = target or max(rel, key=vkey)
         log("chosen release page:", target)
 
         base = "https://www.apkmirror.com"
@@ -69,15 +69,7 @@ def main():
         log("release page title:", page.title())
         page.screenshot(path="release-page.png")
 
-        dl = page.query_selector('a[href*="/download/"]')
-        if not dl:
-            log("!! no /download/ link"); log(page.inner_text("body")[:1200]); sys.exit(3)
-        href = dl.get_attribute("href")
-        log("=> download page:", href)
-        page.goto(base + href if href.startswith("/") else href, wait_until="domcontentloaded", timeout=90000)
-        wait_cloudflare(page)
-        log("download page title:", page.title())
-        page.screenshot(path="download-page.png")
+        SEL = 'a[href*="download.php"], a[href*="/download/"], a.downloadButton, a[rel="nofollow"][href*="download"]'
 
         def grab_zip(resp, tag):
             try:
@@ -91,33 +83,51 @@ def main():
                 return True
             return False
 
-        # 下载页通常有两个入口：第一个是带 key 的 download.php
-        anchors = page.query_selector_all('a[href*="download.php"]')
-        log("download.php anchors:", len(anchors))
-        for a in anchors[:6]:
+        anchors = page.query_selector_all(SEL)
+        log("download anchors on release page:", len(anchors))
+        for a in anchors[:8]:
             log("   ", (a.get_attribute("href") or "")[:140], "|", (a.inner_text() or "").strip()[:30])
-        if not anchors:
-            log(page.content()[:1500]); sys.exit(4)
 
+        queue = []
         for a in anchors:
             u = a.get_attribute("href")
+            if not u:
+                continue
             u = base + u if u.startswith("/") else u
+            if u not in queue:
+                queue.append(u)
+
+        visited = set()
+        depth = 0
+        while queue and depth < 4:
+            u = queue.pop(0)
+            if u in visited:
+                continue
+            visited.add(u)
+            log("=> GET", u[:160])
             r = ctx.request.get(u, headers={"Referer": page.url})
-            if grab_zip(r, "  fetch"):
+            if grab_zip(r, "   resp"):
                 return
-            # 若返回的是中间页，再从中间页抓一次按钮链接
             try:
                 page.goto(u, wait_until="domcontentloaded", timeout=60000)
-            except Exception:
-                continue
-            wait_cloudflare(page, 20)
-            page.screenshot(path="hop-page.png")
-            for b in page.query_selector_all('a[href*="download.php"]')[:4]:
+            except Exception as e:
+                log("   goto err", str(e)[:120]); continue
+            wait_cloudflare(page, 25)
+            log("   page title:", page.title())
+            page.screenshot(path="hop-%d.png" % depth)
+            newc = 0
+            for b in page.query_selector_all(SEL):
                 u2 = b.get_attribute("href")
+                if not u2:
+                    continue
                 u2 = base + u2 if u2.startswith("/") else u2
-                r2 = ctx.request.get(u2, headers={"Referer": page.url})
-                if grab_zip(r2, "  fetch2"):
-                    return
+                txt = (b.inner_text() or "").strip()
+                log("   link:", u2[:140], "|", txt[:30])
+                if u2 not in visited and u2 not in queue:
+                    queue.append(u2); newc += 1
+            if newc == 0:
+                log(page.inner_text("body")[:800])
+            depth += 1
 
         log("!! failed to obtain apk")
         sys.exit(5)
