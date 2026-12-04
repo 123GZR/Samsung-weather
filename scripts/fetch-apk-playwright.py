@@ -83,6 +83,11 @@ def main():
                 return True
             return False
 
+        raw = page.content()
+        log("html len:", len(raw))
+        log("download.php hits:", sorted(set(re.findall(r'download\.php[^"\' <>]*', raw)))[:8])
+        log("variant hints:", sorted(set(re.findall(r'(?:href|data-url)="([^"]*download[^"]*)"', raw)))[:12])
+        log("anchor classes w/ download:", [ (a.get_attribute('class') or '') for a in page.query_selector_all('a') if 'download' in ((a.get_attribute('class') or '') + (a.get_attribute('href') or '')).lower()][:8])
         anchors = page.query_selector_all(SEL)
         log("download anchors on release page:", len(anchors))
         for a in anchors[:8]:
@@ -92,6 +97,8 @@ def main():
         for a in anchors:
             u = a.get_attribute("href")
             if not u:
+                continue
+            if u.startswith("#"):
                 continue
             u = base + u if u.startswith("/") else u
             if u not in queue:
