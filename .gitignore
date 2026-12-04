@@ -1,0 +1,30 @@
+# ===== Samsung-weather .gitignore =====
+# 依据 DEVELOPMENT.md §5 / §7 / §10 / §12
+
+# 反编译 / 构建 / 原始件（§7、§10）
+/work/
+/reverse/
+/build/
+
+# 产物与密钥（§5、§12）
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+local.properties
+secrets/
+*.key
+*.pem
+
+# 本地工具链 / SDK（不入库）
+/tools/
+/android-sdk/
+/Android/
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
