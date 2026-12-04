@@ -1,0 +1,121 @@
+# 改造设计：脱离手机、自行联网取数（QWeather）
+
+> 基准 APK：`Weather-1.1.30.60`（versionCode 113060000），来源与哈希见 `docs/artifact.md` §10。
+> 本文是**实施依据**，每条结论都给出可复核的代码/资源位置；标注「未验证」= 本轮无虚拟机/真机，无法运行时确认。
+> 上游输入：`docs/parts/model.md`（DTO 与字段映射）、`docs/parts/ui.md`（读取与刷新路径）、`docs/parts/datalink.md`（数据链路，若未回收则以本文 §3 证据为准）。
+
+## 1. 结论：改造落点
+
+**在 `com.samsung.android.watch.weather.mod` 包内新增一个自包含的「QWeather 取数 → 官方 DTO → 官方落库」模块，作为独立 dex 注入 APK，并在唯一一处 smali 打桩把官方 DI 实例交给它。**
+
+选择理由（三条候选路线对比）：
+
+| 路线 | 做法 | 判定 |
+| --- | --- | --- |
+| A. 替换 `WeatherRemoteDataSourceImpl` 的 HTTP 实现 | 让官方远端数据源改报 QWeather | **放弃**：该实现绑定 `WeatherNetworkInsideApi` + `SecureLinkProvider`（三星账号/安全链接鉴权）与整套 `converter/{brief,common,forecast,observation,search,theme,unit,weather}`，报文模型是三星私有格式，改造面与回归风险远大于收益 |
+| B. 直接写 Room / ContentProvider | 用 `ContentValues` 落到 `weather_info` 等表 | **放弃**：列名分散在数十个 `@Entity/@ColumnInfo`，主 Provider 另有调用方签名白名单（`SignatureCheckContentProvider`/`CheckCallerUid`）；且需自行构造 `Weather` 实体，图标/单位换算要全量复刻 |
+| **C. 复用官方「手机下行报文」落库链** | 生成与手机同构的 `WearDto` JSON → 官方 Moshi 解析 → 官方 `SaveDeliveredWeatherData` 落库 | **采用**：落库、实体构造、图标/单位换算全部走官方代码，我们只负责「把 QWeather 变成 WearDto JSON」 |
+
+路线 C 的官方链路证据：
+
+| 环节 | 证据 |
+| --- | --- |
+| 报文总包 | `reverse/jadx/sources/X2/s.java`（`SaveDeliveredWeatherData`）：入参 `List<WearWeatherDto>`，内部 `WearConverterKt.toWeather(dto)` → `ReplaceWeatherDirectly.invoke2(list)` → 再 `a(list)`（widget/预览） |
+| DTO 解析 | `smali_classes2/.../wear/service/converter/WearConverterKt.smali:595` `.method public static final toWearDto([B)Lcom/.../WearDto;`（入参为 **GZIP 字节**，内部 Moshi 解析，失败时返回空 `WearDto`） |
+| 官方装配点 | `smali/B3/v.smali`：字段 `b:LX2/s;`（SaveDeliveredWeatherData）、`h:Lcom/.../DeviceProfile;`、`i:Lcom/.../DataSyncManager;`；构造见 `s3/h0.java:1014` |
+| 官方业务编排 | `reverse/jadx/sources/B3/u.java`：`if (deviceProfile.isStandAlone()) skip save` → 否则保存 settings/weathers/profile/units/默认 tile/预览，最后 `RestoreAutoRefresh` + `DataSyncManager.sync(WEAR_DATA_RECEIVED)` |
+| 「非 standalone」的判定 | `reverse/jadx/sources/R2/g.java` + `R2/c.java`：`isStandAlone = (DataStore 键 "mode" == 1) && !kidsMode && !detachMode`。正常与手机配对的手表 `mode != 1`，所以**走官方落库链不会被 standalone 门禁挡住**（未验证：需真机确认 mode 值） |
+| 读侧自动刷新 | `docs/parts/ui.md` §6.1：详情页/主列表/Tile 由 Room Flow 自动刷新；**Complication 不自动**，需补一次 `requestUpdateAll` |
+
+## 2. 注入方式：新增 dex + 单点 smali 打桩
+
+不重写官方类，只做两件事：
+
+1. **新增一个 dex**（`classes4.dex`，由 `scripts/mod/build-mod-dex.sh` 生成），包内只有 4 个类：
+   - `ModBridge`：静态持有官方对象（`handler` = `B3.v` 实例、`bus` = `A3.j` 实例）。
+   - `ModConfig`：读 `assets/mod/config.properties`（host / key / 默认坐标 / 刷新间隔）。
+   - `QWeatherClient`：HTTP 取 now/24h/7d，产出 `WearDto` JSON（UTF-8）→ GZIP。
+   - `ModUpdateService` / `ModReceiver`：入口（阿尔arm 周期 + BOOT_COMPLETED + 网络变化）与落库动作。
+2. **两处 smali 打桩**（每处 1 行 `sput-object`）：
+   - `smali/B3/v.smali` 的 `<init>` 在 `return-void` 前插入 `sput-object p0, Lcom/samsung/android/watch/weather/mod/ModBridge;->handler:Ljava/lang/Object;`
+   - `smali/A3/j.smali` 的 `<init>` 同法插入 `...->bus:Ljava/lang/Object;`
+   - 语义：官方 DI 构造这两个单例时把它们登记给我们的模块，后续所有调用通过对 `Object` 反射完成（jedax 字段名 `b`/`h`/`i` 与 smali 一致，见 §1 表）。
+
+> 之所以不用「构造 `App`→组件→取 Provider」：`s3/h0` 只暴露 `get()/a()/b()`，没有强类型 getter；反射整棵组件树比登记两个实例脆弱得多。
+
+`AndroidManifest.xml` 需追加（`reverse/apk-mod/AndroidManifest.xml`）：
+
+```xml
+<receiver android:name="com.samsung.android.watch.weather.mod.ModReceiver" android:exported="false">
+  <intent-filter>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+    <action android:name="android.net.conn.CONNECTIVITY_CHANGE"/>
+    <action android:name="com.samsung.android.watch.weather.mod.ACTION_REFRESH"/>
+  </intent-filter>
+</receiver>
+```
+并补 `RECEIVE_BOOT_COMPLETED`、`WAKE_LOCK`（`INTERNET`/`ACCESS_NETWORK_STATE` 原包已有），把 `com.google.android.wearable.standalone` 由 `0` 改为 `1`（原包声明见 `docs/parts/ui.md` §5.1）。
+
+## 3. 数据流
+
+```
+AlarmManager(每 N 分钟) / BOOT_COMPLETED / 网络恢复
+        │
+        ▼
+ModUpdateService.onStartCommand
+  1) ModConfig：host/key/lat/lon/name/tz   ← assets/mod/config.properties
+  2) QWeatherClient：
+       GET https://{host}/v7/weather/now?location={lon},{lat}&lang=zh&unit=m
+       GET https://{host}/v7/weather/24h?...
+       GET https://{host}/v7/weather/7d?...
+       头：X-QW-Api-Key: {key}（同时带 key 查询参数，兼容两种鉴权）
+       失败：任一接口失败→本次放弃（不清库），下轮重试
+  3) 组装 WearDto JSON（字段/单位/哨兵值严格按 docs/parts/model.md §7）
+  4) GZIP → WearConverterKt.toWearDto(byte[])（反射，空 weathers 视为失败）
+  5) 反射取 ModBridge.handler → 字段 b（X2/s）→ invoke(List, Continuation)
+       Continuation 用「fire-and-forget」实现：resumeWith 只记日志，
+       落库若挂起到 Room 调度器，由官方协程继续完成（不需要我们阻塞）
+  6) 落库完成后 ≈1s：反射刷新 5 个 Complication + 对 3 个 Provider URI notifyChange
+  7) AlarmManager 排下一轮
+```
+
+关键约定（来自三条逆向线，改动前必须回归核对）：
+
+- 时间字段一律 **epoch 毫秒**；`updateTime` 用于过期判断（`docs/parts/model.md` §1）。
+- 温度 `float` ℃，缺值哨兵 `999.0f`；单位枚举见 `model.md` §5.1（摄氏=1、风速 MS=2、气压 HPA=2、降水 mm=0）。
+- `providerName` 缺省 `"TWC"`、`hasIdx` 缺省 `"1"`、预警/洞察放空数组、`forecastChange` 用默认空对象。
+- 图标：`condition.externalCode` 保留 QWeather 原始 `icon`（便于追溯），`internalCode` 用 `model.md` §6.3 的兜底分组，`iconNum` 填 `-1` 让官方 `AssignIconNum`/`WeatherIconConverter` 按 code+昼夜换算。
+
+## 4. 配置与凭据
+
+- 明文配置放 **`assets/mod/config.properties`**（不进 git：`reverse/` 整个目录已 gitignore），由 `scripts/mod/inject-config.sh` 从 `local.properties` 的 `qweather.api.key` / `qweather.api.host` 生成；坐标默认值同样写在 `local.properties`（`mod.default.lat/lon/name/tz`）。
+- 仓库只留 `config/mod-config.example.properties`（占位值），说明字段含义。
+- **偏离登记**：`DEVELOPMENT.md` §3 要求「禁止硬编码，经 BuildConfig 或配置文件读取」。本项目无 Gradle 构建，`BuildConfig` 不可用，故选「assets 配置文件」。代价：Key 以明文存在于 APK 内，任何拿到 APK 的人可提取；缓解：使用**受限 Key**（QWeather 控制台可绑定域名/限额），并记录轮换方式。
+- 文档正文与 git 历史**不写真实 Key**。
+
+## 5. UI / 刷新联动
+
+| 出口 | 是否需要额外动作 | 依据 |
+| --- | --- | --- |
+| 详情页、主列表 | 否（Room Flow 自动） | `ui.md` §6.1 |
+| 3 个 Tile | 否（订阅 Flow 后 `requestUpdate`） | `ui.md` §6.1 |
+| 5 个 Complication | **是**：`ComplicationDataSourceUpdateRequester.requestUpdateAll()` | `ui.md` §6.2 |
+| Provider 读者（表盘/系统卡片） | **是**：补 `ContentResolver.notifyChange(uri, null)`（原包缺失） | `ui.md` §6.1/§6.3 |
+
+## 6. 风险与未验证项
+
+| # | 风险 | 说明 / 缓解 |
+| --- | --- | --- |
+| 1 | `isStandAlone()` 真机取值未知 | 若为 true，官方落库链会被门禁跳过。缓解：若真机命中，改为直接调用 `ModBridge.handler.b` 并自行补 `SaveWeatherPreviewData`/`RestoreAutoRefresh`（已留出反射入口） |
+| 2 | 官方自动刷新可能用三星远端覆盖我们的数据 | 无手机/无账号时三星远端应失败并保留本地；需真机观察。缓解：`ModReceiver` 每轮重写一遍 |
+| 3 | 内部天气 code 0~28 的语义未在本包内闭环 | 图标可能不准（非阻断）。缓解：先按 `model.md` §6.3 兜底，真机截图后校准 |
+| 4 | `SPDE.build.signature` 与重签不匹配 | 包内无校验代码（`ui.md` §5.3），但系统侧未知；已在阶段 5/6 验证清单 |
+| 5 | Provider 写权限 `signature|privileged` | 我们作为同 UID 内部调用，权限自查通过；真机再确认 |
+| 6 | 无虚拟机、无真机 | 本轮只做「可编译 + 可签名 + 静态自检」；运行时行为标注未验证 |
+
+## 7. 阶段落点
+
+- 阶段 4（本轮）：实现 §1–§3，产出可编译、可签名、含 mod dex 的 APK，并给出 `scripts/mod/selfcheck.py` 静态自检（JSON 字段对齐 `model.md`、dex 类存在、manifest 项齐全）。
+- 阶段 5（后续）：云电脑内虚拟机（需 `/dev/kvm`，见 `docs/vm-feasibility.md`）安装本 APK，抓 logcat 验证 §3 第 4/5 步。
+- 阶段 6（后续）：Galaxy Watch 4 Classic LTE 真机侧载与视角识别验收。
