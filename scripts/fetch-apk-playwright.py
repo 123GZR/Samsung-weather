@@ -114,56 +114,52 @@ def main():
 
         raw = page.content()
         log("html len:", len(raw))
-        log("download.php hits:", sorted(set(re.findall(r'download\.php[^"\' <>]*', raw)))[:8])
-        log("variant hints:", sorted(set(re.findall(r'(?:href|data-url)="([^"]*download[^"]*)"', raw)))[:12])
-        log("anchor classes w/ download:", [ (a.get_attribute('class') or '') for a in page.query_selector_all('a') if 'download' in ((a.get_attribute('class') or '') + (a.get_attribute('href') or '')).lower()][:8])
-        anchors = page.query_selector_all(SEL)
-        log("download anchors on release page:", len(anchors))
-        for a in anchors[:8]:
-            log("   ", (a.get_attribute("href") or "")[:140], "|", (a.inner_text() or "").strip()[:30])
 
-        queue = []
-        for a in anchors:
-            u = a.get_attribute("href")
-            if not u:
-                continue
-            if u.startswith("#"):
-                continue
-            u = base + u if u.startswith("/") else u
-            if u not in queue:
-                queue.append(u)
+        # 1) release 页 → 变体下载页（...-android-apk-download/）
+        variants = sorted(set(re.findall(r'href="([^"]*-android-apk-download/)"', raw)))
+        log("variant pages:", variants[:5])
+        if not variants:
+            log("!! no variant page"); log(page.inner_text("body")[:800]); sys.exit(4)
 
-        visited = set()
-        depth = 0
-        while queue and depth < 4:
-            u = queue.pop(0)
-            if u in visited:
-                continue
-            visited.add(u)
-            log("=> GET", u[:160])
-            r = ctx.request.get(u, headers={"Referer": page.url})
-            if grab_zip(r, "   resp"):
-                return
+        def grab_zip(resp, tag):
             try:
-                page.goto(u, wait_until="domcontentloaded", timeout=60000)
+                body = resp.body()
             except Exception as e:
-                log("   goto err", str(e)[:120]); continue
-            wait_cloudflare(page, 25)
-            log("   page title:", page.title())
-            page.screenshot(path="hop-%d.png" % depth)
-            newc = 0
-            for b in page.query_selector_all(SEL):
-                u2 = b.get_attribute("href")
-                if not u2:
-                    continue
-                u2 = base + u2 if u2.startswith("/") else u2
-                txt = (b.inner_text() or "").strip()
-                log("   link:", u2[:140], "|", txt[:30])
-                if u2 not in visited and u2 not in queue:
-                    queue.append(u2); newc += 1
-            if newc == 0:
-                log(page.inner_text("body")[:800])
-            depth += 1
+                log(tag, "body error", e); return False
+            log(tag, "status", resp.status, resp.headers.get("content-type"), len(body))
+            if body[:2] == b"PK" and len(body) > 1_000_000:
+                open(args.out, "wb").write(body)
+                log("SAVED", args.out, len(body))
+                return True
+            return False
+
+        for v in variants[:3]:
+            vurl = base + v if v.startswith("/") else v
+            if not goto_robust(page, vurl):
+                log("   variant page CF blocked, skip")
+                continue
+            log("   variant page:", page.title())
+            page.screenshot(path="variant-page.png")
+            html = page.content()
+            keys = sorted(set(re.findall(r'href="([^"]*download\.php\?[^"]*)"', html)))
+            log("   download.php links:", [k[:120] for k in keys[:4]])
+            for k in keys:
+                kurl = base + k.replace("&amp;", "&") if k.startswith("/") else k.replace("&amp;", "&")
+                r = ctx.request.get(kurl, headers={"Referer": page.url})
+                if grab_zip(r, "   resp"):
+                    return
+                # 中间确认页再抓一次
+                try:
+                    page.goto(kurl, wait_until="domcontentloaded", timeout=60000)
+                    wait_cloudflare(page, 20)
+                    html2 = page.content()
+                    keys2 = sorted(set(re.findall(r'href="([^"]*download\.php\?[^"]*)"', html2)))
+                    for k2 in keys2[:3]:
+                        k2u = base + k2.replace("&amp;", "&") if k2.startswith("/") else k2.replace("&amp;", "&")
+                        if grab_zip(ctx.request.get(k2u, headers={"Referer": page.url}), "   resp2"):
+                            return
+                except Exception as e:
+                    log("   hop err", str(e)[:100])
 
         log("!! failed to obtain apk")
         sys.exit(5)
