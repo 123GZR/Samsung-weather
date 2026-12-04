@@ -1,0 +1,400 @@
+# 天气组件模型与字段映射分析（1.1.30.60）
+
+> 只读分析：未改代码、未编译、未提交 git。源码：`reverse/jadx/sources/`（jadx Java）、`reverse/apk/smali*/`（smali）。
+> 凭据仅存于 `local.properties`（键 `qweather.api.key` / `qweather.api.host`），本文不记录其值。
+> 路径简写：`JADX = reverse/jadx/sources/com/samsung/android/weather/`；行号为 jadx 文件内行号。「未确认」= 本 APK 内无定论，需联调/设备核对。
+
+## 1. 结论速览
+
+- 最外层报文是 **`WearMessageDto`**（三字符串字段 `msgType`/`dataType`/`value`）；天气本体是 **`WearDto`**，其 `weathers: [WearWeatherDto]` 为核心数据。证据：`WearMessageDto.java:17-19`、`WearDto.java:17-20`。
+- `WearDto` 传输前 **GZIP 压缩**，接收侧 `decompress` 后再用 Moshi 解析。证据：`WearConverterKt.java:55-89,141-144,203-213`。
+- 时间字段全部为 **epoch 毫秒**（非秒/非字符串）：转换代码用 `updateTime + 3600000`（1 小时毫秒）做过期偏移；本地库默认值 `System.currentTimeMillis()`。证据：`WearConverterKt.java:179-180`、`data/source/local/converter/DbToWeatherExtKt.java:224`。
+- 温度在实体内为 `float`（℃ 基准）；风/湿度/气压/能见度/降水封装在 `LifeIndex` 子实体；单位由 `WearUnitsDto` 整型枚举表示。
+- 图标走「**内部 code → 图标索引**」两级映射：`Condition` 有 `externalCode/internalCode/expansionCode/iconNum`；最终图标由 `WeatherIconConverter` 按 code+昼夜换算，内部 code 取值域约 **-1~28**（§6）。
+- QWeather `icon`（100~999）与 App 内部 code **不是同一套编码**，必须新增映射层；本 APK 未内置 QWeather 映射表，§6.3 给临时兜底分组。
+
+## 2. 报文封装与链路
+
+### 2.1 监听入口
+
+`JADX/../watch/weather/service/WeatherWearableListenerService.java:98-136`：路径 `R.string.weather_path_message` → 按 `WearMessageDto` 解析整包（L106-108）；路径 `R.string.weather_path_noti_message` → 按 `WearNotiDto` 解析（L122-125）。路径字面量编译进 `resources.arsc`，反编译资源未直接取到，**路径字面量未确认**（`R.string` 常量见 `smali/F2/e.smali:1575-1583`）。
+
+### 2.2 消息类型常量（`JADX/wear/service/WeatherWearConstant.java`）
+
+| 常量组 | 取值 | 证据 |
+| --- | --- | --- |
+| `MessageType` | `REQUEST`、`SET` | L97-98 |
+| `DataType` | `weather_message_fetch/refresh/detail/locations/settings/standalone/remote/mobile_condition/ping/error/...`（21 个，L19-39） | L19-39 |
+| `MapKey` | `weather_dto`、`weather_noti_dto` | L77-78 |
+| `NotificationTypeValue` | `NONE=0, ADD=1, REMOVE=2, ADD_FORECAST_CHANGE=3, REMOVE_FORECAST_CHANGE=4` | L114-130 |
+
+> `msgType` 对应 `MessageType`，`dataType` 对应 `DataType`；哪条 `dataType` 携带 `WearDto` 由手机端发送逻辑决定（本手表 APK 仅见接收/总线分发），**发送侧赋值未确认**。
+
+### 2.3 压缩与反序列化
+
+- `compress(String)`：UTF-8 → `GZIPOutputStream` 字节（`WearConverterKt.java:55-75`）；`decompress(byte[])`：`GZIPInputStream` → UTF-8 串（L77-89）。
+- `toWearDto(byte[])`：`decompress` 后 `moshi.fromJson(WearDto.class)`；异常时返回全默认空 `WearDto`（L141-159）。
+- 实体互转：`toWearWeatherDto(Weather)` 拷贝各观测列表；`toWeather(WearWeatherDto)` 回填 `expireTime`（L170-201）。
+
+## 3. DTO 层字段清单（`JADX/wear/service/model/`）
+
+> 可空性依据 Moshi 适配器：抛 `f.m(...)`=非空；`nullableXxxAdapter`=可空。
+
+### 3.1 `WearMessageDto`（外层信封）
+
+证据：`WearMessageDto.java:17-28`；适配器 `WearMessageDtoJsonAdapter.java:25,101-106`。
+
+| JSON 字段 | 类型 | 可空 | 说明 |
+| --- | --- | --- | --- |
+| `msgType` | String | 非空 | 消息类型（`REQUEST`/`SET`） |
+| `dataType` | String | 非空 | 数据类型（`DataType` 之一） |
+| `value` | String | 非空 | 载荷；天气场景为 GZIP 后的 `WearDto` JSON（§2.3） |
+
+### 3.2 `WearDto`（天气总包）
+
+证据：`WearDto.java:17-20,107-113`；适配器 `WearDtoJsonAdapter.java:31,103-110`。
+
+| JSON 字段 | 类型 | 可空 | 说明 |
+| --- | --- | --- | --- |
+| `weathers` | `List<WearWeatherDto>` | 非空 | 各地点天气列表（单地点长度 1） |
+| `settings` | `WearSettingsDto` | 可空 | 设备/单位/协议设置 |
+| `profile` | `WearProfileDto` | 可空 | 设备能力与机型信息 |
+| `timeStamp` | long | 非空 | 报文时间戳，epoch 毫秒 |
+
+### 3.3 `WearWeatherDto`（单地点天气）
+
+证据：`WearWeatherDto.java:25-33,35-54`；适配器 `WearWeatherDtoJsonAdapter.java:40,181-198`。
+
+| JSON 字段 | 类型 | 可空 | 说明 |
+| --- | --- | --- | --- |
+| `location` | `Location` | 非空 | 地点（§4.1） |
+| `currentObservation` | `CurrentObservation` | 非空 | 当前观测（§4.2） |
+| `hasIdx` | String | 非空 | 是否含生活指数；缺省 `"1"`（L230） |
+| `providerName` | String | 非空 | 数据提供方；缺省 `"TWC"`（同上） |
+| `hourlyObservations` | `List<HourlyObservation>` | 非空 | 逐小时预报 |
+| `dailyObservations` | `List<DailyObservation>` | 非空 | 逐日预报 |
+| `insightContentDtos` | `List<WearInsightContentDto>` | 非空 | 洞察卡片（可空数组） |
+| `alerts` | `List<Alert>` | 非空 | 气象预警（无则空数组） |
+| `forecastChange` | `ForecastChange` | 非空 | 天气转折（无则默认空对象） |
+
+### 3.4 `WearSettingsDto`（设置）
+
+证据：`WearSettingsDto.java:19-33`；适配器 `WearSettingsDtoJsonAdapter.java:30`。
+
+| JSON 字段 | 类型 | 可空 | 说明 / 缺省 |
+| --- | --- | --- | --- |
+| `cpType` | String | 非空 | 提供方类型；缺省 `"TWC"`（L223） |
+| `tempScale` | int | 非空 | 温度单位枚举（§5.1）；缺省摄氏 |
+| `autoRefresh` | int | 非空 | 刷新档位；缺省 `2` |
+| `ppAgreement` / `locatingSucceed` / `networkChargingAgreement` / `mobileNetworkAgreement` / `wlanNetworkAgreement` | int | 非空 | 协议/定位/网络状态位；缺省 `0` |
+| `favoriteLocation` | String | 可空 | 收藏地点；缺省 `""` |
+| `isRemote` | boolean | 非空 | 远程模式；缺省 `true` |
+| `nextAutoRefresh` | long | 非空 | 下次刷新时间，epoch 毫秒；缺省 `0` |
+| `supportAutoRefresh` | int | 非空 | 支持自动刷新；缺省 `0` |
+| `units` | `WearUnitsDto` | 可空 | 单位明细（§3.5） |
+
+### 3.5 `WearUnitsDto`（单位明细，全 int 枚举）
+
+证据：`WearUnitsDto.java:26-34,157-167`；适配器 `WearUnitsDtoJsonAdapter.java:25`；缺省组合 L170。
+
+| JSON 字段 | 枚举类 | 取值（§5.1） |
+| --- | --- | --- |
+| `unitType` | `StandardUnitType` | 英制/公制/公制 SI/混合 |
+| `tempScale` | `TempUnits` | 华氏/摄氏 |
+| `windSpeedUnit` | `SpeedUnits` | km/h、mph、m/s、风级 |
+| `visibilityUnit` | `DistanceUnits` | km / mile |
+| `pressureUnit` | `PressureUnits` | mb / inHg / hPa |
+| `humidityUnit` | `HumidityUnits` | % / g/m³ |
+| `airPollutantUnit` | `AirPollutantUnits` | µg/m³、mg/L、ppm、mg/m³、ppb |
+| `probabilityUnit` | `ProbUnits` | % |
+| `precipitationAmountUnit` | `AmountUnits` | mm / in / cm |
+
+### 3.6 `WearProfileDto`（机型能力）
+
+证据：`WearProfileDto.java:19-35`；适配器 `WearProfileDtoJsonAdapter.java:27`。
+
+| JSON 字段 | 类型 | 可空 | 说明 |
+| --- | --- | --- | --- |
+| `oneUiVersion` / `firstApiLevel` / `ppVersion` | int | 非空 | One UI 版本 / 初始 API 级别 / 组件版本号 |
+| `countryCode` / `salesCode` | String | 适配器可空* | 国家码 / 销售码；构造有非空断言但适配器未报错，兜底对象传 `null`（`WearConverterKt.java:158`），样例给空串 |
+| `contentRuleDto` | `ContentRuleDto` | 可空 | 功能开关规则（`nullableContentRuleDtoAdapter`） |
+
+### 3.7 `WearNotiDto`（通知报文）
+
+证据：`WearNotiDto.java:18-25,147`；适配器 `WearNotiDtoJsonAdapter.java:28`；`type` 键 = `KEY.TYPE="type"`（`JADX/account/parentalcare/KEY.java:26`）。
+
+| JSON 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `type` | int | 通知类型（`NotificationTypeValue`，§2.2） |
+| `currentTempStr` / `dailyMinTempStr` / `dailyMaxTempStr` | String | 当前/当日最低/最高温文案（已带单位） |
+| `cityName` | String | 城市名 |
+| `contentTitle` / `contentText` | String | 通知标题 / 正文 |
+| `duration` | long | 时长（单位未确认，暂按毫秒） |
+
+### 3.8 `WearInsightContentDto`（洞察卡片）
+
+证据：`WearInsightContentDto.java:18-29,219`；适配器 `WearInsightContentDtoJsonAdapter.java:27`。
+
+- 类型/排序：`insightType` int（决定 `additionalInfoJson` 解析类，`WearConverterKt.java:99,131`）、`order` int。
+- 展示开关：`showNotification/showWidget/showDetail/showDefault` boolean。
+- 文案/链接：`title/content/shortContent/defaultContent/url/timeDescription` String；`additionalInfoJson` String（附加信息 JSON 串，空串=空附加信息）。
+
+### 3.9 `ContentRuleDto`（功能开关规则）
+
+证据：`ContentRuleDto.java:21-60`；适配器 `ContentRuleDtoJsonAdapter.java:26`；与领域实体互转见 `WearProfileDtoKt.java`。
+
+- 开关（boolean）：`currentWeather, dailyWeather, supportAlert, supportHourly, supportPrecipitation, supportInsightCard, supportLifeStyle, supportAQI, supportPM10, supportPM25, supportHumidity, supportUV, supportPress, supportVisibility, supportDewPoint, supportWind, supportSunCycle, supportMoonCycle, supportRadar, supportTodayStories, supportNews, supportVideo, supportSmartThings, supportInsightTips, cpLogo, supportWebLink, supportMapSearch, supportThemeArea, supportDNS, supportBreakingNews, supportNotificationPrecipitation/UV/AQI/HeavySnow/HeavyRain/HeavyThunderstorm/Hot/Fog/StrongWind`。
+- 排序串：`singleLineOrder`、`doubleLineOrder`（String）。
+
+### 3.10 `MobileConditionDto`（手机侧网络/定位条件）
+
+证据：`MobileConditionDto.java:16-22`；适配器 `MobileConditionDtoJsonAdapter.java:26`。
+
+- boolean：`mobileNetworkAvailable, mobileNetworkPermission, mobileLocationAvailable, mobileLocationPermission, mobilePermissionNotice, accessBackgroundLocation`；int：`ppAgreement`。
+
+## 4. domain 天气实体（`JADX/domain/entity/weather/`）
+
+### 4.1 `Location`（地点）
+
+证据：`Location.java:21-37`；适配器 `LocationJsonAdapter.java:29`；`id` 键来自 `Name.MARK="id"`（`org/simpleframework/xml/strategy/Name.java:7`）。
+
+| JSON 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `priority` | int | 排序优先级 |
+| `key` | String | 地点键；当前 `cityId:current`、代表 `cityId:represent`（`LocationKt.java`） |
+| `id` | String | 地点 ID |
+| `latitude` / `longitude` | String | 经纬度（字符串，非数值） |
+| `cityName` | String | 城市名 |
+| `stateName` / `stateCode` | String | 省/州名与码 |
+| `countryName` / `countryCode` | String | 国家名与码 |
+| `oldKey` / `postalCode` | String | 旧地点键 / 邮编 |
+| `isDisputedArea` | boolean | 是否争议地区 |
+| `updateTime` | long | 更新时间，epoch 毫秒 |
+| `shortAddress` / `label` / `labelType` | String | 短地址 / 展示标签 / 标签类型 |
+
+### 4.2 `CurrentObservation` / `HourlyObservation` / `DailyObservation`
+
+证据：`CurrentObservation.java:16-18`、`HourlyObservation.java:15-17`、`DailyObservation.java:15-18`；适配器均在各 `*JsonAdapter.java:27`。
+
+| 实体 | JSON 字段 | 类型 | 说明 |
+| --- | --- | --- | --- |
+| Current / Hourly | `condition` | `Condition` | 天气现象与数值（§4.3） |
+| Current / Hourly | `time` | `ForecastTime` | 时间/日出日落（§4.4） |
+| Current / Hourly | `webUrl` | String | 详情链接 |
+| Daily | `dayCondition` / `nightCondition` | `Condition` | 白天 / 夜间天气 |
+| Daily | `time` / `webUrl` | `ForecastTime` / String | 当日时间 / 详情链接 |
+
+### 4.3 `Condition`（天气现象 + 数值核心）
+
+证据：`Condition.java:24-39,318-341`；适配器 `ConditionJsonAdapter.java:34`。
+
+| JSON 字段 | 类型 | 单位 / 说明 |
+| --- | --- | --- |
+| `externalCode` | int | 外部 CP 编码（兜底可放 QWeather icon 数值） |
+| `internalCode` | int | 内部天气编码（图标换算主依据，§6） |
+| `expansionCode` | int | 扩展编码；`-1`=无效（`ConditionKt.getCode`） |
+| `iconNum` | int | 图标序号；缺省 `-1` |
+| `temp` / `feelsLikeTemp` | float | 气温 / 体感温度（℃） |
+| `maxTemp` / `minTemp` | float | 最高 / 最低温（℃）；缺省 `999.0` |
+| `yesterdayMaxTemp` / `yesterdayMinTemp` | float | 昨日最高 / 最低温；缺省 `999.0` |
+| `weatherText` / `narrative` | String | 天气现象文案 / 描述长文案 |
+| `indexList` | `List<Index>` | 附加指数列表（空数组） |
+| `lifeIndex` | `LifeIndex` | 风/湿度/气压/UV/能见度/露点/降水（§4.5） |
+| `celestialInfo` | `CelestialInfo` | 日出日落 / 月出月落 / 月相（§4.6） |
+| `airPollution` | `AirPollution` | AQI / PM10 / PM2.5（§4.7） |
+
+> 无效温度哨兵 `999.0f`（`Condition.java:352-357`；常量 `ConditionKt.DEFAULT_TEMP=999`）。
+
+### 4.4 `ForecastTime`（时间对象，epoch 毫秒）
+
+证据：`ForecastTime.java:24-35`；适配器 `ForecastTimeJsonAdapter.java:28`。
+
+| JSON 字段 | 类型 | 单位 / 说明 |
+| --- | --- | --- |
+| `epochTime` | long | 观测/预报时刻，epoch 毫秒 |
+| `timeZone` / `ianaTimeZone` | String | 偏移串（`+08:00`）/ IANA 时区（`Asia/Shanghai`） |
+| `isDST` | boolean | 是否夏令时 |
+| `sunRiseTime` / `sunSetTime` | long | 日出 / 日落，epoch 毫秒 |
+| `moonRiseTime` / `moonSetTime` | long | 月出 / 月落，epoch 毫秒 |
+| `updateTime` / `publishTime` | long | 更新 / 发布时间，epoch 毫秒 |
+| `expireTime` | long | 过期时间，epoch 毫秒；`0`=未设置（接收侧回填，`WearConverterKt.java:179-198`） |
+| `isDayOrNight` | int | `1`=昼，`2`=夜，`3`=未知（`ForecastTimeKt.checkDayOrNight`） |
+| `arcticNightType` | int | 极昼/极夜类型（对应 `ArcticType`，§5.3） |
+
+### 4.5 `LifeIndex`（生活指数聚合）
+
+证据：`LifeIndex.java:15-21`；适配器 `LifeIndexJsonAdapter.java:31`。
+
+| JSON 字段 | 实体 | 关键字段（类型 / 单位） | 证据 |
+| --- | --- | --- | --- |
+| `wind` | `Wind` | `speed` float（风速，单位随 `windSpeedUnit`）、`direction` String（风向文案）、`directionIcon/icon` int、`phrase/title/description/url` String | `Wind.java:18-25`；适配器 L27 |
+| `humidity` / `dewPoint` | `Humidity` / `DewPoint` | `value` float（湿度 % / 露点 ℃）；`icon/title/phrase/description/url` | `Humidity.java:18-23`、`DewPoint.java:17-22` |
+| `pressure` / `visibility` | `Pressure` / `Visibility` | `value` float（气压 hPa / 能见度 km，基准） | `Pressure.java:17-22`、`Visibility.java:17-22` |
+| `precipitation` | `PrecipitationIndex` | `probability` float（降水概率 %）、`amount` float（降水量 mm）、`type` int、`epochTime` long、`probabilityPhrase/amountPhrase/title/timeZone/url` | `PrecipitationIndex.java:19-27`；适配器 L29 |
+| `uv` | `UV` | `value` float、`level/levelRange` int、`valuePhrase/levelPhrase/title/description/url`、`icon` int | `UV.java:20-28` |
+
+### 4.6 `CelestialInfo` / 日月子实体
+
+证据：`CelestialInfo.java:14-15`；适配器 L26。
+
+- `sunIndex: SunIndex`：`sunrise: Sunrise`、`sunset: Sunset`、`civilDawn/Dusk`、`nauticalDawn/Dusk`、`astronomicalDawn/Dusk`（long 毫秒）。`Sunrise/Sunset`：`epochTime` long、`title/phrase/url` String、`arcticType: ArcticType`（`SunIndex.java:17-24`、`Sunrise.java:17-21`）。
+- `moonIndex: MoonIndex`：`moonrise: Moonrise`、`moonset: Moonset`、`phase: MoonPhase`。`MoonPhase`：`code` int、`moonProgress` float、`phrase/url` String（`MoonIndex.java:15-17`、`MoonPhase.java:16-19`）。
+
+### 4.7 `AirPollution` / `AQI`
+
+证据：`AirPollution.java:14-16`；适配器 L25。`aqi/pm10/pm25` 均为 `AQI`：`value` float、`maxValue/level/levelRange` int、`category/levelText/valueText/phrase/title/url` String、`icon` int（`AQI.java:20-29`；`AQIJsonAdapter.java:27`）。
+
+### 4.8 `Alert`（气象预警）
+
+证据：`Alert.java:18-26`；适配器 L27。
+
+| JSON 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `detailKey` / `eventDescription` / `linkURL` / `phenomena` / `significance` | String | 详情键 / 事件描述 / 链接 / 现象类别 / 预警意义 |
+| `severityCode` | int | 严重程度码（取值表未确认） |
+| `expireTime` | long | 过期时间，epoch 毫秒 |
+| `issueTime` / `issueTimeZone` | String | 发布时间（格式未确认）/ 发布时区 |
+
+### 4.9 `ForecastChange`（天气转折）
+
+证据：`ForecastChange.java:18-22`；适配器 L27。`uuid` String、`code` int（直接作为图标码，`WeatherIconProviderKt.toIcon(ForecastChange,...)`）、`title/description` String、`expireTime` long（epoch 毫秒）。
+
+## 5. 枚举与常量取值
+
+### 5.1 单位枚举整型值（`JADX/api/unit/`）
+
+| 枚举 | 取值（`getValue()`） | 证据 |
+| --- | --- | --- |
+| `TempUnits` | `FAHRENHEIT=0`，`CELSIUS=1` | `TempUnits.java:16,37` |
+| `SpeedUnits` | `KMH=0`，`MPH=1`，`MS=2`，`GRADE=3` | `SpeedUnits.java:16,37,58,79` |
+| `DistanceUnits` | `KM=0`，`MI=1` | `DistanceUnits.java:16,37` |
+| `PressureUnits` | `MB=0`，`IN=1`，`HPA=2` | `PressureUnits.java:16,37,58` |
+| `HumidityUnits` | `PERCENT=0`，`GM3=1` | `HumidityUnits.java:16,37` |
+| `AirPollutantUnits` | `UGM3=0`，`MGL=1`，`PPM=2`，`MGM3=3`，`PPB=4` | `AirPollutantUnits.java:16,33,58,79` |
+| `ProbUnits` | `PERCENT=0` | `ProbUnits.java:16` |
+| `AmountUnits` | `MM=0`，`IN=1`，`CM=2` | `AmountUnits.java:16,37,58` |
+| `StandardUnitType` | `IMPERIAL=0`，`METRIC=1`，`METRIC_SI=2`，`HYBRID=3` | `StandardUnitType.java:16,37,58,79` |
+
+`WearUnitsDto` 公制缺省：`unitType=METRIC(1)`、`tempScale=CELSIUS(1)`、`windSpeedUnit=MS(2)`、`visibilityUnit=KM(0)`、`pressureUnit=HPA(2)`、`humidityUnit=PERCENT(0)`、`airPollutantUnit=UGM3(0)`、`probabilityUnit=PERCENT(0)`、`precipitationAmountUnit=MM(0)`（`WearUnitsDto.java:170`）。
+
+### 5.2 昼夜与极区类型
+
+- `isDayOrNight`：`1` 昼 / `2` 夜 / `3` 未知；`isDay()` 在日出日落为 0 时按昼处理（`ForecastTimeKt.java`、`WeatherIconProviderKt.java`）。`ArcticType`：`NORMAL(0)`、`WHITE_NIGHT(1)`、`POLAR_NIGHT(2)`，Moshi 按枚举常量名序列化为字符串（`ArcticType.java`；`SunriseJsonAdapter.java:32`）。
+
+## 6. 天气图标编码：现状与 QWeather 映射思路
+
+### 6.1 内部编码的产生与消费
+
+- 取码规则：`ConditionKt.getCode` —— `expansionCode != -1` 时用 `expansionCode`，否则用 `internalCode`。
+- 图标换算：`WeatherIconConverter.INSTANCE.getIcon(code, isDay)` 先查静态表 `table`（code→图标索引），夜间再对特定索引做昼夜替换。证据：`WeatherIconConverter.java:12,18-45`。
+- 静态表键域（code）：`-1,0,1,...,28`；表值为图标索引（0~29）。`iconNum` 由 `AssignIconNum` 用例组装阶段赋值（`domain/usecase/AssignIconNum.java`）。
+
+### 6.2 未确认项
+
+- 本 APK 是手表端服务/展示层，原始 CP 报文 → `internalCode/externalCode` 的解析在手机端适配层，**不在本仓库**；code `0~28` 各自对应的天气现象在本 APK 内**未确认**，需反查手机端天气库或设备对照图标资源。
+- 图标资源名→索引的最终绑定在 `WeatherIconProvider` 实现类（接口 `ui/common/resource/WeatherIconProvider.java:8`）；jadx 只见接口与动画实现 `impl/AnimIconProvider.java`，完整 drawable 绑定表**未确认**。
+
+### 6.3 QWeather icon → 内部 code 临时兜底分组（占位，需设备校准）
+
+> 把 QWeather `icon` 归并到少量内部 code；`internalCode` 填本表值，`externalCode` 保留原始 icon 便于追溯。**映射未经设备图标核对，标记未确认。**
+
+| QWeather icon 段 | 现象 | 临时内部 code | 备注 |
+| --- | --- | --- | --- |
+| `100` | 晴 | `0` | 昼/夜由 `ForecastTime.isDayOrNight` 决定 |
+| `101,102,103,150,151,152,153` | 多云/少云/晴间多云 | `2` | `15x` 为夜间多云类 |
+| `104` | 阴 | `4` | — |
+| `300,301,305,306,309,399` | 小雨/阵雨/毛毛雨 | `10` | — |
+| `302,303,304` | 雷阵雨/雷暴/冰雹 | `12` | — |
+| `307,308,310~318` | 大雨/暴雨/强降雨 | `11` | — |
+| `400,401,499` | 小雪/中雪 | `15` | — |
+| `402,403` | 大雪/暴雪 | `16` | — |
+| `404~407` | 雨夹雪/冻雨等 | `17` | — |
+| `500~515` | 雾/霾/沙尘/扬沙 | `20` | — |
+| 其它 | 未匹配 | `-1` | 未知图标兜底 |
+
+## 7. QWeather → WearDto/WearWeatherDto 字段映射
+
+### 7.1 单位换算总则
+
+| 量 | QWeather 原始单位 | App 实体单位 | 换算/处理 |
+| --- | --- | --- | --- |
+| 温度 | 字符串 ℃（`temp/feelsLike/tempMax/tempMin/dew`） | `float` ℃ | 直接 `parseFloat`；无效填 `999.0f` 哨兵 |
+| 风速 | `windSpeed`，km/h | `Wind.speed` float | 公制 km/h 直填；若 `windSpeedUnit=MS(2)` 需 ÷3.6 转 m/s（目标单位以手表设置为准，未确认） |
+| 风向 | `windDir` 文案、`wind360` 角度 | `Wind.direction` String、`directionIcon` int | 文案直填；角度→方位图标映射表未确认 |
+| 风力 | `windScale`（`"2"` 或 `"1-3"` 区间串） | 无独立数值字段 | 可记入 `Wind.phrase`；风级→速度换算未确认 |
+| 湿度 | 字符串 %（`humidity`） | `Humidity.value` float | 直填数值 |
+| 气压 | 字符串 hPa（`pressure`） | `Pressure.value` float | 公制 hPa 直填；英制换算未确认 |
+| 能见度 | 字符串 km（`vis`） | `Visibility.value` float | 公制 km 直填 |
+| 降水 | `precip` mm；`pop` 概率 % | `PrecipitationIndex.amount/probability` float | 直填；概率 0~100 |
+| 云量 | `cloud` % | 实体无对应字段 | 暂不映射（落点未确认） |
+| 紫外线 | 逐日 `uvIndex` 整型 | `UV.value/level` | 直填数值；级别文案需另算（未确认） |
+| 时间 | ISO8601 带偏移（`obsTime/fxTime`）；`fxDate` 日期；`sunrise/sunset` `HH:mm` | `ForecastTime` 各 long 毫秒 | 解析后 ×1000 转 epoch 毫秒；日出日落拼当日日期 |
+
+### 7.2 实时观测（`now` → `currentObservation`）
+
+| WearDto 路径 | QWeather 字段 | 换算 / 兜底 |
+| --- | --- | --- |
+| `location.cityName` | （样例未含城市名） | 定位结果/缓存回填；样例占位「佛山」，未确认；经纬度无则空串 |
+| `location.updateTime` | `updateTime` | 解析为 epoch 毫秒 |
+| `condition.temp` / `condition.feelsLikeTemp` | `now.temp` / `now.feelsLike` | parseFloat |
+| `condition.weatherText` | `now.text` | 直填 |
+| `condition.externalCode` | `now.icon` | parseInt 保留原始 icon |
+| `condition.internalCode` | `now.icon` | 按 §6.3 兜底映射；`iconNum=-1` |
+| `condition.maxTemp/minTemp` | `daily[0].tempMax/tempMin` | 当日最高/最低 |
+| `lifeIndex.humidity/dewPoint/pressure/visibility.value` | `humidity` / `dew` / `pressure` / `vis` | parseFloat |
+| `lifeIndex.wind.speed/direction` | `now.windSpeed` / `now.windDir` | 按 §7.1 |
+| `lifeIndex.precipitation.amount` | `now.precip` | parseFloat；概率无 `pop` 时填 `0` |
+| `time.epochTime` / `updateTime` | `now.obsTime` / `updateTime` | epoch 毫秒 |
+| `time.sunRiseTime/sunSetTime` | `daily[0].sunrise/sunset` | 拼当日日期 → 毫秒 |
+| `webUrl` | `fxLink` | 直填 |
+
+### 7.3 逐小时（`hourly[]` → `hourlyObservations[]`）
+
+| WearDto 路径 | QWeather 字段 | 说明 |
+| --- | --- | --- |
+| `condition.temp` | `hourly[].temp` | parseFloat |
+| `condition.weatherText` | `hourly[].text` | 直填 |
+| `condition.externalCode/internalCode/iconNum` | `hourly[].icon` | 同 §7.2 |
+| `lifeIndex.humidity/pressure/dewPoint.value` | `humidity` / `pressure` / `dew` | parseFloat |
+| `lifeIndex.wind.speed/direction` | `windSpeed` / `windDir` | 同 §7.1 |
+| `lifeIndex.precipitation.amount/probability` | `precip` / `pop` | parseFloat；`time.epochTime` ← `fxTime`（毫秒），`time.updateTime` 取顶层 `updateTime` |
+
+### 7.4 逐日（`daily[]` → `dailyObservations[]`）
+
+| WearDto 路径 | QWeather 字段 | 说明 |
+| --- | --- | --- |
+| `dayCondition.temp` / `nightCondition.temp` | `tempMax` / `tempMin` | parseFloat |
+| `dayCondition.weatherText` / `nightCondition.weatherText` | `textDay` / `textNight` | 直填 |
+| `dayCondition.externalCode/internalCode` | `iconDay` | §6.3 映射；夜间用 `iconNight` |
+| `lifeIndex.humidity/pressure/visibility.value` | `humidity` / `pressure` / `vis` | parseFloat |
+| `lifeIndex.uv.value/level` | `daily[].uvIndex` | 直填数值；级别文案未确认 |
+| `lifeIndex.wind.speed/direction` | 白天 `windSpeedDay/windDirDay`；夜间 `windSpeedNight/windDirNight` | 同 §7.1 |
+| `celestialInfo.sunIndex` / `moonIndex` 各 `epochTime` | `sunrise/sunset/moonrise/moonset` | 拼 `fxDate` → 毫秒；`moonIndex.phase.code/phrase` ← `moonPhaseIcon/moonPhase` |
+| `time.epochTime` | `daily[].fxDate` | 取当日 12:00 本地 → 毫秒（样例做法） |
+
+### 7.5 无 QWeather 对应项的兜底
+
+| WearDto 字段 | 兜底策略 |
+| --- | --- |
+| `alerts` | 空数组（预警接口未接入；结构见 §4.8） |
+| `insightContentDtos` | 空数组（不影响基础天气展示） |
+| `forecastChange` | 默认空对象：`uuid=""`, `code=0`, `title=""`, `description=""`, `expireTime=0` |
+| `condition.indexList` | 空数组 |
+| `condition.airPollution` | 三个 `AQI` 空对象（数值 0、文案空串）；接 AQI 接口后再填 |
+| `settings` / `profile` | 可空；样例给公制缺省单位与最简机型信息（§3.4~3.6） |
+| `condition.yesterdayMaxTemp/yesterdayMinTemp` | `999.0f` 哨兵（无昨日数据） |
+
+## 8. 样例 JSON
+
+- 文件：`work/samples/wearmessage-from-qweather.json`；生成脚本 `work/samples/build_wearmessage_sample.py`（读三份样例，可重复执行）。
+- 结构：外层 `WearMessageDto`（`msgType="SET"`、`dataType="weather_message_detail"`、`value` 为序列化后的 `WearDto` JSON 字符串）；内层 `WearDto` 含 1 条 `WearWeatherDto`、24 条逐小时、7 条逐日。字段来源逐条对应 §7.2~7.4，脚本内有注释。
+- 样例 `value` 是**未压缩**可读 JSON；真实发送链路需按 §2.3 GZIP。`value` 最终是直接 JSON 串还是 GZIP 字节的文本封装**未确认**，联调以接收侧 `toWearDto` 入参为准。
+
+## 9. 未确认与待办清单
+
+1. `msgType/dataType` 发送侧实际取值组合、`value` 是否携带 GZIP 文本封装：需查手机端发送代码或抓包。
+2. 内部 code `0~28` 与天气现象的一一对应、图标 drawable 绑定表：本 APK 未内置，需设备对照或获取手机端天气库。
+3. 风速/气压英制换算目标：以手表 `WearUnitsDto` 设置为准，当前样例按公制直填。
+4. `Alert.severityCode/significance` 取值表、`Index.category/type` 编码表：未在本 APK 定位。
+5. `WearNotiDto.duration` 时间单位：未确认。
+6. 城市名/经纬度在无定位时的填充策略：依赖后续定位模块接入。
