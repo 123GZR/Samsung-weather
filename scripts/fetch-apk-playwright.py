@@ -12,16 +12,39 @@ SEARCH_PAGE = "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s
 def log(*a):
     print(*a, flush=True)
 
-def wait_cloudflare(page, seconds=60):
+def wait_cloudflare(page, seconds=75):
+    """等待 Cloudflare 挑战通过：标题不含 Just a moment，且正文不是 CF 拦截页。"""
     end = time.time() + seconds
     while time.time() < end:
         try:
             title = page.title()
+            body = page.content()
         except Exception:
-            title = ""
-        if "Just a moment" not in title and "Attention Required" not in title:
+            time.sleep(3); continue
+        low = body.lower()
+        blocked = ("Just a moment" in title or "Attention Required" in title
+                   or "cf-browser-verification" in low or "cf-error-details" in low)
+        if not blocked:
             return True
-        time.sleep(3)
+        time.sleep(4)
+    return False
+
+
+def goto_robust(page, url, tries=3, timeout=90000):
+    """带 CF 重试的页面跳转。"""
+    for i in range(tries):
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+        except Exception as e:
+            log("   goto error:", str(e)[:120])
+        if wait_cloudflare(page):
+            return True
+        log("   CF blocked, reload", i + 1, "/", tries)
+        time.sleep(5)
+        try:
+            page.reload(wait_until="domcontentloaded", timeout=timeout)
+        except Exception:
+            pass
     return False
 
 def main():
@@ -41,8 +64,7 @@ def main():
         page = ctx.new_page()
 
         log("== search page")
-        page.goto(SEARCH_PAGE, wait_until="domcontentloaded", timeout=90000)
-        wait_cloudflare(page)
+        goto_robust(page, SEARCH_PAGE)
         log("title:", page.title())
         html = page.content()
         rel = sorted(set(re.findall(r'href="(/apk/[^"]*?weather[^"]*?-release/)"', html)))
@@ -64,9 +86,8 @@ def main():
         log("chosen release page:", target)
 
         base = "https://www.apkmirror.com"
-        page.goto(base + target, wait_until="domcontentloaded", timeout=90000)
-        wait_cloudflare(page)
-        log("release page title:", page.title())
+        ok = goto_robust(page, base + target)
+        log("release page title:", page.title(), "cf_ok=", ok)
         page.screenshot(path="release-page.png")
 
         SEL = 'a[href*="download.php"], a[href*="/download/"], a.downloadButton, a[rel="nofollow"][href*="download"]'
