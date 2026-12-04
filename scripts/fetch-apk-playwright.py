@@ -8,6 +8,7 @@
 import argparse, os, re, sys, time
 
 APP_PAGE = "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/"
+SEARCH_PAGE = "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s=samsung+weather+watch"
 
 def log(*a):
     print(*a, flush=True)
@@ -46,8 +47,25 @@ def main():
         log("cf cleared:", ok, "title:", page.title())
         page.screenshot(path="app-page.png", full_page=False)
 
+        if "404" in page.title() or "Not Found" in page.title():
+            log("== app page slug stale, using search page")
+            page.goto(SEARCH_PAGE, wait_until="domcontentloaded", timeout=90000)
+            wait_cloudflare(page)
+            html = page.content()
+            cands = sorted(set(re.findall(r'href="(/apk/[a-z0-9\-]+/[a-z0-9\-]*weather[a-z0-9\-]*/)"', html)))
+            log("search candidates:", cands[:10])
+            if not cands:
+                log(page.inner_text("body")[:1200])
+                sys.exit(6)
+            page.goto("https://www.apkmirror.com" + cands[0], wait_until="domcontentloaded", timeout=90000)
+            wait_cloudflare(page)
+            log("resolved app page:", page.url, page.title())
+
         html = page.content()
-        links = sorted(set(re.findall(r'href="(/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/[^"]+-release/)"', html)))
+        base = re.sub(r'^https://www\.apkmirror\.com', '', page.url)
+        links = sorted(set(re.findall(re.escape(base) + r'([^"]*?-release/)', html)))
+        links = [base + l for l in links]
+        log("base:", base)
         log("version links:", links[:20])
 
         def vkey(u):
@@ -59,7 +77,7 @@ def main():
             log(page.inner_text("body")[:1500])
             sys.exit(2)
 
-        target = links[-1]
+        target = max(links, key=vkey)  # 默认取列表里版本号最高的
         for u in sorted(links, key=vkey):
             if args.version and args.version in u.replace("-", "."):
                 target = u
