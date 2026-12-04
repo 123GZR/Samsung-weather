@@ -32,3 +32,12 @@
 - 反编译：apktool 2.12.1 + jadx 1.5.2 完成，产物在 `reverse/`（不入库）。
 - 验证结果：包名、版本、ABI、SDK 全部与记录一致。
 - 断点：见本条对应的 checkpoint 提交。
+
+## 2026-12-04 · 阶段4 预演：未改造基线重编译通过
+
+- 新脚本：`scripts/make-keystore.sh`（自签 keystore，产物 `work/weather-mod.jks`，不入库）、`scripts/build.sh`（apktool b → zipalign -p 4 → apksigner 签名 → verify + aapt 复核）。
+- 全量反编译 `apktool d -f`（不跳资源）成功，产出 `reverse/apk-full`；复制为 `reverse/apk-mod` 作为改造工作副本。
+- 重建产物：`build/Weather-1.1.30.60-mod.0.apk`，28,988,720 B，SHA-256 `6ac28780b89407899c3f41ce5db73af385265f199a2796bf408bc8f4492b5752`；`apksigner verify` 通过（v3 scheme），包名/版本/ABI 与原版一致。
+- 签名证书：CN=Samsung Weather Mod，SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`（自签，用于自用安装）。
+- 复现：`bash scripts/make-keystore.sh && bash scripts/build.sh reverse/apk-mod build/Weather-1.1.30.60-mod.0.apk`
+- 备注：当前产物只是「原样重打包」，功能与原版一致，作为改造基线。
