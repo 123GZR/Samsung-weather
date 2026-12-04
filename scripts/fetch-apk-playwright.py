@@ -56,7 +56,15 @@ def main():
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
+        # 真 Chrome + 非 headless（配 xvfb）更容易过 Cloudflare 托管挑战
+        launch_kwargs = dict(headless=False, args=[
+            "--disable-blink-features=AutomationControlled",
+            "--no-sandbox", "--disable-dev-shm-usage"])
+        try:
+            browser = p.chromium.launch(channel="chrome", **launch_kwargs)
+        except Exception as e:
+            log("chrome channel failed, fallback bundled chromium:", str(e)[:120])
+            browser = p.chromium.launch(**launch_kwargs)
         ctx = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             viewport={"width": 1440, "height": 1000}, locale="en-US", accept_downloads=True)

@@ -24,7 +24,7 @@ jobs:
       - name: Fetch APK
         continue-on-error: true
         run: |
-          python3 scripts/fetch-apk-playwright.py --out Weather-original.apk --version "${{ github.event.inputs.version }}"
+          xvfb-run -a --server-args="-screen 0 1600x1000x24" python3 scripts/fetch-apk-playwright.py --out Weather-original.apk --version "${{ github.event.inputs.version }}"
           ls -l Weather-original.apk || true
           sha256sum Weather-original.apk || true
       - name: Upload artifact
