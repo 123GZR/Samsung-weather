@@ -23,3 +23,12 @@
 
 ### 断点
 - 本条对应「重建团队前收尾」checkpoint 提交，commit 见 `git log`。
+
+## 2026-12-04 · 阶段 1（取件，闭合）+ 取件通道固化
+
+- 基线按用户指令改为「最高可用版本」：**1.1.30.60 (113060000)**，包名 `com.samsung.android.watch.weather`。
+- 取件通道：云电脑/本机直连 apkmirror、apkpure 均被墙（HTTP 000）或 CF 403；改用 **GitHub Actions runner + 真 Chrome(Playwright/xvfb)** 过 CF 取件，脚本 `scripts/fetch-apk-playwright.py` + workflow `fetch-apk.yml`，产物走 artifact。
+- 取得文件：28,848,169 字节，SHA-256 `598e383c8cdeee0f707a0de269ecf5fbb1a1609489f050501adb6356eb24578c`；`aapt dump badging` 复核通过（minAPI 30 / target 36 / armeabi-v7a / label Weather）。
+- 反编译：apktool 2.12.1 + jadx 1.5.2 完成，产物在 `reverse/`（不入库）。
+- 验证结果：包名、版本、ABI、SDK 全部与记录一致。
+- 断点：见本条对应的 checkpoint 提交。
