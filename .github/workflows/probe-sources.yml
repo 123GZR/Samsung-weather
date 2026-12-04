@@ -8,33 +8,27 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: jina + uptodown probe
+      - name: APKPure mobile API probe
         run: |
-          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-          probe() {
-            echo "=== $1"
-            code=$(curl -sSL -A "$UA" --max-time 60 -o /tmp/r -w '%{http_code}' "$1" 2>/dev/null || echo 000)
-            echo "  http=$code size=$(stat -c%s /tmp/r 2>/dev/null || echo 0)"
-            head -c 500 /tmp/r; echo
-            grep -oiE 'href="[^"]*(weather|download)[^"]*"' /tmp/r | sort -u | head -10
-          }
-          probe "https://r.jina.ai/https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/"
-          probe "https://en.uptodown.com/search/samsung%20weather%20watch"
-          probe "https://samsung-weather-watch-wear-os.en.uptodown.com/android"
-      - name: cloudscraper probe
-        run: |
-          python3 -m pip install -q cloudscraper 2>&1 | tail -2
+          PKG=com.samsung.android.watch.weather
+          echo "--- try1"
+          curl -s -m 40 -o /tmp/a.json -w 'http=%{http_code} size=%{size_download}\n' \
+            -H 'Ual-Access-Businessid: projecta' \
+            -H 'User-Agent: APKPure/3.20.31 (Aegon)' \
+            -H 'Accept: application/json' \
+            "https://api.pureapk.com/m/v3/app?package_name=$PKG&hl=en&country=US"
+          head -c 600 /tmp/a.json; echo
           python3 - <<'PY'
-          import cloudscraper, re
-          s = cloudscraper.create_scraper(browser={'browser':'chrome','platform':'windows','mobile':False})
-          for url in ["https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/",
-                      "https://apkpure.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather"]:
-              try:
-                  r = s.get(url, timeout=60)
-                  print("==", url, r.status_code, len(r.text))
-                  print(r.text[:300].replace("\n"," "))
-                  links = sorted(set(re.findall(r'href="(/apk/[^"]*weather[^"]*)"', r.text)))[:10]
-                  print("links:", links)
-              except Exception as e:
-                  print("ERR", url, e)
+          import json
+          try:
+              d=json.load(open('/tmp/a.json'))
+              print(json.dumps(d,ensure_ascii=False)[:1200])
+          except Exception as e:
+              print("parse fail",e)
           PY
+          echo "--- try2 (versionCode)"
+          curl -s -m 40 -o /tmp/b.json -w 'http=%{http_code} size=%{size_download}\n' \
+            -H 'Ual-Access-Businessid: projecta' \
+            -H 'User-Agent: APKPure/3.20.31 (Aegon)' \
+            "https://api.pureapk.com/m/v3/app?package_name=$PKG&version_code=113060000&hl=en"
+          head -c 600 /tmp/b.json; echo
