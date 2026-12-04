@@ -35,5 +35,6 @@ jobs:
           path: |
             Weather-original.apk
             *.png
+            page-dump*.html
           if-no-files-found: warn
           retention-days: 3

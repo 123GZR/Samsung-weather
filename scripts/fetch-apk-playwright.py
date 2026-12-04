@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
-"""阶段1 取件（CI 侧）：真实 Chromium 过 Cloudflare，从 APKMirror 下载原版 APK。
+"""阶段1 取件（CI 侧）：真实 Chrome 过 Cloudflare，按 APKMirror 页面流程点击下载原版 APK。
 
-用法: python3 scripts/fetch-apk-playwright.py --out Weather-original.apk [--version 1.1.30.60]
-说明: 云电脑与本地出口直连 apkmirror/apkpure 会被墙或 CF 拦截，本脚本在 GitHub Actions
-      runner 上运行，产物作为 artifact 回传；APK 不入库（DEVELOPMENT.md §5/§7）。
+用法: xvfb-run -a python3 scripts/fetch-apk-playwright.py --out Weather-original.apk [--version 1.1.30.60]
+产物: APK 文件 + 若干截图 + page-dump.html（诊断用），作为 CI artifact 回传。
 """
-import argparse, os, re, sys, time
+import argparse, re, sys, time
 
 SEARCH_PAGE = "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s=samsung+weather+watch"
+BASE = "https://www.apkmirror.com"
+
 
 def log(*a):
     print(*a, flush=True)
 
+
 def wait_cloudflare(page, seconds=75):
-    """等待 Cloudflare 挑战通过：标题不含 Just a moment，且正文不是 CF 拦截页。"""
     end = time.time() + seconds
     while time.time() < end:
         try:
             title = page.title()
             body = page.content()
         except Exception:
-            time.sleep(3); continue
+            time.sleep(3)
+            continue
         low = body.lower()
-        blocked = ("Just a moment" in title or "Attention Required" in title
-                   or "cf-browser-verification" in low or "cf-error-details" in low)
-        if not blocked:
+        if ("Just a moment" not in title and "Attention Required" not in title
+                and "cf-browser-verification" not in low and "cf-error-details" not in low):
             return True
         time.sleep(4)
     return False
 
 
 def goto_robust(page, url, tries=3, timeout=90000):
-    """带 CF 重试的页面跳转。"""
     for i in range(tries):
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=timeout)
@@ -47,6 +47,12 @@ def goto_robust(page, url, tries=3, timeout=90000):
             pass
     return False
 
+
+def vkey(u):
+    m = re.search(r'-(\d+)-(\d+)-(\d+)-(\d+)-release', u)
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0, 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="Weather-original.apk")
@@ -56,117 +62,108 @@ def main():
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        # 真 Chrome + 非 headless（配 xvfb）更容易过 Cloudflare 托管挑战
-        launch_kwargs = dict(headless=False, args=[
-            "--disable-blink-features=AutomationControlled",
-            "--no-sandbox", "--disable-dev-shm-usage"])
+        kw = dict(headless=False, args=["--disable-blink-features=AutomationControlled",
+                                        "--no-sandbox", "--disable-dev-shm-usage"])
         try:
-            browser = p.chromium.launch(channel="chrome", **launch_kwargs)
+            browser = p.chromium.launch(channel="chrome", **kw)
         except Exception as e:
-            log("chrome channel failed, fallback bundled chromium:", str(e)[:120])
-            browser = p.chromium.launch(**launch_kwargs)
+            log("chrome channel failed, fallback:", str(e)[:100])
+            browser = p.chromium.launch(**kw)
         ctx = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             viewport={"width": 1440, "height": 1000}, locale="en-US", accept_downloads=True)
         ctx.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
         page = ctx.new_page()
 
-        log("== search page")
+        log("== search")
         goto_robust(page, SEARCH_PAGE)
-        log("title:", page.title())
         html = page.content()
         rel = sorted(set(re.findall(r'href="(/apk/[^"]*?weather[^"]*?-release/)"', html)))
-        log("release links:", rel[:12])
+        log("releases:", len(rel))
         if not rel:
-            anchors = re.findall(r'href="(/apk/[^"]*)"', html)
-            log("any /apk/ hrefs:", sorted(set(anchors))[:20])
-            sys.exit(2)
+            log(html[:800]); sys.exit(2)
+        target = max(rel, key=vkey)
+        if args.version:
+            for u in rel:
+                if args.version in u.replace("-", "."):
+                    target = u
+        log("target:", target)
 
-        def vkey(u):
-            m = re.search(r'-(\d+)-(\d+)-(\d+)-(\d+)-release', u)
-            return tuple(int(x) for x in m.groups()) if m else (0, 0, 0, 0)
-
-        target = None
-        for u in rel:
-            if args.version and args.version in u.replace("-", "."):
-                target = u
-        target = target or max(rel, key=vkey)
-        log("chosen release page:", target)
-
-        base = "https://www.apkmirror.com"
-        ok = goto_robust(page, base + target)
-        log("release page title:", page.title(), "cf_ok=", ok)
-        page.screenshot(path="release-page.png")
-
-        SEL = 'a[href*="download.php"], a[href*="/download/"], a.downloadButton, a[rel="nofollow"][href*="download"]'
-
-        def grab_zip(resp, tag):
-            try:
-                body = resp.body()
-            except Exception as e:
-                log(tag, "body error", e); return False
-            log(tag, "status", resp.status, resp.headers.get("content-type"), len(body))
-            if body[:2] == b"PK" and len(body) > 1_000_000:
-                open(args.out, "wb").write(body)
-                log("SAVED", args.out, len(body))
-                return True
-            return False
-
-        raw = page.content()
-        log("html len:", len(raw))
-
-        # 1) release 页 → 变体下载页（...-android-apk-download/）
-        variants = sorted(set(re.findall(r'href="([^"]*-android-apk-download/)"', raw)))
-        log("variant pages:", variants[:5])
+        ok = goto_robust(page, BASE + target)
+        log("release page cf_ok:", ok, "title:", page.title())
+        html = page.content()
+        variants = sorted(set(re.findall(r'href="([^"]*-android-apk-download/)"', html)))
         if not variants:
-            log("!! no variant page"); log(page.inner_text("body")[:800]); sys.exit(4)
+            log("no variant page"); sys.exit(3)
+        vurl = BASE + variants[0]
+        log("variant:", vurl)
+        ok = goto_robust(page, vurl)
+        log("variant cf_ok:", ok, "title:", page.title())
 
-        def grab_zip(resp, tag):
+        open("page-dump.html", "w", encoding="utf-8").write(page.content())
+        body_text = page.inner_text("body")
+        log("has DOWNLOAD APK text:", "DOWNLOAD APK" in body_text.upper())
+
+        # 逐个点击候选下载按钮，直到触发下载
+        candidates = [
+            'a.downloadButton', 'a:has-text("DOWNLOAD APK")', 'button:has-text("DOWNLOAD APK")',
+            'a:has-text("Download APK")', 'a[href*="download.php"]', 'a[href*="download/"]',
+        ]
+        for sel in candidates:
             try:
-                body = resp.body()
-            except Exception as e:
-                log(tag, "body error", e); return False
-            log(tag, "status", resp.status, resp.headers.get("content-type"), len(body))
-            if body[:2] == b"PK" and len(body) > 1_000_000:
-                open(args.out, "wb").write(body)
-                log("SAVED", args.out, len(body))
-                return True
-            return False
-
-        for v in variants[:3]:
-            vurl = base + v if v.startswith("/") else v
-            if not goto_robust(page, vurl):
-                log("   variant page CF blocked, skip")
+                el = page.query_selector(sel)
+            except Exception:
+                el = None
+            if not el:
                 continue
-            log("   variant page:", page.title())
-            page.screenshot(path="variant-page.png")
-            html = page.content()
-            keys = sorted(set(re.findall(r'href="([^"]*download\.php\?[^"]*)"', html)))
-            log("   download.php links:", [k[:120] for k in keys[:4]])
-            if not keys:
-                allhref = sorted(set(re.findall(r'href="([^"]*)"', html)))
-                log("   all hrefs containing dl:", [h[:120] for h in allhref if 'down' in h.lower()][:20])
-                log("   page text head:", page.inner_text("body")[:700].replace("\n"," | "))
-            for k in keys:
-                kurl = base + k.replace("&amp;", "&") if k.startswith("/") else k.replace("&amp;", "&")
-                r = ctx.request.get(kurl, headers={"Referer": page.url})
-                if grab_zip(r, "   resp"):
-                    return
-                # 中间确认页再抓一次
-                try:
-                    page.goto(kurl, wait_until="domcontentloaded", timeout=60000)
-                    wait_cloudflare(page, 20)
-                    html2 = page.content()
-                    keys2 = sorted(set(re.findall(r'href="([^"]*download\.php\?[^"]*)"', html2)))
-                    for k2 in keys2[:3]:
-                        k2u = base + k2.replace("&amp;", "&") if k2.startswith("/") else k2.replace("&amp;", "&")
-                        if grab_zip(ctx.request.get(k2u, headers={"Referer": page.url}), "   resp2"):
-                            return
-                except Exception as e:
-                    log("   hop err", str(e)[:100])
+            log("== click", sel, "| text:", (el.inner_text() or "").strip()[:40],
+                "| href:", (el.get_attribute("href") or "")[:100])
+            try:
+                with page.expect_download(timeout=90000) as dl:
+                    el.click()
+                d = dl.value
+                d.save_as(args.out)
+                log("SAVED (direct download):", args.out, d.suggested_filename)
+                return
+            except Exception as e:
+                log("   no direct download:", str(e)[:100])
 
-        log("!! failed to obtain apk")
+            wait_cloudflare(page, 40)
+            log("   now at:", page.url, "title:", page.title())
+            page.screenshot(path="after-click.png")
+            open("page-dump2.html", "w", encoding="utf-8").write(page.content())
+
+            # 第二跳：确认页上的 "here"/again 链接
+            links = page.query_selector_all('a[href*="download.php"], a:has-text("here"), a:has-text("click here")')
+            for a in links[:5]:
+                href = a.get_attribute("href") or ""
+                log("   hop link:", href[:120])
+                if not href:
+                    continue
+                u = BASE + href if href.startswith("/") else href
+                try:
+                    with page.expect_download(timeout=60000) as dl2:
+                        page.goto(u)
+                    d2 = dl2.value
+                    d2.save_as(args.out)
+                    log("SAVED (hop download):", args.out)
+                    return
+                except Exception as e:
+                    log("   hop no download:", str(e)[:80])
+                    try:
+                        r = ctx.request.get(u, headers={"Referer": page.url})
+                        b = r.body()
+                        log("   hop resp:", r.status, r.headers.get("content-type"), len(b))
+                        if b[:2] == b"PK" and len(b) > 1_000_000:
+                            open(args.out, "wb").write(b)
+                            log("SAVED (hop request):", args.out, len(b))
+                            return
+                    except Exception as e2:
+                        log("   hop req err:", str(e2)[:80])
+
+        log("!! failed")
         sys.exit(5)
+
 
 if __name__ == "__main__":
     main()
