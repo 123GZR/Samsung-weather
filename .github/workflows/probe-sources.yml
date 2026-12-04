@@ -8,29 +8,16 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe candidate sources
+      - name: Probe search pages
         run: |
-          UA='Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
-          url_list=(
-            "https://api.pureapk.com/m/v3/app?hl=en&package_name=com.samsung.android.watch.weather"
-            "https://apkcombo.app/samsung-weather-watch-wear-os/com.samsung.android.watch.weather/download/apk"
-            "https://apkcombo.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather/download/apk"
-            "https://samsung-weather-watch.en.uptodown.com/android/download"
-            "https://apksos.com/app/com.samsung.android.watch.weather"
-            "https://apk.support/app/com.samsung.android.watch.weather"
-            "https://apkfab.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather"
-            "https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/"
-            "https://apkpure.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather/download"
-            "https://m.apkpure.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather"
-            "https://apkpure.net/samsung-weather-watch-wear-os/com.samsung.android.watch.weather/download"
-            "https://d.apkpure.net/b/APK/com.samsung.android.watch.weather?version=latest&nc=1"
-          )
-          for u in "${url_list[@]}"; do
-            echo "=== $u"
-            code=$(curl -sSL -A "$UA" -H 'Accept-Language: en-US,en;q=0.9' --max-time 40 -o /tmp/r -w '%{http_code}' "$u" 2>/dev/null || echo 000)
-            size=$(stat -c%s /tmp/r 2>/dev/null || echo 0)
-            echo "  http=$code size=$size"
-            if [ "$size" -lt 4000 ]; then head -c 400 /tmp/r | tr -d '\r'; echo; fi
-            grep -o 'https\?://[^"'"'"' ]*\.\(apk\|xapk\|apks\)[^"'"'"' ]*' /tmp/r 2>/dev/null | head -3
-            grep -oiE 'href="[^"]*(download)[^"]*"' /tmp/r 2>/dev/null | head -3
-          done
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          probe() {
+            echo "=== $1"
+            code=$(curl -sSL -A "$UA" -H 'Accept-Language: en-US,en;q=0.9' --max-time 40 -o /tmp/r -w '%{http_code}' "$1" 2>/dev/null || echo 000)
+            echo "  http=$code size=$(stat -c%s /tmp/r 2>/dev/null || echo 0)"
+            grep -oiE '<title>[^<]*</title>' /tmp/r | head -2
+            grep -oiE 'href="[^"]*(weather)[^"]*"' /tmp/r | sort -u | head -12
+          }
+          probe "https://www.apkmirror.com/?post_type=app_release&searchtype=apk&s=samsung+weather+watch"
+          probe "https://apkpure.com/search?q=samsung%20weather%20watch"
+          probe "https://apkpure.com/samsung-weather-watch-wear-os/com.samsung.android.watch.weather"
