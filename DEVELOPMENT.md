@@ -162,6 +162,30 @@ Samsung-weather/
 - 每阶段结束更新 `docs/CHANGELOG.md`：日期 / 阶段 / 改动 / 验证结果 / 断点 commit。
 - 结论必须有证据（日志、截图、哈希），不写「应该可以」「理论上没问题」。
 
+### 下载与镜像源（强制）
+
+下载工具链、依赖、APK、SDK 时，先走官方源；官方源超时、限速、被墙或返回异常时，**必须立即改用国内镜像源重试，不得因下载失败而停下任务、也不得直接向用户报「下载不了」**。
+
+推荐镜像（按类别）：
+
+| 类别 | 官方源 | 国内镜像 |
+| --- | --- | --- |
+| apt / Ubuntu 包 | archive.ubuntu.com | 阿里云 `mirrors.aliyun.com`、清华 `mirrors.tuna.tsinghua.edu.cn`、中科大 `mirrors.ustc.edu.cn` |
+| pip | pypi.org | 清华 `pypi.tuna.tsinghua.edu.cn/simple`、阿里云 `mirrors.aliyun.com/pypi/simple` |
+| npm | registry.npmjs.org | `registry.npmmirror.com` |
+| Maven | repo1.maven.org | 阿里云 `maven.aliyun.com/repository/public` |
+| Gradle 发行包 | services.gradle.org | 腾讯 `mirrors.cloud.tencent.com/gradle`、阿里云 |
+| Android SDK / build-tools | dl.google.com | 腾讯 `mirrors.cloud.tencent.com/AndroidSDK`、东软 `mirrors.neusoft.edu.cn` |
+| GitHub Release（apktool、jadx 等） | github.com | `ghfast.top`、`gh-proxy.com`、`kkgithub.com` 等代理 |
+| JDK | Adoptium / Oracle | 清华 mirrors、华为 `repo.huaweicloud.com` |
+
+执行要求：
+
+- 镜像切换要写进脚本（`scripts/`）并参数化（如 `MIRROR=aliyun scripts/install-toolchain.sh`），保证别人能一键复现，禁止只在命令行临时手改。
+- 每个工具下载完成后仍须校验来源与哈希，并在 `docs/env.md` 记录「实际使用的源 + 版本 + 校验值」；走镜像的要在备注里标注镜像名称。
+- 镜像不可用时可逐级回退（清华 → 阿里 → 中科大 → 官方），全部失败才允许上报阻塞，并附完整错误日志与已尝试的源清单。
+- 镜像只解决「拿得到」，不降低正确性要求：版本必须与规范锁定的一致，不得因镜像提供的是新版就改版本。
+
 ---
 
 ## 12. 安全与合规
@@ -234,6 +258,20 @@ Samsung-weather/
 
 - 结论冲突以可复现证据为准，由 Organizer 裁定并记入 `docs/CHANGELOG.md`
 - 环境状态不一致时，先按 §13 断点恢复 SOP 对齐，再继续
+
+**上下文治理（强制）**：
+
+长链路任务最常见的错误来源不是技术难度，而是上下文污染与遗忘——整篇日志、整个文件、整段对话反复塞进上下文，导致关键约束被淹没、旧结论覆盖新结论、同一事实出现多个版本。主 Agent 与所有子 Agent 一律按下列规则管理上下文，防止错误频出。
+
+1. **文件即记忆**：任何结论、参数、哈希、路径、命令，先落盘再引用（`docs/`、`patches/`、`scripts/`、任务板）。禁止仅凭对话记忆断言「上次已经……」，需要历史信息时用 Grep 定位文件再 Read，不凭印象复述。
+2. **只读需要的部分**：查文档用 Grep 定位小节 + Read 指定 `offset/limit`；查日志先 `tail` / `grep` 关键行，禁止把 MB 级日志整段读入上下文。长输出写入 `docs/logs/` 或 `build/`，上下文只保留路径与结论。
+3. **用结论替换过程**：阶段产出写成简短结构化文档（环境表、依赖点清单、改造点表、命令清单），下游只读这些文档，不重放执行过程。
+4. **交接靠文档**：Agent 间交接必须给「分支 + commit + 产物路径 + 复现命令 + 已知问题」，不接受纯对话交接；下游按路径自取，不要求上游粘贴全文。
+5. **临近上限先存档再换人**：上下文变长时，把当前状态写入 `docs/`、任务板并推 checkpoint，再新开 Agent 从文档冷启动；禁止在超长上下文里硬撑硬猜。
+6. **能力优先用现成载体**：领域知识与重复流程沉淀为 skill 文件（`.skills/*/SKILL.md`，用 `skill-creator-for-work` 新建或更新），而不是在提示里反复堆砌；对接外部系统用插件连接器（`tool_search` 发现后按 schema 调用）；需要在本机或浏览器上操作时用豆包电脑版能力（桌面控制 `computer_use`、浏览器 `browser_use`），让工具返回结构化结果，而不是把原始界面文本灌进上下文。
+7. **单一事实来源**：同一信息只在一处维护（版本号只在 `docs/env.md`，改造点只在 `docs/reverse-notes.md`，虚拟机快照只在 `docs/vm.md`），其他位置引用路径；发现冲突以文件与证据为准，不以记忆为准。
+8. **错误复盘入档**：每次踩坑记录「现象 → 根因 → 规避方式」到 `docs/pitfalls.md`（或 `docs/CHANGELOG.md`），开同类任务前先读，避免同一错误在不同 Agent 上重复发生。
+9. **接活先确认边界**：Agent 启动时先读任务板上自己的范围与交付物，只加载该范围所需文档，不盲目通读全仓；超出范围的需求退回 Organizer，不自行扩张。
 
 ---
 

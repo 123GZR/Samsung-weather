@@ -1,0 +1,147 @@
+# 原始 APK 来源与哈希（阶段 1：取件与基线）
+
+> 对应 DEVELOPMENT.md §2（基线）、§6（阶段 1）、§7（work/ 目录与哈希记录）、§11（下载源与镜像记录）、§12（合规）。
+> 记录时间：2026-12-04（UTC+8），环境：云主机 Ubuntu 22.04.5 容器（x86_64）。
+> 本文件由逆向线维护；阶段 1 只取原版 APK，不做反编译或修改。
+
+## 1. 目标基线
+
+| 项目 | 取值 | 备注 |
+| --- | --- | --- |
+| 机型 | Galaxy Watch 4 Classic（4c）LTE 版 | SM-R895 系列 |
+| 系统 | Wear OS 6 / One UI 8 Watch | 官方版本线 |
+| 目标组件版本 | versionName **1.1.30.47** | 项目锁定基线 |
+| 目标包名（已核实） | `com.samsung.android.watch.weather` | 见 §3.1 佐证；任务书猜测的 `com.samsung.android.wearable.weather` 经检索**不成立** |
+| 数据源 | 和风天气 QWeather | 后续阶段接入，本阶段不涉及 |
+
+## 2. 阶段结论（截至 2026-12-04 22:56 UTC+8）
+
+**未取得 1.1.30.47 原版 APK。**
+
+- 在本环境可访问的公开镜像站、应用商店与 GitHub 仓库/Release 中，均未检索到 `com.samsung.android.watch.weather` 1.1.30.47；云主机内 `adb devices` 为空，无手表或测试虚拟机可做 `adb pull`。
+- 按完成标准第 2 条要求，本文件如实记录已尝试的来源、结果与阻塞原因；**未记录任何编造的文件大小或 SHA-256**。
+- APK 本体未入库：`work/` 已在 `.gitignore` 忽略（DEVELOPMENT.md §7、§10）；本阶段未创建或推送任何 GitHub 远端。
+
+## 3. 已核实信息
+
+### 3.1 包名佐证（`com.samsung.android.watch.weather`）
+
+| # | 来源 | URL | 说明 |
+| --- | --- | --- | --- |
+| 1 | APKMirror 应用条目「Samsung Weather Watch (Wear OS)」 | https://www.apkmirror.com/apk/samsung-electronics-co-ltd/samsung-weather-watch-wear-os/ | 站点在本环境被代理拦截（HTTP 000），条目信息取自搜索引擎索引快照；条目标注 Package: `com.samsung.android.watch.weather` |
+| 2 | XDA Forums 讨论帖（用户反馈误删后求 APK） | http://www.shturl.cc/00455d4e7d6882d0c403698a27fc6851 （跳转 XDA 原帖） | 帖内 logcat 与讨论均指向 `com.samsung.android.watch.weather`，贴出的相邻版本为 1.1.30.45 |
+| 3 | Samsung 开发者论坛（Watch Face Studio 板块） | https://forum.developer.samsung.com/t/how-to-find-out-the-app-id-of-the-weather-app-that-comes-preloaded/39664/2 | 官方论坛回复给出预装天气 App ID：`com.samsung.android.watch.weather` |
+| 4 | Android Debloat List（muntashir） | https://adl.muntashir.dev/bloatware/com.samsung.android.watch.weather.html | 去包清单条目，包名一致 |
+
+### 3.2 APKMirror 已收录的相邻版本（索引快照，供版本编码核对）
+
+| versionName | versionCode | 上传时间（快照） | 文件大小 | 备注 |
+| --- | --- | --- | --- | --- |
+| 1.1.30.60 | 113060000 | 2026-11-20 | 27.51 MB | 当前最新收录 |
+| 1.1.30.45 | 113045000 | 2025-12-17 12:18 GMT+0800 | 27.14 MB（28,462,493 B） | armeabi-v7a，nodpi，min API 30 / target API 36 |
+| 1.1.30.38 | 113038000 | 2025-11-17 | 27.15 MB | armeabi-v7a |
+| 1.1.20.26 | 112026000 | 2024-07-26 | 22.12 MB（23,199,483 B） | noarch |
+| 1.1.10.21 | 111021000 | 2023-09-21 | — | — |
+| 1.1.01.72 | 110172000 | 2021-11-16 | 23.40 MB（24,537,326 B） | noarch |
+| 1.1.01.67 | 110167000 | 2021-08-28 | 23.49 MB | noarch |
+
+- **版本编码推断**：按相邻版本编码规则（`1130xy000` 对应 1.1.30.xy），1.1.30.47 的 versionCode 推断为 **113047000**；此为推断值，未经 APK 实测，待取得包后以 `aapt dump badging` 为准。
+- 1.1.30.47 **未出现在上述 APKMirror 快照列表**；本环境无法直连 APKMirror 复核是否存在未被索引的变体页，不能排除该版本仅在 Galaxy Store 渠道发布、第三方镜像未收录的可能。
+
+## 4. 已尝试来源与阻塞记录
+
+| # | 来源类型 | 站点 / URL | 本环境结果 | 阻塞原因 / 结论 |
+| --- | --- | --- | --- | --- |
+| 1 | 第三方镜像 | APKMirror `www.apkmirror.com` / `apkmirror.com` / `www.apkmirror.net` | HTTP 000（代理拦截/超时） | 站点不可达；索引快照中无 1.1.30.47 |
+| 2 | 第三方镜像 | APKPure `apkpure.com`、`d.apkpure.com`、`apkpure.com.cn`、`apkpure.dev`、`apkpure.net`、`d1/d2.apkpure.com`、`api.apkpure.com` | 000 / 403；`.cn`、`.dev` 为域名停放页 | 不可达或不可用；无法复核是否收录 .47 |
+| 3 | 第三方镜像 | APKCombo `apkcombo.com` / `www.apkcombo.com` | 000 | 代理拦截 |
+| 4 | 第三方镜像 | APKMonk `www.apkmonk.com` | 000 | 代理拦截 |
+| 5 | 第三方镜像 | Uptodown `weather-watch-wear-os.en.uptodown.com` | HTTP 502 | 代理/源站异常 |
+| 6 | 第三方镜像 | APK4Fun、apk.support、apksfull.com、androidappsapk.co、androidappsapk.com | 000 | 代理拦截 |
+| 7 | 国内应用商店 | 豌豆荚 `https://www.wandoujia.com/apps/com.samsung.android.watch.weather` | 404 | 未上架该包 |
+| 8 | 国内应用商店 | 应用汇 `https://www.appchina.com/app/com.samsung.android.watch.weather` | 404 | 未上架该包 |
+| 9 | 国内应用商店 | 酷安 `https://www.coolapk.com/apk/com.samsung.android.watch.weather` | 404 | 未上架该包 |
+| 10 | 官方渠道 | Galaxy Store Web `https://galaxystore.samsung.com/detail/com.samsung.android.watch.weather` | 200，但为 JS 会话壳 | 页面需会话/重载，无头环境不暴露 APK 下载直链；三星系统天气不公开提供 APK 下载 |
+| 11 | GitHub 仓库 / Release | 已用 `gh` 检索 code / repositories / releases | 见 §5 | 无目标包原版 APK |
+| 12 | 固件提取 | samfw.com（403）；frii.app（Coming Soon）；sammobile R895U 固件列表可达（https://www.sammobile.com/samsung/galaxy-watch4-classic/firmware/SM-R895U/ ） | 部分可达 | sammobile 固件下载需登录/广告；本机未装固件解包工具（7z / lpunpack / sdat2img / debugfs），本阶段按约束不安装新工具；固件内置天气版本尚未提取核实 |
+| 13 | 设备导出（adb pull） | adb 1.0.41（37.0.3-16887417），路径 `/home/user/samsung-weather/android-sdk/platform-tools/adb` | `adb devices` 列表为空 | 无手表/测试机连接；阶段 0 虚拟机尚未就绪，暂无设备可导出 |
+
+### 4.1 GitHub 检索明细（第 11 项展开）
+
+| 仓库 | 检索结果 | 结论 |
+| --- | --- | --- |
+| `kmod-midori/GalaxyWatchWeatherFix` | Release v1.0 `app-release.apk` | 第三方「定时触发天气刷新」配套工具，非三星原版天气组件；包名非目标 |
+| `Yanndroid/Samsung-Weather-Port` | Release 含 `com.sec.android.daemonapp_1.6.70.18`、`1.6.60.37` APK | **手机端** Weather Daemon 移植包，非手表包 `com.samsung.android.watch.weather` |
+| `cocodedk/weather-android` | Release `Weather.apk`（v0.1.7） | 第三方 Open-Meteo 天气应用，已排除，留痕见 §6 |
+| 其余检索命中（`UnlockedWear`、`OneUIAppsPort`、`Samsung-Weather-Port` 等） | 仅有 smali/清单/表盘引用，无 APK 资产 | 无原版 APK 可获取 |
+
+## 5. 下载源与镜像使用记录（DEVELOPMENT.md §11）
+
+| 项目 | 实际下载源 | 是否走镜像 | 记录 |
+| --- | --- | --- | --- |
+| 目标原版 APK | 未取得，未下载 | — | 无来源 URL、无大小、无 SHA-256，禁止补造 |
+| 排除用候选 APK（cocodedk） | GitHub 官方直连 `https://github.com/cocodedk/weather-android/releases/download/v0.1.7/Weather.apk` | 未走镜像（github.com 直连可达） | 核实不符后已删除，未入库，留痕见 §6 |
+
+> 说明：本阶段无成功下载的目标包，故未启用清华/阿里/腾讯等国内镜像；后续下载固件、工具链或 APK 时，按 §11 先走官方源、受阻即切国内镜像，并在此表补充「实际源 + 镜像名 + 校验值」。
+
+## 6. 已排除候选留痕（证据存档）
+
+候选：`cocodedk/weather-android` v0.1.7 `Weather.apk`（下载后即判定不符，已从 `work/` 删除，未入库）。
+
+- 文件大小：1,412,446 B
+- SHA-256：`d0def6575d8b9ea21b77348d2235a1be4903837042f191a7bf54411fb9077481`
+- 校验命令与输出（aapt 路径见 §7）：
+
+```bash
+$ /home/user/samsung-weather/android-sdk/build-tools/36.1.0/aapt dump badging work/Weather.apk | grep -E "^package|versionName|application-label:"
+package: name='dk.cocode.weather' versionCode='1008' versionName='0.1.7'
+application-label:'Weather'
+```
+
+- 结论：包名 `dk.cocode.weather`、版本 0.1.7，非三星天气组件，排除。
+
+## 7. 取得 APK 后的复核命令（待执行）
+
+工具链已就绪（见 `docs/toolchain.md` §3），aapt / aapt2 位于：
+
+```
+/home/user/samsung-weather/android-sdk/build-tools/36.1.0/aapt
+/home/user/samsung-weather/android-sdk/build-tools/36.1.0/aapt2
+```
+
+取得原版 APK（建议命名 `work/Weather-1.1.30.47-original.apk`）后，依次执行并把结果回填本文件：
+
+```bash
+# 1. 大小
+ls -l work/Weather-1.1.30.47-original.apk
+
+# 2. SHA-256
+sha256sum work/Weather-1.1.30.47-original.apk
+
+# 3. 包名 / 版本复核（预期：package=com.samsung.android.watch.weather，versionName=1.1.30.47）
+aapt dump badging work/Weather-1.1.30.47-original.apk | grep -E "^package|versionName|application-label:|sdkVersion|targetSdkVersion"
+```
+
+复核通过后，在 §2 与本表回填：来源 URL、文件大小（字节）、SHA-256、包名、versionName、versionCode。
+
+## 8. 解除阻塞的后续获取途径（建议顺序）
+
+1. **设备 / 虚拟机导出（优先）**：测试虚拟机或真机接入后，用 adb 定位并导出：
+
+   ```bash
+   adb devices
+   adb -s <device> shell pm path com.samsung.android.watch.weather
+   # 可能为多 split APK（base + config.<abi> 等），按 pm path 输出逐条 pull：
+   adb -s <device> pull /system/priv-app/<pkg>/base.apk work/
+   ```
+
+   系统应用也可能位于 `/system/app`、`/system/priv-app` 或 `/product`；若无 root，优先用 `pm path` 返回的路径。
+2. **固件提取**：下载 Watch 4 Classic LTE（SM-R895U / R895F / R895N）Wear OS 6 / One UI 8 线固件 tar.md5（sammobile / samfw），解包 system/product 镜像中的天气 APK；提取后**先**用 §7 命令核对 `versionName=1.1.30.47`，再记录哈希。若固件内置版本与 1.1.30.47 不一致，需回主线确认是否改以固件实际版本为基线，并同步更新 DEVELOPMENT.md §2 与版本号规则（1.1.30.47-mod.N）。
+3. **镜像站复查**：稍后复查 APKMirror / APKPure / APKCombo / Uptodown 是否上架 1.1.30.47；或在真实手表经 Galaxy Store 更新后导出对应安装包。
+4. **版本基线确认**：若最终所有途径拿到的基线版本都不是 1.1.30.47，应提交主线裁定，避免后续 smali 改造基于错误基线。
+
+## 9. 合规与边界
+
+- 原始 APK 与改造包仅用于自用与研究，不公开分发（DEVELOPMENT.md §12）。
+- 本阶段未反编译、未修改任何 APK；未触碰 `docs/env.md`、`docs/vm-feasibility.md`、`scripts/`（其他线负责）；未安装/运行模拟器；未创建或推送 GitHub 远端。
+- 本文件记录的第三方站点链接仅作来源检索线索；APK 本体仅存 `work/`（gitignore），不入库。

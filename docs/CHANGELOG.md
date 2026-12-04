@@ -1,0 +1,25 @@
+# 变更日志（CHANGELOG）
+
+> 依据 DEVELOPMENT.md §11：日期 / 阶段 / 改动 / 验证结果 / 断点 commit。
+
+## 2026-12-04 · 阶段 0（环境准备，部分完成）+ 阶段 1（取件，受阻）+ 数据源接入
+
+### 流程与规范
+- DEVELOPMENT.md §2：确认 Galaxy Watch 4 Classic 官方推送 Wear OS 6 / One UI 8 Watch（非笔误、非移植版）。
+- DEVELOPMENT.md §11：新增「下载与镜像源（强制）」；§14：新增「上下文治理（强制）」。
+
+### 阶段 0 环境准备（未闭合）
+- 目录脚手架、README、`.gitignore`、`git init`、关联并推送 GitHub 远端。
+- 构建线：工具链装齐（JDK 17.0.21.1 / apktool 2.12.1 / jadx 1.5.2 / adb 37.0.3 / build-tools 36.1.0）；`scripts/setup-toolchain.sh` 幂等 + `MIRROR` 镜像参数化。见 `docs/toolchain.md`。
+- 测试线：虚拟机可行性判定「当前沙箱不可行」（无 KVM / TCG 被官方标注 unsupported / 低于官方最低规格）；推荐真机无线 ADB 或带 KVM 云主机。见 `docs/vm-feasibility.md`。
+- 完成标准「`adb devices` 可见虚拟机」未达成 → 阶段 0 未闭合，等待测试环境。
+
+### 阶段 1 取件与基线（受阻）
+- 包名确认 `com.samsung.android.watch.weather`；公开镜像站无 1.1.30.47（仅 .60 / .45 / .38 等相邻版本）。见 `docs/artifact.md`。
+- 阻塞：需真机/模拟器 `adb pull` 或 Wear OS 6 固件提取。
+
+### 数据源（§3，联调通过）
+- 和风天气 QWeather 三接口（now / 24h / 7d）联调通过；样例落 `work/qweather-samples/`（gitignore）；Secrets `QWEATHER_KEY` / `QWEATHER_HOST` 已注入。见 `docs/data-source.md`。
+
+### 断点
+- 本条对应「重建团队前收尾」checkpoint 提交，commit 见 `git log`。
