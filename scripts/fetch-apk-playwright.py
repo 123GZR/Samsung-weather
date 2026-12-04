@@ -143,6 +143,10 @@ def main():
             html = page.content()
             keys = sorted(set(re.findall(r'href="([^"]*download\.php\?[^"]*)"', html)))
             log("   download.php links:", [k[:120] for k in keys[:4]])
+            if not keys:
+                allhref = sorted(set(re.findall(r'href="([^"]*)"', html)))
+                log("   all hrefs containing dl:", [h[:120] for h in allhref if 'down' in h.lower()][:20])
+                log("   page text head:", page.inner_text("body")[:700].replace("\n"," | "))
             for k in keys:
                 kurl = base + k.replace("&amp;", "&") if k.startswith("/") else k.replace("&amp;", "&")
                 r = ctx.request.get(kurl, headers={"Referer": page.url})
