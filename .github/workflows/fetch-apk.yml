@@ -1,34 +1,39 @@
 name: fetch-apk
-# 仅在取件受阻时使用的取件通道：利用 runner 的公网出口代为下载原版 APK，
-# 产物作为 artifact 回传（APK 不入库，符合 DEVELOPMENT.md §5 / §7）。
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '目标版本（空=最新）'
+        required: false
+        default: ''
   push:
     paths:
       - '.github/workflows/fetch-apk.yml'
-  workflow_dispatch:
-    inputs:
-      version_code:
-        description: 'versionCode (默认 113060000 = 1.1.30.60)'
-        required: false
-        default: '113060000'
 jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch APK
-        env:
-          VERSION_CODE: ${{ github.event.inputs.version_code || '113060000' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install playwright
         run: |
-          set +e
-          OUT="Weather-original.apk" bash scripts/fetch-apk.sh
-          echo "exit=$?"
-          ls -l Weather-original.apk 2>/dev/null || true
+          python3 -m pip install -q playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Fetch APK
+        continue-on-error: true
+        run: |
+          python3 scripts/fetch-apk-playwright.py --out Weather-original.apk --version "${{ github.event.inputs.version }}"
+          ls -l Weather-original.apk || true
+          sha256sum Weather-original.apk || true
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: weather-apk
-          path: Weather-original.apk
+          path: |
+            Weather-original.apk
+            *.png
           if-no-files-found: warn
           retention-days: 3
