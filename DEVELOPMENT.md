@@ -61,10 +61,10 @@
   - 一个断点必须包含：代码与脚本改动、当次产出的文档或日志、可复现的命令
   - 禁止长时间只在本地累积改动不推送
 
-### 5.1 已记录断点：阶段 4 mod.1 → mod.2（2026-12-05）
+### 5.1 已记录断点：阶段 4 mod.1 → mod.2 → mod.3（2026-12-05）
 
 - 改动：新增 `mod/`（mod Java 源码 + 协程桩）、`scripts/mod/` 全套脚本、`config/mod-config.example.properties`；官方 smali 仅两处 `sput-object` 打桩，manifest 仅 receiver + standalone。
-- 产物：`build/Weather-1.1.30.60-mod.1.apk`（基线改造包，保留回滚）、`build/Weather-1.1.30.60-mod.2.apk`（当前有效包，删除 Service 改 goAsync 线程）；SHA-256 见 `docs/artifact.md` §11/§12；自检输出 `work/out/selfcheck-mod2.txt`、`work/out/check-keys.txt`、`work/out/verify-mod2.txt`。
+- 产物：`mod.1`（基线改造包）、`mod.2`（删除 Service 改 goAsync 线程）、`mod.3`（**当前有效包**：`location.key=cityId:represent` 预置代表城市，绕过添加门禁）；SHA-256 见 `docs/artifact.md` §11/§12/§13；自检输出 `work/out/selfcheck-mod3.txt`、`work/out/check-keys.txt`、`work/out/verify-mod3.txt`。
 - 从零复现命令（脚本幂等，可重复执行；`.py` 用 `python3` 调用）：
 
   ```bash
@@ -72,10 +72,11 @@
    && python3 scripts/mod/patch-smali.py \
    && python3 scripts/mod/patch-manifest.py \
    && bash scripts/mod/build-mod-dex.sh \
-   && bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.2.apk \
+   && bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.3.apk \
   && python3 scripts/mod/selfcheck.py
   ```
 
+- 链路分析与真机自查：add-city 门禁链路 / 17-18 失败码见 `docs/parts/add-city.md`；替换成功判据、日志关键字、手动触发与卸载回滚见 `docs/verify-on-device.md`。
 - **首次安装无法自动触发（阶段 6 手动验证用）**：`MY_PACKAGE_REPLACED` 只在覆盖升级时触发，`BOOT_COMPLETED` 要等手表重启；新装后首次拉取需手动发广播：
 
   ```bash

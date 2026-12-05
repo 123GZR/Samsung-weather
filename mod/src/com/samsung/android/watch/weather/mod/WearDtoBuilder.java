@@ -21,6 +21,9 @@ public final class WearDtoBuilder {
     private WearDtoBuilder() {
     }
 
+    /** 官方代表地点 key（LocationKt.KEY_REPRESENT_LOCATION）；主页面据此判定「已有代表城市」。 */
+    public static final String KEY_REPRESENT_LOCATION = "cityId:represent";
+
     // ---- 图标兜底映射（model.md §6.3，未经设备图标核对） ----
     private static int mapInternal(int qwIcon) {
         if (qwIcon == 100) return 0;
@@ -347,7 +350,7 @@ public final class WearDtoBuilder {
 
         JSONObject location = new JSONObject();
         location.put("priority", 0);
-        location.put("key", "cityId:current");
+        location.put("key", KEY_REPRESENT_LOCATION);
         location.put("id", "");
         location.put("latitude", String.valueOf(lat));
         location.put("longitude", String.valueOf(lon));

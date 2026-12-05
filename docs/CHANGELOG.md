@@ -73,3 +73,21 @@
 ### 验证结果
 - 产物 `build/Weather-1.1.30.60-mod.2.apk`，28,980,684 B，SHA-256 `10756b0694601b803b8a0463e4a43d7f5df38b1b47f6d7d64da0f050be32d493`；`apksigner verify` v3 通过；包名/versionCode 与原版一致；`classes4.dex` 25,116 B / mod 8 类；JSON 656 键 0 缺失 / 0 多余；组件覆盖断言 PASS。
 - mod.1 保留在 `build/` 便于对比回滚；官方类改动面未变（仍仅两行 `sput-object` + manifest receiver/standalone）。
+
+## 2026-12-05 · 阶段 4 修复包 mod.3：预置代表城市，绕过添加城市门禁
+
+### 背景
+- 真机确认 mod.2 已替换在跑；主页面点「添加」弹「请使用蓝牙连接，然后重试」。add-city 链路与 17/18 失败码分析见 `docs/parts/add-city.md`。
+- 结论：地点就是 weather 表一行，key 为唯一标识；`CheckRepresentLocation` 经 `HasLocation("cityId:represent")` → `WeatherRepo.isExist(key)` 判定有无代表地点；`isExist` 为 Room 精确 key 匹配。
+
+### 改动（方案 B1，零新增页面/控件）
+- `WearDtoBuilder`：`location.key` 由 `cityId:current` 改为 `cityId:represent`（常量 `KEY_REPRESENT_LOCATION`）；经纬度非空，城市名/国家码按佛山填。
+- `ModUpdater`：落库后经 `handler.b` → `f`（`ReplaceWeatherDirectly`）→ `dao`（`WeatherDao`）反查 `isExist` / `getCount`，输出自检日志 `injected key=… weathers=N representExist=<bool> daoCount=<n>`；异常只记类名。
+- `ModCont`：支持短轮询等待挂起结果，供诊断查询取返回值。
+- `selfcheck.py`：默认 APK 指向 mod.3；新增 builder represent-key 断言。
+- 备用方案 B2（反射补 `SettingsRepo` 代表/收藏字段）与最后手段 A（DataStore `mode=1` 走 standalone 分支，含副作用与回滚）未启用，登记在 `docs/parts/add-city.md` §5 与 `docs/design.md` §9。
+
+### 验证结果
+- 产物 `build/Weather-1.1.30.60-mod.3.apk`，28,980,684 B，SHA-256 `87f17f88e33132ac8779a062dc24386abac6447f955c7f1ca72391dd1dc583f8`；`apksigner verify` v3 通过；包名/versionCode 与原版一致；`classes4.dex` 26,608 B / mod 8 类；JSON 656 键 0 缺失 / 0 多余；组件覆盖与 builder 断言 PASS。
+- 官方类改动面未变；mod.0/1/2 均保留在 `build/`。
+- 真机自查命令与判据见 `docs/verify-on-device.md`。

@@ -315,3 +315,54 @@ $ unzip -l build/Weather-1.1.30.60-mod.2.apk | grep -E "classes.*dex|assets/mod"
 
 静态自检（`scripts/mod/selfcheck.py`，输出 `work/out/selfcheck-mod2.txt`）：mod 8 类齐全；manifest standalone/receiver/权限齐全；**新增组件覆盖断言**——mod 代码 `Intent(ctx, X.class)` 引用到的组件均在 manifest 声明；包名/versionCode 一致；JSON 656 键 0 缺失 / 0 多余。官方类改动面与 §11.3 相同（仍仅两行 `sput-object` + manifest receiver/standalone）。
 
+## 13. 2026-12-05 补记：阶段 4 修复包 mod.3（预置代表城市，绕过添加门禁）
+
+> mod.0/1/2 保留在 `build/` 便于对比回滚；**当前有效产物为 mod.3**。
+> 背景：真机确认 mod.2 已替换在跑；主页面点「添加」弹「请使用蓝牙连接，然后重试」。链路分析见 `docs/parts/add-city.md`。
+> 方案 B1：注入 DTO 的 `location.key = cityId:represent`，经纬度非空；落库后 `isExist("cityId:represent")` 为真，主页面直接有代表城市，无需点添加，不撞蓝牙门禁。零新增页面/控件。
+
+### 13.1 产物（`build/`，gitignore，不入库）
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `build/Weather-1.1.30.60-mod.3.apk` |
+| 文件大小 | **28,980,684 字节** |
+| SHA-256 | `87f17f88e33132ac8779a062dc24386abac6447f955c7f1ca72391dd1dc583f8` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致） |
+| 新增 dex | `classes4.dex`（26,608 字节，mod 8 个类） |
+| 签名 | 同前自签 keystore；`apksigner verify` v3 scheme 通过 |
+
+### 13.2 复核命令与输出（实测）
+
+```bash
+$ sha256sum build/Weather-1.1.30.60-mod.3.apk
+87f17f88e33132ac8779a062dc24386abac6447f955c7f1ca72391dd1dc583f8  build/Weather-1.1.30.60-mod.3.apk
+
+$ apksigner verify -v build/Weather-1.1.30.60-mod.3.apk
+Verifies
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+
+$ aapt dump badging build/Weather-1.1.30.60-mod.3.apk | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
+package: name='com.samsung.android.watch.weather' versionCode='113060000' versionName='1.1.30.60' ...
+sdkVersion:'30'
+targetSdkVersion:'36'
+native-code: 'armeabi-v7a'
+
+$ unzip -l build/Weather-1.1.30.60-mod.3.apk | grep -E "classes.*dex|assets/mod"
+  8725944  classes.dex
+  8199212  classes2.dex
+   418872  classes3.dex
+      191  assets/mod/config.properties
+    26608  classes4.dex
+```
+
+静态自检（`scripts/mod/selfcheck.py`，输出 `work/out/selfcheck-mod3.txt`）：mod 8 类齐全；manifest standalone/receiver/权限齐全；组件覆盖断言 PASS；包名/versionCode 一致；**新增 builder 断言**——`WearDtoBuilder` 写入 `cityId:represent`；JSON 656 键 0 缺失 / 0 多余。官方类改动面未变（仍仅两行 `sput-object` + manifest receiver/standalone；`reverse/apk-full` vs `apk-mod` 递归 diff 确认 `smali_classes2/3` 零改动）。
+
+### 13.3 mod.3 代码改动点
+
+- `WearDtoBuilder.java`：常量 `KEY_REPRESENT_LOCATION = "cityId:represent"`；`location.key` 由 `cityId:current` 改为 represent；经纬度/城市名/国家码按佛山填，保证非空。
+- `ModUpdater.java`：落库后经 `handler.b`（`X2/s`）→ `f`（`ReplaceWeatherDirectly`）→ `dao`（`WeatherDao`）反查 `isExist` / `getCount`，输出自检日志 `injected key=… representExist=<bool> daoCount=<n>`；异常只记类名。
+- `ModCont.java`：支持短轮询等待挂起结果，供诊断查询取返回值。
+- `selfcheck.py`：默认 APK 指向 mod.3；新增 builder represent-key 断言。
+

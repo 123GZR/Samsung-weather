@@ -22,7 +22,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
 AAPT = os.path.join(BUILD_TOOLS, "aapt")
 DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
 
-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.2.apk")
+DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.3.apk")
 DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
@@ -123,6 +123,15 @@ def component_coverage_check(manifest: str) -> None:
               f"component referenced in code but missing in manifest: {fqn}")
 
 
+def builder_checks() -> None:
+    """代表地点 key 必须落进 builder（主页面据此判定已有代表城市，不撞添加门禁）。"""
+    src = os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
+    text = open(src, encoding="utf-8").read()
+    check('"cityId:represent"' in text,
+          "builder writes represent location key",
+          "builder missing cityId:represent key")
+
+
 def badging_checks(apk: str) -> None:
     if not os.path.exists(apk):
         return
@@ -157,6 +166,8 @@ def main() -> int:
     component_coverage_check(manifest)
     print("== Badging ==")
     badging_checks(apk)
+    print("== Builder ==")
+    builder_checks()
     print("== JSON key set ==")
     keys_check()
 

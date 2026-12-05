@@ -68,8 +68,10 @@ public final class ModUpdater {
 
             saveToRepository(wearDto, weathers);
 
+            final int weatherCount = weathers.size();
             Thread refresh = new Thread(() -> {
                 sleep(1000L);
+                diagnoseRepository(weatherCount);
                 refreshComplications(appCtx);
                 notifyProviders(appCtx);
             });
@@ -139,6 +141,64 @@ public final class ModUpdater {
         } catch (Throwable t) {
             Log.d(TAG, "data sync failed: " + t);
         }
+    }
+
+    // ---- 落库后自检日志（真机排障用，docs/verify-on-device.md） ----
+
+    /**
+     * 通过 handler.b（X2/s）→ f（ReplaceWeatherDirectly）→ dao（WeatherDao）
+     * 反查代表地点是否已落库、本地总行数；结果写进日志，失败只记异常类名。
+     */
+    private static void diagnoseRepository(int weatherCount) {
+        Object handler = ModBridge.handler;
+        if (handler == null) {
+            Log.d(TAG, "diagnostics skipped: ModBridge.handler not registered");
+            return;
+        }
+        String exist = "unknown";
+        String count = "unknown";
+        try {
+            Object saved = field(handler, "b");
+            Object direct = field(saved, "f");
+            Object dao = field(direct, "dao");
+
+            ModCont existCont = new ModCont();
+            Object r1 = invokeDao(dao, "isExist", WearDtoBuilder.KEY_REPRESENT_LOCATION, existCont);
+            exist = String.valueOf(unwrapSuspend(r1, existCont, 1500L));
+
+            ModCont countCont = new ModCont();
+            Object r2 = invokeDao(dao, "getCount", null, countCont);
+            count = String.valueOf(unwrapSuspend(r2, countCont, 1500L));
+        } catch (Throwable t) {
+            Log.d(TAG, "diagnostics failed: " + t.getClass().getName()
+                    + ": " + t.getMessage());
+        }
+        Log.d(TAG, "injected key=" + WearDtoBuilder.KEY_REPRESENT_LOCATION
+                + " weathers=" + weatherCount
+                + " representExist=" + exist + " daoCount=" + count);
+    }
+
+    private static Object invokeDao(Object dao, String method, String arg, ModCont cont)
+            throws Exception {
+        for (Method m : dao.getClass().getMethods()) {
+            if (m.getName().equals(method) && m.getParameterCount() == 2) {
+                return m.invoke(dao, arg, cont);
+            }
+        }
+        throw new NoSuchMethodException(method);
+    }
+
+    private static Object unwrapSuspend(Object directReturn, ModCont cont, long timeoutMs) {
+        Object suspended = null;
+        try {
+            suspended = Class.forName("N4.a").getField("f3092a").get(null);
+        } catch (Throwable ignored) {
+            // 拿不到挂起哨兵就按直接返回处理
+        }
+        if (suspended != null && suspended == directReturn) {
+            return cont.await(timeoutMs);
+        }
+        return directReturn;
     }
 
     private static void syncData(Object handler, ModCont cont) throws Exception {

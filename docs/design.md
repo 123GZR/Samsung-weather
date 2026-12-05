@@ -86,6 +86,7 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 - 温度 `float` ℃，缺值哨兵 `999.0f`；单位枚举见 `model.md` §5.1（摄氏=1、风速 MS=2、气压 HPA=2、降水 mm=0）。
 - `providerName` 缺省 `"TWC"`、`hasIdx` 缺省 `"1"`、预警/洞察放空数组、`forecastChange` 用默认空对象。
 - 图标：`condition.externalCode` 保留 QWeather 原始 `icon`（便于追溯），`internalCode` 用 `model.md` §6.3 的兜底分组，`iconNum` 填 `-1` 让官方 `AssignIconNum`/`WeatherIconConverter` 按 code+昼夜换算。
+- 代表地点 key：注入行 `location.key = "cityId:represent"`（`LocationKt.KEY_REPRESENT_LOCATION`）；经纬度非空。主页面经 `CheckRepresentLocation → HasLocation("cityId:represent") → WeatherRepo.isExist` 判定有代表城市，无需走「添加」入口（链路见 `docs/parts/add-city.md` §4–§5）。
 
 ## 4. 配置与凭据
 
@@ -142,11 +143,53 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 | 8 | 不引入 Service，Receiver 内 `goAsync()` 子线程执行 | targetSdk 36 后台广播禁启 Service，且未声明的 Service 会抛 `Unable to start service`；`ModReceiver.onReceive` 用 `PendingResult goAsync()` 拿约 10s 预算，子线程跑 `ModUpdater.run`，`finally` 中 `finish()`。实现为 8 个类：`ModConfig / QWeatherClient / WearDtoBuilder / ModBridge / ModCont / ModUpdater / ModReceiver / ModScheduler`（mod.2 起删除 `ModService`）。 |
 | 9 | 闹钟用 `setInexactRepeating` | API 19+ `setRepeating` 本就不精确；显式改用 `RTC_WAKEUP` 不精确重复，便于系统批量唤醒；每轮 `ModUpdater.run` 结束 `finally` 中再 `ensure()` 断点续排。 |
 | 10 | 取数超时压到 6s、首败短路 | 配合 `goAsync()` 10s 预算，connect/read 超时 6s；三接口串行，首个失败即抛异常放弃本轮，不再打后两个。 |
+| 11 | 注入行用代表地点 key `cityId:represent` | mod.3 起 `location.key` 不再是 `cityId:current`；目标是主页面直接判定有代表城市，绕过 App 内「添加」的蓝牙门禁。`isExist` 为 Room 精确 key 匹配（`WeatherRoomDao_Impl`，`COL_WEATHER_KEY = ?`）。 |
+| 12 | 落库后反射反查 `WeatherDao` 写自检日志 | 经 `handler.b`（`X2/s`）→ `f`（`ReplaceWeatherDirectly`）→ `dao`（`WeatherDao`）调 `isExist` / `getCount`；`ModCont` 短轮询取挂起结果。整段 try/catch，失败只记异常类名，不阻断 Complication/Provider 刷新。 |
+| 13 | 未启用 B2 / A 方案 | B2（反射补 `SettingsRepo` 代表/收藏字段）与 A（DataStore `mode=1` 走 `StartStandaloneCurrentLocationAddition`）仅在 B1 真机不闭环时启用；A 的副作用（`B3/u` 保存门禁判定、`weather_message_standalone` 订阅者、`B3/q` 清非当前定位）与回滚（mode 置回 0）见 §9.3。 |
 
 ### 8.3 未完成 / 未验证项（不阻塞本轮交付）
 
-- 运行时行为未验证：取数、`toWearDto` 解析、落库链触发、Complication/Provider 刷新、断网降级——本轮无虚拟机、无真机（§6 风险 6）。
+- 运行时行为未验证：取数、`toWearDto` 解析、落库链触发、代表城市是否在主页面直接渲染、Complication/Provider 刷新、断网降级——本轮无虚拟机、无真机（§6 风险 6）。
+- add-city 链路：17/18 失败码对应的具名 Condition 枚举未在包内闭环；`SettingsRepo` 代表/收藏字段写侧签名未反查（B2 启用时再做）。
 - 未接入：AQI / PM10 / PM2.5、气象预警、生活指数文案、紫外线级别文案、日月相位文案；对应子实体按 model.md §7.5 填哨兵值 / 空串 / 0。
 - 内部图标 code 0~28 与天气现象的一一对应未闭环（model.md §6.2），`internalCode` 用 §6.3 兜底分组，真机截图后校准。
 - `ModUpdater.refreshIntent()` 为预留辅助方法，当前未被调用。
 - 静态自检覆盖：dex 类存在、manifest 项、mod 代码 Intent 引用组件均在 manifest 声明、包名/版本、JSON 键集合；未做字节码级反射签名校验（方法签名已逐条对照 smali）。
+
+## 9. 添加城市链路与原厂资源复用说明（验收项）
+
+### 9.1 本轮 UI 事实
+
+- mod.1–mod.3 **均未新增任何 Activity / Fragment / Dialog / 自定义控件**，也未新增任何视觉资源（layout / drawable / string / theme / style）。
+- mod 只在后台取数、组装 DTO、反射落库、刷新 Complication/Provider；用户可见页面全部复用官方既有实现。
+- add-city 门禁链路、失败码与 condition 框架结论见 `docs/parts/add-city.md`。
+
+### 9.2 涉及的官方资源清单（复用，非新建）
+
+| 类别 | 官方资源 / 类 | 用途 | mod 是否改动 |
+| --- | --- | --- | --- |
+| 布局 | `res/layout/add_location_layout.xml`（`AddLocationLayoutBinding`） | App 内添加地点页 | 否 |
+| 布局 | `res/layout/bt_connection_dialog.xml` | 蓝牙未连接对话框（本次现象弹窗） | 否 |
+| 布局 | `res/layout/locations_fragment.xml` 及 item/title/button view holder | 地点列表页 | 否 |
+| 文案 | `connect_using_bluetooth_then_try_again`（`0x7f110095`）等 strings | 各失败条件提示 | 否 |
+| 图标 | `drawable/connectivity_disconnected.xml` | 蓝牙断开图标 | 否 |
+| 主题/样式 | `res/values/themes.xml`、`styles.xml` 内 One UI Watch 主题 | 页面与对话框外观 | 否 |
+| 代码 | `AddLocationFragment` / `AddLocationViewModel` / `TileErrorActivity` / `ConditionUi` 族 | 条件检查与失败分发 | 否（仅静态阅读，未改 smali） |
+
+### 9.3 方案 A 预留：standalone 分支的副作用与回滚（未启用）
+
+若 B1/B2 真机均不闭环，最后手段是把 DataStore `"mode"` 置 1，让官方走 `StartStandaloneCurrentLocationAddition`（本地 GPS 新增当前定位）。启用前必须评估并登记：
+
+- **保存门禁**：`B3/u` 在 `deviceProfile.isStandAlone()` 为真时跳过手机报文保存；我们的注入走 `X2/s` 直达落库，不经过该门禁，理论上不受影响，但需真机复核。
+- **订阅者行为**：`weather_message_standalone` 相关订阅者（`B3/q` 等）在 standalone 下可能 `remove all locations except current location`，存在清掉注入代表行的风险。
+- **UI 文案**：部分页面按 remote/standalone 切换文案与入口（`ShowAddLocationFailedOnStandAlone` 分支）。
+- **回滚方法**：把 DataStore `mode` 置回 0（或清应用数据），恢复配对手机的 remote 判定；mod 侧不持久化该标志。
+
+### 9.4 未来若必须新增页面的复用规则（硬约束）
+
+仅当后台方案确实无法满足、需要新增界面时，必须遵守：
+
+1. **复用官方资源**：layout 骨架、主题、样式、字符串、drawable 一律取自官方 `res/`；禁止 Material 默认控件与自定义配色。
+2. **圆屏适配**：沿用 One UI Watch 圆屏边距、控件尺寸与点击热区；参照既有 `locations_fragment` / 对话框的间距规范。
+3. **对照登记**：在本节补「新增页面 → 复用的 layout/theme/string/drawable 清单 → 与官方页面逐项对照」，作为验收项；未登记不得合入。
+4. 优先级仍是：后台数据链路 > 既有页面复用 > 最后才考虑新增界面。
