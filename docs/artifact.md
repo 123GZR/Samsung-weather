@@ -366,3 +366,18 @@ $ unzip -l build/Weather-1.1.30.60-mod.3.apk | grep -E "classes.*dex|assets/mod"
 - `ModCont.java`：支持短轮询等待挂起结果，供诊断查询取返回值。
 - `selfcheck.py`：默认 APK 指向 mod.3；新增 builder represent-key 断言。
 
+
+---
+
+## 14. mod.4 / mod.5（2026-12-06 虚拟机全链路验收轮）
+
+虚拟机实测暴露两处阻断，按最小改动各递增一版（构建命令见 `DEVELOPMENT.md` §5.1，仅改 `mod/` 源码）：
+
+| 版本 | 触发问题 | 改动 | 产物 SHA-256 |
+| --- | --- | --- | --- |
+| mod.4 | 落库链全部 `InvocationTargetException`（`ModCont extends O4.c` + `super(null)` → `getContext()` checkNotNull NPE） | `ModCont` 改为直接实现 `M4.d`（`getContext()` 返回 `EmptyCoroutineContext`=`M4.j.a`，`resumeWith` 只记结果）；complication 刷新改取 `Companion` 字段；反射异常日志剥开 cause 链 | `6f95cb7a3443caf446dfec13da63844cd32a30a382e7893bf8475542da4545a7` |
+| mod.5 | 主页面仍停在「添加」空态：`isWeatherDataExist` = `GetUserSavedLocationCount > 0`，而该计数**排除** represent 行；另城市名落库为乱码（`Properties` 按 ISO-8859-1 解码） | 注入 key 改为普通城市 key（默认 `cityId:101280805`，可用 `mod.location.key` 覆盖）；`ModConfig` 改 UTF-8 Reader 读配置；诊断 `getCount` 入参由 null 改为 represent key（原 null 触发 Room 非空校验 NPE） | `abc4c1a1cd81b25fd44789dc193b07e9dc707048bce12f77b1d5091669dfe62a` |
+
+两版均：文件大小 28,980,684 字节；`package=com.samsung.android.watch.weather` / `versionCode=113060000` / `versionName=1.1.30.60`；`apksigner verify` v3 通过（`CN=Samsung Weather Mod, …`）；`scripts/mod/selfcheck.py` 全 PASS。
+
+验收结果与证据见 `docs/verify.md`。

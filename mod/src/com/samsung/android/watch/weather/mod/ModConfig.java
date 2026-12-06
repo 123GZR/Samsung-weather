@@ -5,6 +5,9 @@ import android.util.Log;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 /**
@@ -21,9 +24,11 @@ public final class ModConfig {
     public final String name;
     public final String tz;
     public final long refreshMinutes;
+    /** 注入地点的唯一 key（普通城市 key，形如 cityId:101280805）。 */
+    public final String locationKey;
 
     private ModConfig(String host, String key, double lat, double lon,
-                      String name, String tz, long refreshMinutes) {
+                      String name, String tz, long refreshMinutes, String locationKey) {
         this.host = host;
         this.key = key;
         this.lat = lat;
@@ -31,12 +36,16 @@ public final class ModConfig {
         this.name = name;
         this.tz = tz;
         this.refreshMinutes = refreshMinutes;
+        this.locationKey = locationKey;
     }
 
     public static ModConfig load(Context context) {
         Properties p = new Properties();
         boolean loaded = false;
-        try (InputStream in = context.getAssets().open("mod/config.properties")) {
+        try (InputStream raw = context.getAssets().open("mod/config.properties");
+             Reader in = new InputStreamReader(raw, StandardCharsets.UTF_8)) {
+            // [MOD] mod.5：Properties.load(InputStream) 按 ISO-8859-1 解码，中文城市名会变脏（佛山 → ä½å±±）；
+            // 改为 UTF-8 Reader 读取。
             p.load(in);
             loaded = true;
         } catch (IOException e) {
@@ -50,12 +59,15 @@ public final class ModConfig {
         String name = defaulted(p.getProperty("default.name"), "佛山", "default.name");
         String tz = defaulted(p.getProperty("default.tz"), "Asia/Shanghai", "default.tz");
         long refresh = parsedLong(p.getProperty("refresh.minutes"), 60, "refresh.minutes");
+        String locationKey = defaulted(p.getProperty("location.key"),
+                WearDtoBuilder.DEFAULT_LOCATION_KEY, "location.key");
 
         if (!loaded) {
             Log.d(TAG, "using defaults: host=" + host + " lat=" + lat + " lon=" + lon
-                    + " name=" + name + " tz=" + tz + " refresh=" + refresh + "min");
+                    + " name=" + name + " tz=" + tz + " refresh=" + refresh + "min"
+                    + " locationKey=" + locationKey);
         }
-        return new ModConfig(host, key, lat, lon, name, tz, refresh);
+        return new ModConfig(host, key, lat, lon, name, tz, refresh, locationKey);
     }
 
     private static String defaulted(String value, String dflt, String key) {

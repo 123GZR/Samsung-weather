@@ -193,3 +193,18 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 2. **圆屏适配**：沿用 One UI Watch 圆屏边距、控件尺寸与点击热区；参照既有 `locations_fragment` / 对话框的间距规范。
 3. **对照登记**：在本节补「新增页面 → 复用的 layout/theme/string/drawable 清单 → 与官方页面逐项对照」，作为验收项；未登记不得合入。
 4. 优先级仍是：后台数据链路 > 既有页面复用 > 最后才考虑新增界面。
+
+---
+
+## 10. 虚拟机验收后的定案修正（2026-12-07，mod.4 / mod.5）
+
+| 项 | 原设计（mod.3） | 实测结论 | 现定案（mod.5） |
+| --- | --- | --- | --- |
+| 注入 key | `cityId:represent`，认为主页面据 `isExist(represent)` 判定 | 主页面判定实际是 `MainViewModel.isWeatherDataExist()` → `GetUserSavedLocationCount > 0`，而该计数对 represent 行 **return false**（`GetUserSavedLocationCount$invoke$2` → `isRepresentative`），represent 单行必然停在「添加」 | 注入**普通城市 key**（默认 `cityId:101280805`，配置 `location.key`），既非 current 也非 represent，计入数量 |
+| 落库 Continuation | `ModCont extends O4.c` + `super(null)`（fire-and-forget） | `O4/c` 构造器对 completion 调 `getContext()` 且 `checkNotNull`；`O4/a.resumeWith` 还要求 completion 非空 → 全链 `InvocationTargetException(NPE)` | `ModCont` 只实现 `M4.d`：`getContext()` 返回 `EmptyCoroutineContext`(`M4.j.a`)，`resumeWith` 只记录结果 |
+| 配置编码 | `Properties.load(InputStream)` | ISO-8859-1 解码 → 「佛山」落库变 `ä½å±±` | 改为 UTF-8 `InputStreamReader` |
+| Complication 刷新 | 反射 `INSTANCE` | 该类是 interface + `Companion` 字段 → `NoSuchFieldException` | 先取 `Companion`，再兜底 `INSTANCE`/静态方法 |
+
+其余设计（QWeather 三接口、WearDto 字段映射、官方落库链、notifyChange）保持不变。
+
+验收证据与逐项结论见 `docs/verify.md`。

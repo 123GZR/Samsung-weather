@@ -7,17 +7,17 @@
 
 ---
 
-## 0. 验收矩阵（最新一轮）
+## 0. 验收矩阵（mod.5，2026-12-07 00:20 收口）
 
 | # | §9 检查项 | 结论 | 证据 |
 | --- | --- | --- | --- |
-| 1 | 桌面卡片：温度/图标/城市名与原版一致 | 待真机（模拟器无三星框架与 One UI 表盘卡片） | — |
-| 2 | 详情页：实时/逐时/多日完整，无空白项 | 见第 3 节 | — |
-| 3 | 独立联网：无手机、无蓝牙仍能刷新 | 见第 3 节 | — |
-| 4 | 数据时效：更新时间随刷新变化 | 见第 3 节 | — |
-| 5 | 异常态：断网显示缓存并提示过期，不崩溃 | 见第 3 节 | — |
-| 6 | 重启恢复：重启后自动恢复显示 | 见第 3 节 | — |
-| 7 | 中文界面（用户反馈项） | 见第 1 节 | `docs/evidence/wave1-empty-zhCN.png` |
+| 1 | 桌面卡片：温度/图标/城市名与原版一致 | **待真机**（模拟器无三星框架与 One UI 表盘卡片） | — |
+| 2 | 详情页：实时/逐时/多日完整，无空白项 | **PASS（实时/逐时）**；多日仅数据层 PASS（Room 7 行），该机型 UI 未提供逐日页 | `mod5-main-zhCN.png`、`mod5-hourly.png`、DB `TABLE_DAILY_INFO=7` |
+| 3 | 独立联网：无手机、无蓝牙仍能刷新 | **PASS** | 模拟器从未配对手机；`save weathers ok` + QWeather 专属 host 直连 |
+| 4 | 数据时效：更新时间随刷新变化 | **PASS** | `mod5-updated-time.png` 显示「已更新 下午11:43 / 11:46」，DB `COL_WEATHER_UPDATE_TIME` 随之推进 |
+| 5 | 异常态：断网显示缓存并提示过期，不崩溃 | **PASS（缓存+不崩溃）**；「过期」文案原包无该资源，属原厂 UI 缺失 | `mod5-offline-cached.png` + `UnknownHostException` 日志 |
+| 6 | 重启恢复：重启后组件自动恢复显示 | **PASS（数据与展示恢复）**；开机自动刷新 **待真机**（见 §3.4） | `mod5-after-reboot.png` |
+| 7 | 中文界面（用户反馈项） | **PASS** | 见 §1 |
 
 ---
 
@@ -66,6 +66,50 @@ complication requester unavailable: java.lang.NoSuchFieldException: INSTANCE
 
 ---
 
-## 3. 回归结果（mod.4）
+## 3. 回归结果（mod.5，2026-12-07）
 
-（本轮回归后回填）
+环境：云电脑 QEMU TCG，Wear OS 3 / Android 11，`persist.sys.locale=zh-CN`，未配对手机、蓝牙不可用。
+
+### 3.1 落库链（mod.4 修复回归）
+
+```
+[WEATHER-MOD] save weathers ok
+[WEATHER-MOD] save profile ok
+[WEATHER-MOD] restore auto refresh ok
+[WEATHER-MOD] data sync ok
+[WEATHER-MOD] injected key=cityId:101280805 weathers=1 representExist=1 daoCount=1
+```
+
+DB 实测（`adb pull .../databases/WeatherClock`）：`TABLE_WEATHER_INFO=1`（`cityId:101280805`，佛山，25.0℃，阴）、`TABLE_HOURLY_INFO=24`、`TABLE_DAILY_INFO=7`。
+
+### 3.2 主页面（问题 V3 回归）
+
+mod.3 用 `cityId:represent` 时主页面停在「添加」；改为普通城市 key 后主页面直接渲染代表城市：
+`docs/evidence/mod5-main-zhCN.png`（佛山 / 25° / 体感 27° / 29° 24°）。
+逐时页 `docs/evidence/mod5-hourly.png`（1:00–5:00，图标/降水/温度齐全，无空白）。
+
+### 3.3 异常态（断网）
+
+`svc wifi disable; svc data disable` → 手动触发一轮：
+
+```
+[WEATHER-MOD] mod updater failed: java.net.UnknownHostException: Unable to resolve host "k76aq2e5g7.re.qweatherapi.com"
+```
+
+进程存活（未崩溃），界面继续显示缓存且「已更新 下午11:46」（`docs/evidence/mod5-offline-cached.png`）。
+注：原包字符串资源中无「过期」类文案（`values-zh-rCN/strings.xml` 无匹配），过期提示不是原厂 UI 能力，不改 UI 的前提下只能以「已更新时间」体现时效。
+
+### 3.4 重启恢复（新发现问题 V4）
+
+- **数据与展示恢复：PASS**。`adb reboot` → `sys.boot_completed=1` → 打开天气：`docs/evidence/mod5-after-reboot.png`（佛山 25°，无需手动刷新）。
+- **开机自动刷新：待真机**。`BOOT_COMPLETED` 已入队并把我方 `ModReceiver` 选中（`dumpsys activity broadcasts` 可见 `curReceiver=...ModReceiver`、进程已起），但 TCG 下进程冷启动约 40s，超过广播预算，日志与落库都未发生；真机冷启动亚秒级，模拟器对该项无判定力。
+- **新发现问题 V4（模拟器边界）**：授予定位权限后，官方 WorkManager 前台任务抛
+  `IllegalArgumentException: Invalid notification (no valid small icon)` → 进程崩溃。
+  该通知由原包 `androidx.work.impl.foreground.SystemForegroundService` 构造，图标为三星框架资源；通用镜像无三星框架，属模拟器边界，真机需复核。
+
+### 3.5 触发方式（本轮实测）
+
+`ModReceiver` 为 `exported=false`，`adb shell am broadcast` 会被系统拒绝（`Permission Denial: ... is not exported from uid ...`）。可用触发：
+
+- `adb root` 后再 `am broadcast -a com.samsung.android.watch.weather.mod.ACTION_REFRESH -p com.samsung.android.watch.weather`（root 可送达）；
+- 覆盖安装（`adb install -r`）触发 `MY_PACKAGE_REPLACED`（真机同路径）。

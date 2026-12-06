@@ -16,6 +16,7 @@ LON=113.12
 NAME=佛山
 TZ=Asia/Shanghai
 REFRESH=60
+KEYNAME="cityId:101280805"
 
 if [[ -f "$LOCAL" ]]; then
   while IFS='=' read -r k v || [[ -n "${k:-}" ]]; do
@@ -40,6 +41,7 @@ fi
   echo "default.name=$NAME"
   echo "default.tz=$TZ"
   echo "refresh.minutes=$REFRESH"
+  echo "location.key=$KEYNAME"
 } > "$ASSETS/config.properties"
 chmod 600 "$ASSETS/config.properties"
 

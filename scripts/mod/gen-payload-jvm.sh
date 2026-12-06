@@ -30,7 +30,8 @@ public class Main {
         JSONObject h24 = read(base + "/24h.json");
         JSONObject d7 = read(base + "/7d.json");
         String json = WearDtoBuilder.buildWearDtoJson(
-                now, h24, d7, 23.02, 113.12, "佛山", "Asia/Shanghai");
+                now, h24, d7, 23.02, 113.12, "佛山", "Asia/Shanghai",
+                WearDtoBuilder.DEFAULT_LOCATION_KEY);
         Files.write(Paths.get(args[1]), json.getBytes("UTF-8"));
     }
 

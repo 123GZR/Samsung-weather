@@ -163,6 +163,8 @@ adb emu screenrecord screenshot /tmp/user/shots/shot.png   # 宿主帧缓冲直�
 4. **屏蔽 ANR 弹窗**：首启常见"Process system isn't responding"，执行
    `adb shell settings put global hide_error_dialogs 1`，并把 GMS 消息类应用 `am force-stop`。
 5. **截屏用宿主侧抓帧**：`adb emu screenrecord screenshot <宿主路径>`，78 ms/张；仅当该命令不可用时回退 guest `screencap` 落盘 + `adb pull`（约 4 s）。
+6. **触发改造逻辑**：`ModReceiver` 是 `exported=false`，普通 `adb shell am broadcast` 会被拒（`Permission Denial: ... is not exported`）。改 `adb root` 后再广播，或用 `adb install -r` 触发 `MY_PACKAGE_REPLACED`。
+7. **权限边界**：授予定位权限后，官方 WorkManager 前台任务会在通用镜像上报 `Invalid notification (no valid small icon)` 崩溃（缺三星框架通知图标）；模拟器验收请拒绝定位权限，结论标「待真机」。
 
 ---
 
@@ -175,7 +177,8 @@ adb emu screenrecord screenshot /tmp/user/shots/shot.png   # 宿主帧缓冲直�
 | 快照文件 | 时间 | 内容 |
 | --- | --- | --- |
 | `wearos3-20261206-0025-原型-已装mod.3.tar.gz` | 2026-12-06 00:25 | 首次跑通，运行中保存，仅作参考 |
-| `wearos3-20261206-0031-干净关机.tar.gz` | 2026-12-06 00:31 | **当前基线**：干净关机快照，含 mod.3 已安装，恢复后实测可启动 |
+| `wearos3-20261206-0031-干净关机.tar.gz` | 2026-12-06 00:31 | 干净关机快照，含 mod.3 已安装，恢复后实测可启动 |
+| `wearos3-20261207-0020-mod.5已验.tar.gz` | 2026-12-07 00:20 | **当前基线**：mod.5 已装并全链路验收通过（zh-CN、佛山 25°、逐时/断网/重启均验证），干净关机 |
 
 保留最近 5 份，删除时用 `rm` 指明具体文件名，禁止通配批量删。
 

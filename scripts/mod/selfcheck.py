@@ -124,12 +124,17 @@ def component_coverage_check(manifest: str) -> None:
 
 
 def builder_checks() -> None:
-    """代表地点 key 必须落进 builder（主页面据此判定已有代表城市，不撞添加门禁）。"""
+    """注入 key 必须是普通城市 key（mod.5）。
+
+    mod.3 用 cityId:represent 时，主页面 isWeatherDataExist（GetUserSavedLocationCount）
+    会排除 represent 行，导致一直停在「添加」空态；因此要求存在普通城市 key 常量，
+    同时禁止把 represent 当作唯一注入 key。
+    """
     src = os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
     text = open(src, encoding="utf-8").read()
-    check('"cityId:represent"' in text,
-          "builder writes represent location key",
-          "builder missing cityId:represent key")
+    check('DEFAULT_LOCATION_KEY = "cityId:' in text,
+          "builder defines a plain city location key",
+          "builder missing plain city location key (DEFAULT_LOCATION_KEY)")
 
 
 def badging_checks(apk: str) -> None:

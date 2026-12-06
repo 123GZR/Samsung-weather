@@ -21,8 +21,19 @@ public final class WearDtoBuilder {
     private WearDtoBuilder() {
     }
 
-    /** 官方代表地点 key（LocationKt.KEY_REPRESENT_LOCATION）；主页面据此判定「已有代表城市」。 */
+    /**
+     * 官方代表地点 key（LocationKt.KEY_REPRESENT_LOCATION）。
+     *
+     * [MOD] mod.5：主页面「有没有地点」的判定不是 isExist("cityId:represent")，而是
+     * MainViewModel.isWeatherDataExist() → GetUserSavedLocationCount > 0，而该计数把
+     * represent 行**排除**（smali: GetUserSavedLocationCount$invoke$2 → isRepresentative → return false），
+     * 因此 mod.3 的 represent 单行会让主页面一直停在「添加」空态。
+     * 现改用普通城市 key（默认 cityId:101280805 佛山），既非 current 也非 represent → 计入。
+     */
     public static final String KEY_REPRESENT_LOCATION = "cityId:represent";
+
+    /** 默认普通城市 key（QWeather 佛山 location id 101280805）。 */
+    public static final String DEFAULT_LOCATION_KEY = "cityId:101280805";
 
     // ---- 图标兜底映射（model.md §6.3，未经设备图标核对） ----
     private static int mapInternal(int qwIcon) {
@@ -277,7 +288,7 @@ public final class WearDtoBuilder {
      */
     public static String buildWearDtoJson(JSONObject nowResp, JSONObject h24Resp,
                                            JSONObject d7Resp, double lat, double lon,
-                                           String name, String tz) throws Exception {
+                                           String name, String tz, String locationKey) throws Exception {
         JSONObject now = nowResp.getJSONObject("now");
         JSONArray hourly = h24Resp.getJSONArray("hourly");
         JSONArray daily = d7Resp.getJSONArray("daily");
@@ -350,7 +361,8 @@ public final class WearDtoBuilder {
 
         JSONObject location = new JSONObject();
         location.put("priority", 0);
-        location.put("key", KEY_REPRESENT_LOCATION);
+        location.put("key", (locationKey == null || locationKey.isEmpty())
+                ? DEFAULT_LOCATION_KEY : locationKey);
         location.put("id", "");
         location.put("latitude", String.valueOf(lat));
         location.put("longitude", String.valueOf(lon));

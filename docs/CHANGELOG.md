@@ -91,3 +91,24 @@
 - 产物 `build/Weather-1.1.30.60-mod.3.apk`，28,980,684 B，SHA-256 `87f17f88e33132ac8779a062dc24386abac6447f955c7f1ca72391dd1dc583f8`；`apksigner verify` v3 通过；包名/versionCode 与原版一致；`classes4.dex` 26,608 B / mod 8 类；JSON 656 键 0 缺失 / 0 多余；组件覆盖与 builder 断言 PASS。
 - 官方类改动面未变；mod.0/1/2 均保留在 `build/`。
 - 真机自查命令与判据见 `docs/verify-on-device.md`。
+
+## 2026-12-06~07 · 阶段 5/6 虚拟机全链路验收（mod.4 / mod.5）
+
+### 环境与工具
+- 截屏提速：改用宿主侧 `adb emu screenrecord screenshot`（实测 **78 ms/张**，原 `exec-out screencap` 分钟级），写入 `docs/vm.md` §5.5/§7。
+- 验收环境统一 zh-CN（`setprop persist.sys.locale zh-CN` + `ctl.restart zygote`）。
+
+### 修复（逐项：现象 → 根因 → 最小改动 → 回归）
+| 版本 | 现象 | 根因 | 改动 | 回归 |
+| --- | --- | --- | --- | --- |
+| — | 界面英文（用户反馈） | 系统 locale=en-US，APK 自带 674 条 zh-rCN | 切系统语言，不改代码 | 中文界面 PASS |
+| mod.4 | 落库链全部 `InvocationTargetException` | `ModCont extends O4.c`+`super(null)` → `getContext()` checkNotNull NPE | `ModCont` 改为实现 `M4.d`（EmptyCoroutineContext）；complication 取 `Companion`；日志剥 cause | `save weathers ok` 等全绿 |
+| mod.5 | 主页面停在「添加」；城市名乱码 | ① `isWeatherDataExist`=`GetUserSavedLocationCount>0`，该计数排除 represent 行 ② `Properties.load(InputStream)` 按 ISO-8859-1 解码 | 注入 key 改普通城市 key（`cityId:101280805`，可配 `location.key`）；配置改 UTF-8 Reader；诊断 `getCount` 入参改非空 | 主页面渲染佛山 25°，`docs/evidence/mod5-main-zhCN.png` |
+
+### 验收结论
+- §9 第 2/3/4/5/6(数据与展示) PASS；第 1（桌面卡片）与第 6 的「开机自动刷新」标注待真机。
+- 新发现模拟器边界：授予定位权限后官方 WorkManager 前台通知缺小图标导致崩溃（无三星框架），真机复核。
+- 详见 `docs/verify.md`；产物 `build/Weather-1.1.30.60-mod.4.apk` / `mod.5.apk`（哈希见 `docs/artifact.md` §14）。
+
+### 断点
+- 本轮对应 checkpoint 提交（见 `git log --oneline`）。
