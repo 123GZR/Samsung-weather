@@ -116,7 +116,7 @@ public final class ModUpdater {
             call(saveWeathers, new String[]{"invoke"}, weathers, cont);
             Log.d(TAG, "save weathers ok");
         } catch (Throwable t) {
-            Log.d(TAG, "save weathers failed: " + t);
+            Log.d(TAG, "save weathers failed: " + describe(t));
         }
 
         try {
@@ -124,7 +124,7 @@ public final class ModUpdater {
             call(saveProfile, new String[]{"invoke", "a"}, wearDto, cont);
             Log.d(TAG, "save profile ok");
         } catch (Throwable t) {
-            Log.d(TAG, "save profile failed: " + t);
+            Log.d(TAG, "save profile failed: " + describe(t));
         }
 
         try {
@@ -132,14 +132,14 @@ public final class ModUpdater {
             call(restore, new String[]{"invoke"}, cont);
             Log.d(TAG, "restore auto refresh ok");
         } catch (Throwable t) {
-            Log.d(TAG, "restore auto refresh failed: " + t);
+            Log.d(TAG, "restore auto refresh failed: " + describe(t));
         }
 
         try {
             syncData(handler, cont);
             Log.d(TAG, "data sync ok");
         } catch (Throwable t) {
-            Log.d(TAG, "data sync failed: " + t);
+            Log.d(TAG, "data sync failed: " + describe(t));
         }
     }
 
@@ -170,8 +170,7 @@ public final class ModUpdater {
             Object r2 = invokeDao(dao, "getCount", null, countCont);
             count = String.valueOf(unwrapSuspend(r2, countCont, 1500L));
         } catch (Throwable t) {
-            Log.d(TAG, "diagnostics failed: " + t.getClass().getName()
-                    + ": " + t.getMessage());
+            Log.d(TAG, "diagnostics failed: " + describe(t));
         }
         Log.d(TAG, "injected key=" + WearDtoBuilder.KEY_REPRESENT_LOCATION
                 + " weathers=" + weatherCount
@@ -189,13 +188,15 @@ public final class ModUpdater {
     }
 
     private static Object unwrapSuspend(Object directReturn, ModCont cont, long timeoutMs) {
-        Object suspended = null;
+        boolean suspended = false;
         try {
-            suspended = Class.forName("N4.a").getField("f3092a").get(null);
+            // [MOD] mod.4：不依赖混淆后的字段名，直接用类型判断是否是 COROUTINE_SUSPENDED 哨兵
+            suspended = directReturn != null
+                    && Class.forName("N4.a").isInstance(directReturn);
         } catch (Throwable ignored) {
-            // 拿不到挂起哨兵就按直接返回处理
+            // 拿不到哨兵类型就按直接返回处理
         }
-        if (suspended != null && suspended == directReturn) {
+        if (suspended) {
             return cont.await(timeoutMs);
         }
         return directReturn;
@@ -221,7 +222,22 @@ public final class ModUpdater {
         try {
             Class<?> itf = Class.forName(
                     "androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester");
-            Object companion = itf.getField("INSTANCE").get(null);
+            // [MOD] mod.4：该类是 interface + Companion（字段名 Companion），
+            // 不是 Kotlin object（没有 INSTANCE），先取 Companion 再兜底 INSTANCE/静态方法。
+            Object companion = null;
+            for (String fieldName : new String[]{"Companion", "INSTANCE"}) {
+                try {
+                    companion = itf.getField(fieldName).get(null);
+                    if (companion != null) {
+                        break;
+                    }
+                } catch (Throwable ignored) {
+                    // 继续尝试下一个
+                }
+            }
+            if (companion == null) {
+                companion = itf;
+            }
             Method create = companion.getClass().getMethod(
                     "create", Context.class, ComponentName.class);
             for (String cls : COMPLICATION_SERVICES) {
@@ -252,6 +268,24 @@ public final class ModUpdater {
     }
 
     // ---- 反射工具 ----
+
+    /** [MOD] mod.4：反射调用失败时剥开 InvocationTargetException，日志里给出真实 cause。 */
+    private static String describe(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        Throwable cur = t;
+        for (int i = 0; cur != null && i < 4; i++) {
+            if (i > 0) {
+                sb.append(" <- ");
+            }
+            sb.append(cur.getClass().getName());
+            String msg = cur.getMessage();
+            if (msg != null) {
+                sb.append(": ").append(msg);
+            }
+            cur = cur.getCause() == cur ? null : cur.getCause();
+        }
+        return sb.toString();
+    }
 
     private static Object field(Object target, String name) throws Exception {
         Field f = target.getClass().getDeclaredField(name);

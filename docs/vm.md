@@ -19,7 +19,7 @@
 | 用途 | 适合 | 不适合 |
 | --- | --- | --- |
 | 冒烟验证：改造包能否安装、能否拉起、能否联网取数 | ✅ | — |
-| 视觉取证：截屏、逐项比对关键字段 | ✅（约 1 分钟/张） | — |
+| 视觉取证：截屏、逐项比对关键字段 | ✅（宿主侧抓帧 78 ms/张） | — |
 | 回归：每次改动后跑固定检查项 | ✅ | — |
 | 流畅度、动画、功耗、LTE / 蓝牙等硬件行为 | — | ❌ 纯软件模拟，无参考价值 |
 | One UI 8 Watch 外观、系统预装组件替换 | — | ❌ 通用镜像无三星框架与系统签名 |
@@ -39,7 +39,7 @@
 | 设备形态 | `wear_round_400`，400×400 圆屏，320dpi（`hw.lcd.circular=yes`） |
 | 冷启动耗时 | **约 195 秒**到 `sys.boot_completed=1` |
 | 装包耗时 | 28MB APK 约 **3 分 16 秒** |
-| 截屏耗时 | 单次 **50–60 秒** |
+| 截屏耗时 | 宿主侧 `adb emu screenrecord screenshot` **78 ms/张**；旧 `exec-out screencap` 分钟级（详见 §5.5） |
 | 资源占用 | QEMU 常驻 1.9–2.9GB，宿主约 1 核跑满 |
 
 ---
@@ -117,8 +117,26 @@ while pgrep -x qemu-system-x86 >/dev/null; do sleep 5; done
 export PATH=/home/user/devtools/android-sdk/platform-tools:$PATH
 adb install -r -t build/Weather-1.1.30.60-mod.N.apk       # 约 3 分钟，务必加 timeout
 adb shell am start -n com.samsung.android.watch.weather/.WeatherActivity
-adb exec-out screencap -p > shot.png                       # 约 1 分钟
 ```
+
+#### 截屏：优先宿主侧抓帧（2026-12-06 实测，取代 `adb exec-out screencap`）
+
+```bash
+mkdir -p /tmp/user/shots
+adb emu screenrecord screenshot /tmp/user/shots/shot.png   # 宿主帧缓冲直出 PNG，实测 78 ms
+```
+
+| 方案 | 命令 | 实测耗时（TCG，400×400，-no-window + swiftshader） | 结论 |
+| --- | --- | --- | --- |
+| **A. 宿主侧抓帧** | `adb emu screenrecord screenshot <宿主路径>` | **78 ms** | **首选**，比旧方案快约 3 个数量级；`-no-window` 下可用，无报错 |
+| B. guest 落盘 + pull | `adb shell screencap -p /sdcard/b.png`（3990 ms）+ `adb pull`（97 ms） | 约 4.1 s | 备选；落盘后可并行做别的 adb 操作，仅最后 pull |
+| C. 旧 `exec-out` | `adb exec-out screencap -p > shot.png` | 分钟级（host 侧管道阻塞） | 弃用 |
+| D. 录屏抽帧 | `adb emu screenrecord start --time-limit 3 /tmp/x.webm` | 仅需过程证据时用 | 非默认 |
+
+注意：
+- 路径是**宿主路径**（模拟器进程可写目录，如 `/tmp/user/shots`），不是 guest 的 `/sdcard`；目录要先 `mkdir -p`。
+- 黑屏多为充电屏/息屏，先 `adb shell "dumpsys battery unplug; dumpsys battery set level 65"` + `input keyevent KEYCODE_WAKEUP` 再截。
+- **数量控制**：全链路只截 3 张关键证据（空态、取数成功主页面、重启恢复），其余用 logcat / dumpsys 文本取证，不逐屏截。
 
 ---
 
@@ -144,7 +162,7 @@ adb exec-out screencap -p > shot.png                       # 约 1 分钟
    `adb shell "dumpsys battery unplug; dumpsys battery set level 65"`。
 4. **屏蔽 ANR 弹窗**：首启常见"Process system isn't responding"，执行
    `adb shell settings put global hide_error_dialogs 1`，并把 GMS 消息类应用 `am force-stop`。
-5. **截屏按分钟算**：要 N 张图就预留 N 分钟，别串成一条长命令把超时打满。
+5. **截屏用宿主侧抓帧**：`adb emu screenrecord screenshot <宿主路径>`，78 ms/张；仅当该命令不可用时回退 guest `screencap` 落盘 + `adb pull`（约 4 s）。
 
 ---
 
