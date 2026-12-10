@@ -112,3 +112,22 @@
 
 ### 断点
 - 本轮对应 checkpoint 提交（见 `git log --oneline`）。
+
+## 2026-12-10 · 阶段 7 修复包 mod.6：去除「添加」流程蓝牙门禁（真机反馈）
+
+### 背景
+- 真机（Galaxy Watch 4C / Wear OS 6 / One UI 8）反馈：mod.5 主页面已渲染注入城市，但点「添加」仍弹「请使用蓝牙连接，然后重试」，无法进行添加操作。
+- 根因：mod.5 只绕过主页面空态（注入普通城市 key），未动 `K2/g` 添加场景条件链；remote 模式下 `StandaloneCondition` 判定非 standalone，继续走 BT_PROVIDER/BT_CONNECTION/MOBILE_STATUS，无手机时结果码 17/18 → 蓝牙对话框。
+
+### 改动（方案 A 局部化，两处官方 smali force-standalone）
+- 新增 `scripts/mod/patch-add-city-bt.py`（幂等补丁）：
+  1. `StandaloneCondition.check` 恒走 `IS_STANDALONE(34)`，跳转到本地 GPS standalone 子场景，跳过 BT 条件链；
+  2. `X2/w.invoke`（`StartCurrentLocationAddition` 选择器）恒选 `StartStandaloneCurrentLocationAddition`（本地 GPS）。
+- **不**全局改 `R2/m.isStandAlone()`，避免 `B3/u` 保存门禁 / `B3/q` 删非当前地点 / standalone UI 文案等副作用；mod.5 注入主页面渲染行为不变。
+- 文档：`docs/parts/add-city.md` §6（链路、落点表、复现命令、真机判据）。
+
+### 产物与验证
+- 产物 `build/Weather-1.1.30.60-mod.6.apk`，28,980,684 B，SHA-256 `3a63be320f65aa1250f0100e844f4eaebc7d31c3b060479a89b409a629e1f81b`。
+- `apksigner verify` v3 通过；包名/versionCode 与原版一致（`com.samsung.android.watch.weather` / `113060000`）；`classes4.dex` 27,476 B；selfcheck 全部 PASS；JSON 656 键 0 缺失 / 0 多余。
+- 对 mod.6 反编译复核：`StandaloneCondition.check` 与 `X2/w.invoke` 均已去除 `isStandAlone()` 调用并恒走 standalone 分支。
+- 真机验证（添加不再弹蓝牙、首次按需走定位授权）留待用户侧；本轮按要求跳过虚拟机验收。

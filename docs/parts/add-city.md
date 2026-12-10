@@ -132,3 +132,46 @@
 - 17/18 失败码对应的具名 Condition 枚举未在包内闭环。
 - `SettingsRepo` 代表地点 / 收藏字段的写侧签名未在本轮反查（B2 启用时再做）。
 - Provider URI 路径、风速单位换算、内部图标 code 映射仍见 `docs/design.md` §8.3。
+
+## 6. mod.6：真正去掉「添加」的蓝牙门禁（远程→本地 GPS standalone）
+
+### 6.1 为什么 mod.5 仍会弹蓝牙
+
+- mod.5（`location.key=cityId:101280805` 普通城市）解决的是**主页面空态**：注入一行普通城市，`GetUserSavedLocationCount>0` 为真，主页面直接渲染佛山。
+- 但 App 内点「添加」按钮走的是 `K2/g`（CurrentLocationScenarioHandler）条件链，与注入行无关。该链为：
+
+  ```
+  IDLE(0) → STANDALONE(27) → [remote] BT_PROVIDER(15) → BT_CONNECTION(9)
+           → MOBILE_STATUS(16) → PP_AGREEMENT(1) → KIDS(23) → IDLE(0)
+  ```
+
+- `StandaloneCondition.check` 读 `DeviceProfile.isStandAlone()`（DataStore `"mode"==1`）。mod.5 未置 mode，故 `isStandAlone()=false` → onResult(27, 33=IS_REMOTE) → 继续走 BT_PROVIDER/BT_CONNECTION；无手机时结果码 17（BT_PROVIDER_DISABLE）/18（BT_CONNECTION_FAILED）→ `K2/e` 弹 `C0176f CheckYourBluetooth`（`C0174d` 蓝牙对话框）。这就是真机现象。
+
+### 6.2 落点与最小改动（方案 A 的局部化，不全局置 mode=1）
+
+| # | 文件（smali） | 方法 | 改动 | 效果 |
+| --- | --- | --- | --- | --- |
+| 1 | `smali_classes2/.../condition/conditions/StandaloneCondition.smali` | `check` | 去掉 `isStandAlone()` 调用，恒走 `IS_STANDALONE(34)` | `K2/e` 收到 34 → 启动 standalone 子场景（`C6.k(5)`，本地 GPS 条件链），跳过 BT_PROVIDER/BT_CONNECTION/MOBILE_STATUS |
+| 2 | `smali/X2/w.smali` | `invoke` | 选择器恒选 `StartStandaloneCurrentLocationAddition` | `startAddLocation()` 走本地 GPS `AddCurrentLocationWorker`，不再等待手机 |
+
+- standalone 子场景条件链：`IDLE(0)→NETWORK(2)→KIDS_PERSONAL_DATA_ACCESS(24)→LOCATION_AUTHORITY(21)→PP_AGREEMENT(1)→KIDS(23)→PERMISSION_NOTICE(22)→LOCATION_PROVIDER(4)→LOCATION_PERMISSION(5)→BACKGROUND_LOCATION_PERMISSION(26)→COMPLETE(17)→IDLE(0)`，全程无 BT。
+- 关键：**不全局改 `R2/m.isStandAlone()`**，因此不触发「A 方案」已知副作用（`B3/u` 手机报文保存门禁、`B3/q` 删除非当前地点、standalone UI 文案、`isCurrentOnly()` 语义变化）；mod.5 的注入主页面渲染行为保持不变。
+
+### 6.3 复现命令
+
+```bash
+cd /home/user/samsung-weather
+python3 scripts/mod/patch-add-city-bt.py          # 新增：两处 force-standalone 补丁（幂等）
+bash scripts/mod/inject-config.sh
+python3 scripts/mod/patch-smali.py
+python3 scripts/mod/patch-manifest.py
+bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.6.apk
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.6.apk reverse/apk-mod/AndroidManifest.xml
+```
+
+### 6.4 真机验证判据（用户侧）
+
+1. 主页面仍渲染注入城市（佛山 25°），无回归。
+2. 点「添加」**不再弹**「请使用蓝牙连接，然后重试」。
+3. 首次点击会按需走定位授权/定位开关等 standalone 前置条件（网络/定位权限/后台定位），随后经本地 GPS 添加「当前位置」。
+4. 日志：`adb logcat -s WeatherMod` 仍能看到 `save weathers ok`（mod 注入链未受影响）；官方 standalone 添加由 WorkManager 执行（TAG `TAG_CURRENT`）。
