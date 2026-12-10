@@ -113,3 +113,67 @@ mod.3 用 `cityId:represent` 时主页面停在「添加」；改为普通城市
 
 - `adb root` 后再 `am broadcast -a com.samsung.android.watch.weather.mod.ACTION_REFRESH -p com.samsung.android.watch.weather`（root 可送达）；
 - 覆盖安装（`adb install -r`）触发 `MY_PACKAGE_REPLACED`（真机同路径）。
+
+---
+
+## 4. mod.6 / mod.7 验收（2026-12-11，虚拟机）
+
+环境同 §0：云电脑 QEMU TCG，Wear OS 3 / Android 11，400×400，`persist.sys.locale=zh-CN`，**未配对手机、蓝牙不可用**。
+基线：`wearos3-20261207-0020-mod.5已验.tar.gz`；被测包：`mod.6` → 修复包 `mod.7`。
+
+### 4.1 验收矩阵
+
+| # | 项 | 结论 | 证据 |
+| --- | --- | --- | --- |
+| 2 | 详情页实时/逐时完整 | **PASS**（佛山 14°、体感 11°、16°/12°；逐时卡片图标/降水/温度齐全） | `mod7-main-verified.png` |
+| 3 | 独立联网（无手机/无蓝牙） | **PASS** | `save weathers ok` + `injected key=cityId:101280805 weathers=1` |
+| 4 | 数据时效 | **PASS**（两轮刷新 14° / 16° 与体感 11° / 12° 随之变化） | `mod7-main-zhCN.png` vs `mod7-main-verified.png` |
+| 7 | 中文界面 | **PASS** | 「佛山 / 体感温度 / 添加」 |
+| 8 | **mod.6：添加不再弹蓝牙** | **PASS** | 全量 logcat 中 `BtConnectionDialog|CheckYourBluetooth|connect_using_bluetooth|BT_PROVIDER|BT_CONNECTION` **0 命中** |
+| 9 | **mod.6：添加走 standalone 链** | **PASS** | `startCompanionScenario] from 27 code 34` → `startStandaloneScenario] from 2/21/1/23/22/4` |
+| 10 | mod.6：添加端到端（真正落一条「当前位置」） | **BLOCKED（模拟器边界）** | `LocationProviderCondition] status GPS_ONLY`（`NLP:false / GPS:true`），中国区要求高精度 |
+| 11 | **mod.7：前台通知崩溃修复** | **PASS** | 修复前 `Invalid notification (no valid small icon)` 必现杀进程；修复后连续 ≥10 分钟无崩溃 |
+
+### 4.2 蓝牙门禁去除（用户真机反馈项）
+
+- 空态主页面（`pm clear` 后冷启）显示「天气 / 添加」，点击「添加」后**不再出现**「请使用蓝牙连接，然后重试」。
+- 实际弹出顺序（均为原厂中文定位前置 UI）：
+  1. 「允许天气访问以下数据：可选 位置」（`mod7-add-location-perm.png`）
+  2. 「使用当前位置 / 您是否希望使用设备的精确位置… / 始终同意」（`mod7-add-precise-location.png`）
+  3. 系统权限弹窗「天气使用此权限 / Location」（`m7-add-9`，未入档）
+  4. 「定位方法将设为 GPS、WLAN 和移动网络」+「确定/稍后」（`mod7-add-location-method.png`）
+- 条件链日志（`docs/evidence/mod7-add-chain.log`）：
+
+```
+startCompanionScenario] from 27 code 34          # StandaloneCondition 恒 IS_STANDALONE
+startStandaloneScenario] from 2  code 0          # NETWORK
+startStandaloneScenario] from 21 code 0 / 22     # CHINA_LOCATION_AUTHORITY
+startStandaloneScenario] from 1  code 0          # PP_AGREEMENT
+startStandaloneScenario] from 23 code 0          # KIDS
+startStandaloneScenario] from 22 code 0          # CHINA_PERMISSION_NOTICE
+WeatherLocationService] NLP : false / GPS : true
+LocationProviderCondition] status GPS_ONLY       # 停在定位方法检查
+startStandaloneScenario] from 4  code 12
+```
+
+### 4.3 模拟器边界：定位方法=高精度
+
+`AbsWeatherLocationService.getSensorState()` 以 `isProviderEnabled("network")` 与 `("gps")` 组合判定；
+通用 Wear 镜像**没有 `network` provider**（`NLP:false`），中国区 `LocationProviderCondition` 要求
+`HIGH_ACCURACY`（GPS+WLAN/移动网络），因此添加流程停在「定位方法」引导，进不了
+`StartStandaloneCurrentLocationAddition` → `AddCurrentLocationWorker`。
+真机（Watch 4C / One UI 8，有三星与 GMS NLP）默认为高精度，应可一次通过；**该项标「待真机」**。
+
+### 4.4 mod.7 修复（前台服务空通知）
+
+- 崩溃：`androidx.work.impl.foreground.SystemForegroundService` 启动即抛
+  `IllegalArgumentException: Invalid notification (no valid small icon)`，随后 `Force finishing activity .WeatherActivity`，进程 `has died`。
+- 根因：`ForegroundInfoKt.getRefreshForegroundInfo()` 返回 `ForegroundInfo(4, 8, new Notification())`——图标为空。
+- 修复：`scripts/mod/patch-fgs-notification.py` 在该通知上 `setSmallIcon(android.R.drawable.stat_notify_sync)`。
+- 回归：安装后连续运行 10 分钟以上，主页面/刷新/添加/落库均正常，未再出现该异常。
+
+### 4.5 本轮未复测项
+
+- §9 第 1 项（桌面卡片）与第 6 项「开机自动刷新」：仍为 `待真机`（沿用 mod.5 结论）。
+- §9 第 5 项（断网异常态）：本轮未改网络链，沿用 mod.5 结论。
+- §9 第 6 项（重启恢复）：本轮未重启复测，沿用 mod.5 结论。

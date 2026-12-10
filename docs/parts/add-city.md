@@ -162,6 +162,7 @@
 ```bash
 cd /home/user/samsung-weather
 python3 scripts/mod/patch-add-city-bt.py          # 新增：两处 force-standalone 补丁（幂等）
+python3 scripts/mod/patch-fgs-notification.py      # mod.7：前台服务通知补 smallIcon（幂等）
 bash scripts/mod/inject-config.sh
 python3 scripts/mod/patch-smali.py
 python3 scripts/mod/patch-manifest.py
@@ -175,3 +176,47 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.6.apk reverse/apk-m
 2. 点「添加」**不再弹**「请使用蓝牙连接，然后重试」。
 3. 首次点击会按需走定位授权/定位开关等 standalone 前置条件（网络/定位权限/后台定位），随后经本地 GPS 添加「当前位置」。
 4. 日志：`adb logcat -s WeatherMod` 仍能看到 `save weathers ok`（mod 注入链未受影响）；官方 standalone 添加由 WorkManager 执行（TAG `TAG_CURRENT`）。
+
+## 7. mod.6 验收中暴露的问题：standalone 前台刷新任务空通知崩溃（mod.7 已修）
+
+### 7.1 现象（虚拟机，mod.6）
+
+打通 standalone 链后，冷启动约 10–20 秒进程必被杀，每轮复现：
+
+```
+Attempted to start a foreground service (.../SystemForegroundService) with a broken notification (no icon)
+E AndroidRuntime: java.lang.RuntimeException: Unable to start service androidx.work.impl.foreground.SystemForegroundService ...:
+  java.lang.IllegalArgumentException: Invalid notification (no valid small icon): Notification(channel=null ...)
+W ActivityTaskManager: Force finishing activity com.samsung.android.watch.weather/.WeatherActivity
+I ActivityManager: Process com.samsung.android.watch.weather has died
+```
+
+### 7.2 根因
+
+- `com.samsung.android.weather.sync.worker.utils.ForegroundInfoKt.getRefreshForegroundInfo()`：
+  `return new ForegroundInfo(4, 8, new Notification());` —— 通知既无 channel 也无 smallIcon。
+- mod.5 之前条件链在 BT_PROVIDER 就断了，`BackgroundRefreshWorker` 不会被提升为前台，因此问题被掩盖；
+  mod.6 让刷新/添加真正走 standalone，WorkManager 把该任务转前台（`Moving WorkSpec to the foreground`），
+  Android 8+ 对前台服务通知强制校验 smallIcon，缺图标直接抛 `IllegalArgumentException`。
+- 判断：**不是模拟器特有**。真实 Wear OS 6（Android 14）同样校验，任何“standalone 后台刷新转前台”的路径都会踩到，属原包缺陷。
+
+### 7.3 修复（mod.7）
+
+- `scripts/mod/patch-fgs-notification.py`（幂等）在 `Notification.<init>` 之后插入：
+
+```smali
+# [MOD] FGS 通知必须有 smallIcon，否则 startForeground 抛 Invalid notification 崩溃
+sget v1, Landroid/R$drawable;->stat_notify_sync:I
+invoke-virtual {v0, v1}, Landroid/app/Notification;->setSmallIcon(I)V
+```
+
+- 通知 id(4)、`foregroundServiceType`(8)、channel 全部不动；`ForegroundRefreshWorker` / `PersistenceWorker` 复用同一 helper，一处生效。
+
+### 7.4 验收
+
+- mod.7 安装后连续运行 ≥10 分钟，无上述异常；主页面渲染、添加流程、`save weathers ok` 落库链均正常。
+
+### 7.5 仍未闭环
+
+- 添加流程最后一步（`AddCurrentLocationWorker` 本地 GPS 取点并落「当前位置」）在模拟器上无法到达：
+  通用镜像无 `network` provider，`LocationProviderCondition` 判定 `GPS_ONLY` 而中国区要求高精度。**待真机**。

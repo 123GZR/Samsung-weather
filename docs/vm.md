@@ -178,7 +178,8 @@ adb emu screenrecord screenshot /tmp/user/shots/shot.png   # 宿主帧缓冲直�
 | --- | --- | --- |
 | `wearos3-20261206-0025-原型-已装mod.3.tar.gz` | 2026-12-06 00:25 | 首次跑通，运行中保存，仅作参考 |
 | `wearos3-20261206-0031-干净关机.tar.gz` | 2026-12-06 00:31 | 干净关机快照，含 mod.3 已安装，恢复后实测可启动 |
-| `wearos3-20261207-0020-mod.5已验.tar.gz` | 2026-12-07 00:20 | **当前基线**：mod.5 已装并全链路验收通过（zh-CN、佛山 25°、逐时/断网/重启均验证），干净关机 |
+| `wearos3-20261207-0020-mod.5已验.tar.gz` | 2026-12-07 00:20 | mod.5 已装并全链路验收通过（zh-CN、佛山 25°、逐时/断网/重启均验证），干净关机 |
+| `wearos3-20261211-0035-mod.7已验.tar.gz` | 2026-12-11 00:35 | **当前基线**：mod.7 已装（mod.6 去蓝牙门禁 + mod.7 修前台空通知崩溃），主页面/添加流程/落库链已验，数据已恢复，干净关机 |
 
 保留最近 5 份，删除时用 `rm` 指明具体文件名，禁止通配批量删。
 
@@ -213,4 +214,5 @@ adb emu screenrecord screenshot /tmp/user/shots/shot.png   # 宿主帧缓冲直�
 
 | 日期 | 变更 |
 | --- | --- |
+| 2026-12-11 | 新增基线快照 `mod.7已验`；补充两条实战坑：官方 WorkManager 前台服务空通知 → `Invalid notification (no valid small icon)` 杀进程（mod.7 已修）；TCG 偶发 `hanging thread 'QEMU2 CPU1 thread'` 看门狗中止，直接用 `start-emu.sh` 重启即可（AVD 数据保留） |
 | 2026-12-06 | 首版规范：确立 TCG 运行方式、`/tmp/user` 运行 + 快照回填的持久化方案、四条铁律、判据与故障速查；实测容器重启清空 `/tmp/user`，恢复流程已验证 |

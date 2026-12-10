@@ -381,3 +381,16 @@ $ unzip -l build/Weather-1.1.30.60-mod.3.apk | grep -E "classes.*dex|assets/mod"
 两版均：文件大小 28,980,684 字节；`package=com.samsung.android.watch.weather` / `versionCode=113060000` / `versionName=1.1.30.60`；`apksigner verify` v3 通过（`CN=Samsung Weather Mod, …`）；`scripts/mod/selfcheck.py` 全 PASS。
 
 验收结果与证据见 `docs/verify.md`。
+
+---
+
+## 15. mod.6 / mod.7（2026-12-11，虚拟机验收轮）
+
+| 版本 | 目的 | 官方 bytecode 改动 | 补丁脚本 | 产物 SHA-256 |
+| --- | --- | --- | --- | --- |
+| mod.6 | 去掉「添加」流程蓝牙门禁 | `StandaloneCondition.check` 恒 `IS_STANDALONE(34)`；`X2/w.invoke` 恒选 `StartStandaloneCurrentLocationAddition` | `scripts/mod/patch-add-city-bt.py` | `3a63be320f65aa1250f0100e844f4eaebc7d31c3b060479a89b409a629e1f81b` |
+| mod.7 | 修 mod.6 暴露的 `BackgroundRefreshWorker` 前台空通知崩溃 | `ForegroundInfoKt.getRefreshForegroundInfo` 的 `Notification` 补 `smallIcon=android.R.drawable.stat_notify_sync` | `scripts/mod/patch-fgs-notification.py` | `14782c903e72102b6cb63fa41426443158f4e9679b58400b69f1ad487cadea9d` |
+
+两版均 28,980,684 字节；包名 `com.samsung.android.watch.weather`，`versionCode=113060000`，`versionName=1.1.30.60`；
+`apksigner verify` v3 通过；`scripts/mod/selfcheck.py` 全 PASS（JSON 656 键 0 缺失 / 0 多余）。
+验收结论与证据见 `docs/verify.md` §4。

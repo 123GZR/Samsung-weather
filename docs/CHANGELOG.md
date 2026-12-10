@@ -131,3 +131,31 @@
 - `apksigner verify` v3 通过；包名/versionCode 与原版一致（`com.samsung.android.watch.weather` / `113060000`）；`classes4.dex` 27,476 B；selfcheck 全部 PASS；JSON 656 键 0 缺失 / 0 多余。
 - 对 mod.6 反编译复核：`StandaloneCondition.check` 与 `X2/w.invoke` 均已去除 `isStandAlone()` 调用并恒走 standalone 分支。
 - 真机验证（添加不再弹蓝牙、首次按需走定位授权）留待用户侧；本轮按要求跳过虚拟机验收。
+
+## 2026-12-11 · mod.6 虚拟机验收 + mod.7 修复（WorkManager 前台空通知崩溃）
+
+### 验收环境
+- 云电脑 QEMU TCG，Wear OS 3 / Android 11（400×400），`persist.sys.locale=zh-CN`，未配对手机、蓝牙不可用。
+- 基线快照 `wearos3-20261207-0020-mod.5已验.tar.gz` → `avd-restore.sh` 恢复；`adb install -r` 装 mod.6 后逐项检查。
+
+### mod.6 验收结果
+- **「添加」不再弹蓝牙：PASS**。空态点「添加」后日志 0 命中 `BtConnectionDialog|CheckYourBluetooth|connect_using_bluetooth|BT_PROVIDER|BT_CONNECTION`；条件链首步即 `startCompanionScenario] from 27 code 34`（`StandaloneCondition` 恒返回 IS_STANDALONE），随后转入 standalone 子场景 `2 → 21 → 1 → 23 → 22 → 4`。
+- **中文定位引导链：PASS**。依次出现「允许天气访问以下数据：可选 位置」「使用当前位置…始终同意」「定位方法将设为 GPS、WLAN 和移动网络」，全部为原厂定位前置 UI（`docs/evidence/mod7-add-location-perm.png`、`mod7-add-precise-location.png`、`mod7-add-location-method.png`），无任何蓝牙提示。
+- **主页面无回归：PASS**。佛山 14° / 体感 11° / 16°12°（`docs/evidence/mod7-main-verified.png`）。
+- **端到端「添加当前位置」：BLOCKED（模拟器边界）**。`LocationProviderCondition` 读到 `NLP : false / GPS : true` → `status GPS_ONLY`，中国区要求高精度定位（GPS+WLAN/移动网络）；通用镜像没有 `network` provider，条件链停在此处并引导进系统设置。真机（有三星/GMS NLP）可通过。
+- 旁证：验收中 QEMU TCG 出现一次 `hanging thread 'QEMU2 CPU1 thread'` 看门狗中止（模拟器自身崩溃，与包无关），按 `docs/vm.md` 重启后继续。
+
+### mod.7：修复 mod.6 暴露的前台服务崩溃（新阻断）
+- 现象：mod.6 打通 standalone 刷新/添加后，`BackgroundRefreshWorker` 被提升为前台任务，约 10–20 秒后进程被杀：
+  `java.lang.IllegalArgumentException: Invalid notification (no valid small icon)` → `Force finishing activity .WeatherActivity`（每轮必现，界面无法停留）。
+- 根因：官方 `ForegroundInfoKt.getRefreshForegroundInfo()` 直接 `new Notification()`，既不设 channel 也不设 smallIcon；Android 8+ 前台服务通知缺 smallIcon 即抛异常。
+- 改动：新增 `scripts/mod/patch-fgs-notification.py`（幂等）——在该空通知上补 `setSmallIcon(android.R.drawable.stat_notify_sync)`，通知 id / `foregroundServiceType` / channel 均不动。
+- 结果：重新安装后连续运行 ≥10 分钟无该崩溃，主页面、添加流程、落库链均正常；`docs/evidence/mod7-add-chain.log` 记录条件链与「蓝牙关键字 0 命中」。
+
+### 产物
+- `build/Weather-1.1.30.60-mod.7.apk`，28,980,684 B，SHA-256 `14782c903e72102b6cb63fa41426443158f4e9679b58400b69f1ad487cadea9d`（v3 签名通过，selfcheck 全 PASS）。
+- 快照 `wearos3-<时间>-mod.7已验.tar.gz`（mod.7 已装、数据已恢复、干净关机）。
+
+### 待真机
+1. 添加流程走完后 `AddCurrentLocationWorker` 的本地 GPS 取点与「当前位置」落库（模拟器缺 NLP 无法到达）。
+2. 「定位方法」在真机默认为高精度的前提下，是否一次点击即可通过。
