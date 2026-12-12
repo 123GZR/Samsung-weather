@@ -189,6 +189,7 @@
 - `DEVELOPMENT.md` §4 增加指向 `docs/cloud-host.md` 的引用；§11「下载与镜像源」策略由「官方优先」改为「**国内镜像优先、官方兜底**」。
 - `docs/toolchain.md` §8.2/§8.3 同步上述策略；`scripts/setup-toolchain.sh` 新增 `MIRROR=cn` 并设为默认（`auto` 保留官方优先以兼容旧行为）。
 - `README.md` 快速开始增加云主机规范入口。
+- 归档本地 2026-12-12 规范快照（5 个 Markdown，SHA-256 与 `local-md-20261208` 全部一致）至 `docs/local-md-20261212/`。
 
 ### 验证
 - `bash -n scripts/setup-toolchain.sh` 语法通过；`MIRROR=cn bash scripts/setup-toolchain.sh verify` 八项全 PASS。
