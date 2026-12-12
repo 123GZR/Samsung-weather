@@ -181,3 +181,15 @@
 
 ### 断点
 - 本条对应 `feat/mod8-add-city` 分支 checkpoint 提交（见 `git log`）；产物不入库。
+
+## 2026-12-12 · 规范：云主机使用规范 + 安装默认国内源优先
+
+### 流程与规范
+- 新增 `docs/cloud-host.md`：云主机磁盘分层（`/`、`/tmp`、`/tmp/user` 重启清空，`/home/user` 持久）、三类资产与缓存落位、开发环境管理、国内源优先的落地配置、资源并发纪律、重启检查清单、文档主副本与同步规则。
+- `DEVELOPMENT.md` §4 增加指向 `docs/cloud-host.md` 的引用；§11「下载与镜像源」策略由「官方优先」改为「**国内镜像优先、官方兜底**」。
+- `docs/toolchain.md` §8.2/§8.3 同步上述策略；`scripts/setup-toolchain.sh` 新增 `MIRROR=cn` 并设为默认（`auto` 保留官方优先以兼容旧行为）。
+- `README.md` 快速开始增加云主机规范入口。
+
+### 验证
+- `bash -n scripts/setup-toolchain.sh` 语法通过；`MIRROR=cn bash scripts/setup-toolchain.sh verify` 八项全 PASS。
+- 文档主副本规则：云主机为主、GitHub 为异地备份、本地 `D:\Samsung-weather` 为镜像。

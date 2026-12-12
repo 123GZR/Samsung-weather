@@ -19,8 +19,8 @@
 #   bash scripts/setup-toolchain.sh verify             # 仅校验已装工具版本
 #   MIRROR=tuna bash scripts/setup-toolchain.sh install
 #
-# MIRROR 取值：auto（默认，官方→各类别默认镜像顺序）| official（仅官方）|
-#   tuna | aliyun | ustc | tencent | huawei
+# MIRROR 取值：cn（默认，国内镜像优先→官方兜底）| auto（官方优先，兼容旧行为）|
+#   official（仅官方）| tuna | aliyun | ustc | tencent | huawei
 #   （aliyun / ustc 在本批工具对应类别下无适用镜像，选中时退回各类别默认顺序；
 #    GitHub Release 代理镜像 ghfast.top / gh-proxy.com / kkgithub.com 固定在回退链中。）
 #
@@ -65,11 +65,11 @@ BUILD_TOOLS_SHA256="a7b5889e4a79fcf3b0976bef40d401f4240fb1eed891d9d91169da1111e1
 BUILD_TOOLS_URL="https://dl.google.com/android/repository/build-tools_r36.1_linux.zip"
 
 # ---- 镜像选择参数 ----
-MIRROR="${MIRROR:-auto}"
+MIRROR="${MIRROR:-cn}"
 case "$MIRROR" in
-  auto|official|tuna|aliyun|ustc|tencent|huawei) ;;
+  cn|auto|official|tuna|aliyun|ustc|tencent|huawei) ;;
   *)
-    printf '\033[1;31m[error]\033[0m MIRROR=%s 不合法；可选：auto official tuna aliyun ustc tencent huawei\n' "$MIRROR" >&2
+    printf '\033[1;31m[error]\033[0m MIRROR=%s 不合法；可选：cn auto official tuna aliyun ustc tencent huawei\n' "$MIRROR" >&2
     exit 2
     ;;
 esac
@@ -150,10 +150,17 @@ build_sources() {
       ;;
   esac
 
-  SOURCES=("official|$url")
   if [[ "$MIRROR" == "official" ]]; then
+    SOURCES=("official|$url")
     return
   fi
+  if [[ "$MIRROR" == "cn" ]]; then
+    # 默认策略（§11）：国内镜像优先，官方源兜底
+    SOURCES=("${mirrors[@]}" "official|$url")
+    return
+  fi
+
+  SOURCES=("official|$url")
   local picked=() rest=() m mlabel
   for m in "${mirrors[@]}"; do
     mlabel="${m%%|*}"
@@ -411,7 +418,7 @@ verify() {
 }
 
 # ---- 入口 ----
-c_info "镜像策略：MIRROR=$MIRROR（官方优先，失败逐级回退；下载后校验 SHA-256）"
+c_info "镜像策略：MIRROR=$MIRROR（默认 cn：国内镜像优先、官方兜底；下载后校验 SHA-256）"
 case "${1:-install}" in
   install)
     install_jdk

@@ -124,9 +124,9 @@ bash scripts/setup-toolchain.sh verify
 
 ### 8.2 镜像回退链（脚本内置，§11「下载与镜像源（强制）」）
 
-官方源优先；官方源超时、限速、被墙或返回异常时，立即按下列类别链逐级回退重试；全部源失败才退出阻塞并附已尝试源清单。下载后一律校验 SHA-256，哈希不一致的文件丢弃并换下一个源。
+国内镜像优先；国内镜像超时、限速、被墙或返回异常时，按下列类别链逐级切换；全部国内镜像不可用才回退官方源，仍失败才退出阻塞并附已尝试源清单。下载后一律校验 SHA-256，哈希不一致的文件丢弃并换下一个源。
 
-| 类别 | 官方源 | 回退镜像顺序 |
+| 类别 | 官方源（兜底） | 国内镜像优先顺序 |
 | --- | --- | --- |
 | GitHub Release（apktool、jadx） | github.com | ghfast.top → gh-proxy.com → kkgithub.com |
 | JDK（Temurin） | github.com/adoptium | 清华 tuna → 华为 huawei |
@@ -134,10 +134,11 @@ bash scripts/setup-toolchain.sh verify
 
 ### 8.3 MIRROR 参数取值
 
-- `MIRROR=auto`（默认）：官方优先，其后按上表默认镜像顺序回退。
+- `MIRROR=cn`（默认）：国内镜像优先，官方源兜底。
+- `MIRROR=auto`：官方优先，其后按上表默认镜像顺序回退（兼容旧行为）。
 - `MIRROR=official`：仅用官方源，不回退镜像。
 - `MIRROR=tuna | aliyun | ustc | tencent | huawei`：官方优先，指定镜像在该类别镜像链中前置；该类别无适用镜像时退回默认顺序。
-- 示例：`MIRROR=tuna bash scripts/setup-toolchain.sh install`
+- 示例：`MIRROR=tuna bash scripts/setup-toolchain.sh install`、`MIRROR=cn bash scripts/setup-toolchain.sh install`
 - 非法取值脚本直接报错退出，并列出可选值。
 
 ### 8.4 镜像可达性与字节一致性（本机实测，2026-12-04）
