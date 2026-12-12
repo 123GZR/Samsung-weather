@@ -3,6 +3,7 @@ package com.samsung.android.watch.weather.mod;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.util.Log;
 
@@ -11,17 +12,29 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * 主流程（docs/design.md §3）：取配置 → 取数 → 建 JSON → GZIP → 官方 toWearDto
- * → 反射官方落库链 → 约 1s 后刷新 Complication 与 Provider。
- * 所有反射调用单点 try/catch，单个失败不影响其它。
+ * 主流程（docs/design.md §3 / §11）：
+ *   读取 CityStore → 逐城市取数 → 多城市 WearDto → 官方落库链
+ *   → 更新收藏城市 → 刷新 Complication/Provider。
+ *
+ * [MOD] mod.8：城市清单来自用户添加，APK 不预置任何城市；为空时整轮跳过。
  */
 public final class ModUpdater {
     private static final String TAG = ModConfig.TAG;
+    private static final String MIGRATION_PREFS = "weather_mod_migration";
+    private static final String MIGRATION_MOD8 = "mod8_legacy_cleanup_done";
+    private static final String[] LEGACY_KEYS = {
+            "cityId:101280805", WearDtoBuilder.KEY_REPRESENT_LOCATION
+    };
+
+    public static final int ADD_OK = 0;
+    public static final int ADD_DUPLICATE = 1;
+    public static final int ADD_FAILED = 2;
 
     private static final String[] COMPLICATION_SERVICES = {
             "com.samsung.android.watch.weather.complication.WeatherComplicationService",
@@ -47,41 +60,144 @@ public final class ModUpdater {
     public static void run(Context context) {
         Context appCtx = context.getApplicationContext();
         try {
-            ModConfig cfg = ModConfig.load(appCtx);
-            Map<String, JSONObject> raw = new QWeatherClient(cfg).fetchAll();
+            migrateLegacyOnce(appCtx);
+            List<CityData> cities = CityStore.load(appCtx);
+            if (cities.isEmpty()) {
+                Log.d(TAG, "no user city, skip network round (mod.8 no preset)");
+                return;
+            }
+            refreshCities(appCtx, cities);
+        } catch (Throwable t) {
+            Log.d(TAG, "mod updater failed: " + describe(t));
+        } finally {
+            ModScheduler.ensure(appCtx);
+        }
+    }
 
-            String json = WearDtoBuilder.buildWearDtoJson(
-                    raw.get("now"), raw.get("24h"), raw.get("7d"),
-                    cfg.lat, cfg.lon, cfg.name, cfg.tz, cfg.locationKey);
+    /**
+     * 用户在城市页点选搜索结果/GPS 后调用（后台线程）。
+     * 先把新城市写入 CityStore，再按完整清单取数落库；失败回滚新城市。
+     */
+    public static int addCity(Context context, CityData city) {
+        Context appCtx = context.getApplicationContext();
+        if (city == null || city.key == null || city.key.isEmpty()) {
+            return ADD_FAILED;
+        }
+        try {
+            List<CityData> cities = CityStore.load(appCtx);
+            if (CityStore.contains(cities, city.key)) {
+                return ADD_DUPLICATE;
+            }
+            cities.add(0, city);
+            if (!CityStore.save(appCtx, cities)) {
+                return ADD_FAILED;
+            }
+            if (!refreshCities(appCtx, cities)) {
+                CityStore.remove(appCtx, city.key);
+                return ADD_FAILED;
+            }
+            return ADD_OK;
+        } catch (Throwable t) {
+            Log.d(TAG, "add city failed: " + describe(t));
+            CityStore.remove(appCtx, city.key);
+            return ADD_FAILED;
+        }
+    }
+
+    /**
+     * 删除用户城市：只做本地数据库 + CityStore + 收藏设置更新，不联网。
+     */
+    public static boolean deleteCity(Context context, String key) {
+        Context appCtx = context.getApplicationContext();
+        if (key == null || key.isEmpty()) {
+            return false;
+        }
+        try {
+            if (!deleteDaoKey(appCtx, key)) {
+                return false;
+            }
+            List<CityData> cities = CityStore.load(appCtx);
+            CityStore.remove(appCtx, key);
+            cities = CityStore.load(appCtx);
+
+            String favorite = getFavorite(appCtx);
+            if (favorite == null || favorite.isEmpty() || favorite.equals(key)
+                    || !CityStore.contains(cities, favorite)) {
+                setFavorite(appCtx, cities.isEmpty() ? "" : cities.get(0).key);
+            }
+            if (cities.isEmpty()) {
+                // 旧版代表地点行若还在，一并清理，保证回到官方空态。
+                deleteDaoKey(appCtx, WearDtoBuilder.KEY_REPRESENT_LOCATION);
+            }
+            refreshComplications(appCtx);
+            notifyProviders(appCtx);
+            Log.d(TAG, "deleted city key=" + key + " remaining=" + cities.size());
+            return true;
+        } catch (Throwable t) {
+            Log.d(TAG, "delete city failed: " + describe(t));
+            return false;
+        }
+    }
+
+    /** 全量刷新所有已添加城市；返回是否至少一个城市成功落库。 */
+    private static boolean refreshCities(Context appCtx, List<CityData> cities) {
+        if (cities == null || cities.isEmpty()) {
+            return false;
+        }
+        ModConfig cfg = ModConfig.load(appCtx);
+        QWeatherClient client = new QWeatherClient(cfg);
+        List<WearDtoBuilder.CityWeather> items = new ArrayList<>();
+        for (CityData city : cities) {
+            try {
+                Map<String, JSONObject> raw = client.fetchAll(city);
+                items.add(new WearDtoBuilder.CityWeather(city,
+                        raw.get("now"), raw.get("24h"), raw.get("7d")));
+            } catch (Throwable t) {
+                Log.d(TAG, "fetch failed city=" + city.name + " " + t);
+            }
+        }
+        if (items.isEmpty()) {
+            Log.d(TAG, "all city fetch failed, keep cached data");
+            return false;
+        }
+
+        String favorite = getFavorite(appCtx);
+        if (favorite == null || favorite.isEmpty()
+                || !CityStore.contains(cities, favorite)) {
+            favorite = items.get(0).city.key;
+        }
+
+        try {
+            String json = WearDtoBuilder.buildWearDtoJson(items, favorite);
             byte[] gz = gzip(json.getBytes("UTF-8"));
 
             Object wearDto = parseWearDto(gz);
             if (wearDto == null) {
                 Log.d(TAG, "toWearDto returned null, abort round");
-                return;
+                return false;
             }
             List<?> weathers = getWeathers(wearDto);
             if (weathers == null || weathers.isEmpty()) {
                 Log.d(TAG, "empty weathers, abort round");
-                return;
+                return false;
             }
 
             saveToRepository(wearDto, weathers);
+            setFavorite(appCtx, favorite);
 
             final int weatherCount = weathers.size();
-            final String locationKey = cfg.locationKey;
+            final String firstKey = items.get(0).city.key;
             Thread refresh = new Thread(() -> {
                 sleep(1000L);
-                diagnoseRepository(weatherCount, locationKey);
+                diagnoseRepository(weatherCount, firstKey);
                 refreshComplications(appCtx);
                 notifyProviders(appCtx);
             });
             refresh.start();
+            return true;
         } catch (Throwable t) {
-            Log.d(TAG, "mod updater failed: " + t);
-        } finally {
-            // 断点续排：本轮结束后无论成败都重排下一轮闹钟
-            ModScheduler.ensure(appCtx);
+            Log.d(TAG, "refresh cities failed: " + describe(t));
+            return false;
         }
     }
 
@@ -111,7 +227,6 @@ public final class ModUpdater {
         ModCont cont = new ModCont();
 
         // 顺序照 B3/u.java：settings → weathers → profile → units → restore → sync
-        // settings / units 本轮为 null，跳过（design.md §3）。
         try {
             Object saveWeathers = field(handler, "b");
             call(saveWeathers, new String[]{"invoke"}, weathers, cont);
@@ -144,12 +259,138 @@ public final class ModUpdater {
         }
     }
 
+    // ---- 删除 / 收藏 ----
+
+    private static boolean deleteDaoKey(Context context, String key) {
+        Object dao = dao();
+        if (dao == null) {
+            Log.d(TAG, "delete skipped: dao not ready");
+            return false;
+        }
+        try {
+            ModCont cont = new ModCont();
+            Object direct = invokeDao(dao, "delete", key, cont);
+            unwrapSuspend(direct, cont, 3000L);
+        } catch (Throwable t) {
+            Log.d(TAG, "dao delete failed: " + describe(t));
+            return false;
+        }
+        // 以 isExist == false 为删除成功判据（suspend 返回值不一定可靠）。
+        try {
+            ModCont check = new ModCont();
+            Object r = invokeDao(dao, "isExist", key, check);
+            Object v = unwrapSuspend(r, check, 3000L);
+            return !(v instanceof Boolean) || !((Boolean) v);
+        } catch (Throwable t) {
+            Log.d(TAG, "dao delete verify failed: " + describe(t));
+            return false;
+        }
+    }
+
+    private static Object dao() {
+        try {
+            Object handler = ModBridge.handler;
+            if (handler == null) {
+                return null;
+            }
+            Object save = field(handler, "b");
+            Object direct = field(save, "f");
+            return field(direct, "dao");
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Object invokeDao(Object dao, String method, String arg, ModCont cont)
+            throws Exception {
+        for (Method m : dao.getClass().getMethods()) {
+            if (m.getName().equals(method) && m.getParameterCount() == 2
+                    && m.getParameterTypes()[0] == String.class) {
+                return m.invoke(dao, arg, cont);
+            }
+        }
+        throw new NoSuchMethodException(method);
+    }
+
+    private static Object settings() {
+        try {
+            Object handler = ModBridge.handler;
+            if (handler == null) {
+                return null;
+            }
+            Object settingsUseCase = field(handler, "c");
+            return field(settingsUseCase, "a");
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static String getFavorite(Context context) {
+        Object repo = settings();
+        if (repo == null) {
+            return null;
+        }
+        try {
+            ModCont cont = new ModCont();
+            Object direct = callMethod(repo, "getFavoriteLocation", 1, cont);
+            Object v = unwrapSuspend(direct, cont, 2500L);
+            return v instanceof String ? (String) v : null;
+        } catch (Throwable t) {
+            Log.d(TAG, "get favorite failed: " + describe(t));
+            return null;
+        }
+    }
+
+    private static void setFavorite(Context context, String key) {
+        Object repo = settings();
+        if (repo == null) {
+            return;
+        }
+        try {
+            ModCont cont = new ModCont();
+            callMethod(repo, "setFavoriteLocation", 2, key, cont);
+            Log.d(TAG, "set favorite=" + key);
+        } catch (Throwable t) {
+            Log.d(TAG, "set favorite failed: " + describe(t));
+        }
+    }
+
+    // ---- 旧版预置清理（一次性） ----
+
+    private static void migrateLegacyOnce(Context context) {
+        SharedPreferences p = context.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE);
+        if (p.getBoolean(MIGRATION_MOD8, false)) {
+            return;
+        }
+        Object dao = dao();
+        if (dao == null) {
+            // handler 尚未注册时不要写标记，下轮再试。
+            Log.d(TAG, "legacy cleanup postponed: handler not ready");
+            return;
+        }
+        boolean allOk = true;
+        for (String key : LEGACY_KEYS) {
+            try {
+                ModCont check = new ModCont();
+                Object r = invokeDao(dao, "isExist", key, check);
+                Object v = unwrapSuspend(r, check, 2000L);
+                boolean exists = v instanceof Boolean && (Boolean) v;
+                if (exists && !deleteDaoKey(context, key)) {
+                    allOk = false;
+                }
+            } catch (Throwable t) {
+                allOk = false;
+                Log.d(TAG, "legacy cleanup failed key=" + key + " " + describe(t));
+            }
+        }
+        if (allOk) {
+            p.edit().putBoolean(MIGRATION_MOD8, true).commit();
+            Log.d(TAG, "legacy preset cleanup done");
+        }
+    }
+
     // ---- 落库后自检日志（真机排障用，docs/verify-on-device.md） ----
 
-    /**
-     * 通过 handler.b（X2/s）→ f（ReplaceWeatherDirectly）→ dao（WeatherDao）
-     * 反查代表地点是否已落库、本地总行数；结果写进日志，失败只记异常类名。
-     */
     private static void diagnoseRepository(int weatherCount, String locationKey) {
         Object handler = ModBridge.handler;
         if (handler == null) {
@@ -168,31 +409,19 @@ public final class ModUpdater {
             exist = String.valueOf(unwrapSuspend(r1, existCont, 1500L));
 
             ModCont countCont = new ModCont();
-            // [MOD] mod.5：getCount(withoutKey) 的入参非空，传 null 会 NPE（本轮实测）
             Object r2 = invokeDao(dao, "getCount", WearDtoBuilder.KEY_REPRESENT_LOCATION, countCont);
             count = String.valueOf(unwrapSuspend(r2, countCont, 1500L));
         } catch (Throwable t) {
             Log.d(TAG, "diagnostics failed: " + describe(t));
         }
-        Log.d(TAG, "injected key=" + locationKey
+        Log.d(TAG, "saved key=" + locationKey
                 + " weathers=" + weatherCount
-                + " representExist=" + exist + " daoCount=" + count);
-    }
-
-    private static Object invokeDao(Object dao, String method, String arg, ModCont cont)
-            throws Exception {
-        for (Method m : dao.getClass().getMethods()) {
-            if (m.getName().equals(method) && m.getParameterCount() == 2) {
-                return m.invoke(dao, arg, cont);
-            }
-        }
-        throw new NoSuchMethodException(method);
+                + " firstExist=" + exist + " daoCount=" + count);
     }
 
     private static Object unwrapSuspend(Object directReturn, ModCont cont, long timeoutMs) {
         boolean suspended = false;
         try {
-            // [MOD] mod.4：不依赖混淆后的字段名，直接用类型判断是否是 COROUTINE_SUSPENDED 哨兵
             suspended = directReturn != null
                     && Class.forName("N4.a").isInstance(directReturn);
         } catch (Throwable ignored) {
@@ -224,8 +453,6 @@ public final class ModUpdater {
         try {
             Class<?> itf = Class.forName(
                     "androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester");
-            // [MOD] mod.4：该类是 interface + Companion（字段名 Companion），
-            // 不是 Kotlin object（没有 INSTANCE），先取 Companion 再兜底 INSTANCE/静态方法。
             Object companion = null;
             for (String fieldName : new String[]{"Companion", "INSTANCE"}) {
                 try {
@@ -271,7 +498,6 @@ public final class ModUpdater {
 
     // ---- 反射工具 ----
 
-    /** [MOD] mod.4：反射调用失败时剥开 InvocationTargetException，日志里给出真实 cause。 */
     private static String describe(Throwable t) {
         StringBuilder sb = new StringBuilder();
         Throwable cur = t;
@@ -293,6 +519,16 @@ public final class ModUpdater {
         Field f = target.getClass().getDeclaredField(name);
         f.setAccessible(true);
         return f.get(target);
+    }
+
+    private static Object callMethod(Object target, String name, int paramCount, Object... args)
+            throws Exception {
+        for (Method m : target.getClass().getMethods()) {
+            if (m.getName().equals(name) && m.getParameterCount() == paramCount) {
+                return m.invoke(target, args);
+            }
+        }
+        throw new NoSuchMethodException(name);
     }
 
     private static Object call(Object target, String[] names, Object... args) throws Exception {

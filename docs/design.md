@@ -208,3 +208,71 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 其余设计（QWeather 三接口、WearDto 字段映射、官方落库链、notifyChange）保持不变。
 
 验收证据与逐项结论见 `docs/verify.md`。
+
+---
+
+## 11. mod.8：手动添加城市 + 删除城市（2026-12-12）
+
+### 11.1 设计目标与边界
+
+- 不再预置城市：`assets/mod/config.properties` 只保留 `qweather.host`、`qweather.key`、`refresh.minutes`；`ModConfig` 删除 `default.lat/default.lon/default.name/default.tz/location.key`。
+- 用户首次安装无城市，主页面保持官方空态；用户在城市页添加后才产生 `weather_info` 行与 `CityStore` 记录。
+- 新增一个页面完成：城市搜索、GPS 当前位置、已添加城市列表与删除。**不请求热门城市接口**。
+- 全链路不调用蓝牙/手机配对；GPS 直接使用 `LocationManager`，不经过官方 condition 链（mod.6 的 force-standalone 仅作为官方旧入口的兜底，不是新页面依赖）。
+- 不改变官方详情页/主页面布局；城市页是唯一的用户可见新增界面。
+
+### 11.2 新增页面与官方资源对照（§9.4 强制登记）
+
+页面 `com.samsung.android.watch.weather.mod.ui.AddCityActivity`，布局 `mod_add_city.xml`，根为官方 `SwipeDismissFrameLayout`，内部为 `ConstraintLayout`：标题、搜索行、`WearableRecyclerView`、进度覆盖层。
+
+| 元素 | 复用官方资源 | 说明 |
+| --- | --- | --- |
+| 根容器 / 滑动返回 | `androidx.wear.widget.SwipeDismissFrameLayout`，`@color/detail_background`，`SwipeDismissFrameLayout$Callback` | 与 `locations_fragment.xml` 同结构；`onDismissed` finish |
+| 标题 | `SizeLimitedTextView`、`@style/Sec600`、`@dimen/locations_title_text_size`、`@color/my_location_title`、`@dimen/locations_title_margin_top/bottom`、`@string/locations` | 与官方地点页标题同字体/字号/颜色/上下边距 |
+| 搜索行 | 官方色 `#ff303030` 的 `mod_search_background.xml`（新增 shape，24dp 圆角）、`@drawable/abc_ic_search_api_material`、`@string/hint_search_cities`、`@color/my_location_item_title/sub_title` | 圆角搜索条；除 shape 外不引入 Material/自定义控件 |
+| 列表 | `androidx.wear.widget.WearableRecyclerView`、`@dimen/locations_item_margin_horizontal`、`@dimen/locations_item_min_height`、`@color/my_location_item_background`、`?android:selectableItemBackground` | 官方列表同款行高/左右边距/按压反馈；依赖其自带 fish-eye LayoutManager 与 `RecyclerView.onGenericMotionEvent` 表圈滚动 |
+| 行文本/图标 | `com.samsung.android.watch.common.view.SizeLimitedTextView`、`@style/Sec400`、16sp/12sp、`@color/my_location_item_title/sub_title`、`@drawable/location_icon` | 与 `locations_item_view_holder.xml` 同字号/色值/图标 |
+| 圆角/列表装饰 | `com.samsung.android.watch.app.locations.fragment.LocationsRoundedItemDecoration`（反射实例化） | 与官方地点列表同圆角裁切；不使用自定义 drawable |
+| 对话框 | `res/layout/network_permission_dialog.xml`、`@color/dialog_bg`、`@color/dialog_fg`、`@style/Sec400`、`@string/menu_delete_title`、`@string/cancel_tts` | 删除确认全屏层；复用官方标题/正文/取消/确认按钮，不新造 Dialog 主题 |
+| 进度层 | `@color/dialog_bg`、`@style/Widget.AppCompat.ProgressBar.Small`、`@color/onProcessing_text`、`@dimen/detail_add_location_progress_text_size`、`@dimen/detail_add_location_progress_text_margin_top` | 与官方添加页进度层一致 |
+| 入口按钮文案 | `locations_button_view_holder.xml` 的 `@string/manage_on_phone` 改为 `@string/mod_manage_cities`（“城市管理”） | 仅地点页 footer；新增字符串，不改按钮样式/尺寸 |
+| 新增文案 | `mod_manage_cities`、`mod_added_cities`、`mod_add_city_section`、`mod_adding_city`、`mod_deleting_city`、`mod_city_deleted`、`mod_delete_failed`、`mod_delete_city_message`、`mod_search_failed`、`mod_current_location_sub` | 默认英文 + `values-zh-rCN` 中文；字体/字号/颜色全部沿用官方 style/color |
+
+圆屏对照：页面横向 padding 取官方 `locations_item_margin_horizontal`（6dp）；标题上边距 25dp、下边距 16dp；行最小高 57dp；底部列表 padding 12dp；删除按钮点击区最小 48dp。与 `locations_fragment.xml` / `locations_item_view_holder.xml` 逐项一致。
+
+### 11.3 数据与刷新链路
+
+- `CityStore`（SharedPreferences JSON）保存用户添加的城市：`key/id/name/lat/lon/tz/adm1/adm2`；默认空。
+- `GeoClient` 只调用 `/geo/v2/city/lookup`：正向搜索（最多 10 条）与 GPS 经纬度反查（1 条）；不调用 `/geo/v2/city/top`。
+- `GpsHelper`：`ACCESS_FINE_LOCATION` 运行时权限；GPS 优先、网络兜底；10 分钟内 last-known 优先；`getCurrentLocation` 20s 超时；失败由页面显示官方 `error_current_location`。
+- 添加：`CityStore` 先写入 → `ModUpdater.refreshCities` 对“全部城市”取 now/24h/7d → `WearDtoBuilder` 组装多城市 `weathers` → 官方 `X2/s` / `X2/l` / `RestoreAutoRefresh` / DataSync 落库 → 校验 `dao.isExist`；失败则回滚新城市。添加成功留在当前页并刷新列表，点城市行进入详情。
+- 删除：`WeatherDao.delete(key)` → 校验 `isExist(key)==false` → 从 `CityStore` 移除 → 若删除的是收藏城市，`SettingsRepo.setFavoriteLocation(next or "")`；删除最后一个时清理 `cityId:represent` 并回到空态。删除不联网。
+- 旧版预置清理：首次运行 mod.8 若 `CityStore` 为空，删除旧 key `cityId:101280805` 与 `cityId:represent`，写一次性迁移标记；不触碰用户后来添加的城市。
+- 多城市刷新：每次按 `CityStore` 全量取数后整表保存，避免单城市 `replaceWeathers` 覆盖其他城市；单城市失败跳过，全部失败不落库。
+
+### 11.4 smali / manifest 改动面
+
+| 文件 | 改动 | 目的 |
+| --- | --- | --- |
+| `AddLocationFragment.smali` | `onCreateView$lambda$2$lambda$1$lambda$0` 改为 `ModEntry.openAddCity(view.getContext())` | 空态「添加」进入新页面 |
+| `LocationsButtonViewHolder.smali` | `lambda$2$lambda$0` 改为 `ModEntry.openAddCity(view.getContext())` | 地点页 footer 进入新页面 |
+| `LocationsFragment.smali` | `render` 中 footer 改为无条件 `addButtonAdapter()` | standalone 下也显示“城市管理”入口 |
+| `BottomButtonsViewHolder.smali` | standalone 分支改为仍显示 `btnStatusManageLocations` | 详情页底部保留“管理位置”入口 |
+| `locations_button_view_holder.xml` | 文案改 `@string/mod_manage_cities` | 入口语义变为“城市管理” |
+| `AndroidManifest.xml` | 追加 `AddCityActivity`（`exported=false`、`Theme.Weather`、`adjustResize`） | 声明新页面 |
+| `mod/stubs/src/androidx/**` | 编译期桩：`h0/Y0/RecyclerView`、`WearableRecyclerView`、`SeslwWearableRecyclerViewItemInterface`、`SwipeDismissFrameLayout` | 不把 AndroidX 实现打进 dex，运行时解析官方同名类 |
+
+所有 smali 改动带 `# [MOD]` 注释；所有资源/脚本改动通过 `scripts/mod/patch-add-city-ui.py` 幂等注入，`patches/` 存 diff。
+
+### 11.5 验收项（新增）
+
+1. 清洁安装/清数据启动：`weather_info` 0 行；`assets/mod/config.properties` 无 `default.*` / `location.key`；主页面官方空态。
+2. 空态「添加」与地点页 footer 均进入新页面，全程不出现蓝牙弹窗/蓝牙关键字。
+3. 新页面标题、搜索行、列表行、进度层、删除确认层与官方地点页/添加页同字体、同色值、同尺寸；截图对照通过。
+4. 表圈旋转可滚动列表（模拟器 Rotary input 或等价事件），至少 3 个滚动位置截图。
+5. 搜索 `广州`/`guangzhou` 出现结果并添加；详情页显示广州天气；重复添加提示“城市已添加”。
+6. GPS 当前位置（`adb emu geo fix`）反查城市并添加；拒绝权限/超时显示官方错误文案，不崩溃。
+7. 删除：确认/取消；删除非当前城市；删除当前收藏城市后自动切到下一个；删除最后一个回到空态；删除后重启数据一致。
+8. 多城市 2–3 个：地点页全部显示、主页面可切换、周期刷新全部更新；断网时缓存仍在、不崩溃。
+9. 重启/冷启动后城市与天气仍存在；旧 mod.5/7 预置城市被一次性清理。
+10. 最终截图：空态、页面首屏、搜索结果、GPS 添加中、表圈滚动、删除确认、添加后详情、地点页多城市。

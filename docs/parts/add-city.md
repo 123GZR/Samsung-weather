@@ -220,3 +220,98 @@ invoke-virtual {v0, v1}, Landroid/app/Notification;->setSmallIcon(I)V
 
 - 添加流程最后一步（`AddCurrentLocationWorker` 本地 GPS 取点并落「当前位置」）在模拟器上无法到达：
   通用镜像无 `network` provider，`LocationProviderCondition` 判定 `GPS_ONLY` 而中国区要求高精度。**待真机**。
+
+## 8. mod.8：手表端手动添加 / 删除城市页（2026-12-12）
+
+### 8.1 目标与结论
+
+- 用户不再需要手机/蓝牙；首次安装 APK **不含任何城市**，主页面保持官方「天气 / 添加」空态。
+- 新增 `AddCityActivity`：搜索城市、GPS 当前位置、已添加城市列表、删除已添加城市；不请求热门城市 `/geo/v2/city/top`。
+- 完全复用官方地点页/添加页的字体、颜色、尺寸、按钮、进度层、删除确认层；只新增 `mod_*` 布局/字符串与一个搜索条 shape。
+- 地图/网络/GPS 均走本地 `LocationManager` + 和风 `geo/v2/city/lookup`，不经过官方 condition 链，因此不会触发蓝牙弹窗。
+
+### 8.2 入口（standalone 下必须可达）
+
+原有官方 UI 在 standalone 时会隐藏两个入口，mod.8 用最小 smali 补丁恢复：
+
+```
+空态「添加」
+  AddLocationFragment.onCreateView$lambda... -> ModEntry.openAddCity(context)
+
+已有城市详情页
+  DetailFragment 底部「管理位置」
+    -> 官方 LocationsFragment（多城市列表）
+      -> footer「城市管理」（LocationsButtonViewHolder）
+        -> ModEntry.openAddCity(context)
+```
+
+| 文件/资源 | 补丁 |
+| --- | --- |
+| `AddLocationFragment.smali` | 点击 lambda 改为 `ModEntry.openAddCity`，不再 `startCheckCondition` |
+| `BottomButtonsViewHolder.smali` | standalone 分支改为仍显示 `btn_status_manageLocations`（原逻辑直接 `GONE`） |
+| `LocationsFragment.smali` | footer 改为无条件 `addButtonAdapter()`（原逻辑仅在 `isLaunchOnPhoneButtonVisible` 时添加） |
+| `LocationsButtonViewHolder.smali` | footer 点击改为 `ModEntry.openAddCity` |
+| `locations_button_view_holder.xml` | footer 文案 `manage_on_phone` → `mod_manage_cities`（城市管理） |
+| `AndroidManifest.xml` | 声明 `AddCityActivity`，`exported=false`、`Theme.Weather`、`adjustResize` |
+
+### 8.3 新页面结构
+
+`mod/res/layout/mod_add_city.xml`：
+
+- 根 `SwipeDismissFrameLayout`（官方 `detail_background`，右滑返回）。
+- 标题：`SizeLimitedTextView` + `Sec600` + `locations_title_text_size` / `locations_title_margin_top` / `bottom` + `@string/locations`。
+- 搜索条：`#ff303030` 24dp 圆角 `mod_search_background.xml` + 官方搜索图标 + 官方 hint `hint_search_cities`；`EditText` 无下划线。
+- `WearableRecyclerView`：`locations_item_margin_horizontal`、行高 `locations_item_min_height`、官方 `my_location_item_*` 颜色；由 `LocationsRoundedItemDecoration` 反射加圆角。
+- 进度层：`dialog_bg` + `Widget.AppCompat.ProgressBar.Small` + `onProcessing_text` + 官方 `detail_add_location_progress_*` 尺寸。
+- 删除确认：复用 `network_permission_dialog.xml`，标题 `menu_delete_title`，正文 `mod_delete_city_message`，按钮 `cancel_tts` / `menu_delete_title`；确认/取消均为官方全屏弹层。
+
+列表模型 `CityRow`：`TYPE_SECTION / TYPE_CITY / TYPE_GPS / TYPE_MESSAGE / TYPE_LOADING`；空查询显示“已添加城市”+“添加城市”+“当前位置”，非空查询显示结果/加载/空态/错误。删除按钮独立点击，行本身点击进详情。
+
+### 8.4 数据与刷新
+
+- `CityData`：`key/id/name/lat/lon/tz/adm1/adm2`；`weatherLocation()` 优先和风 LocationID，兜底经纬度。
+- `CityStore`：`SharedPreferences("weather_mod_cities")` JSON 数组，默认空；`add` 置顶、`remove` 精确 key、`save` 整体写。
+- `GeoClient`：只调 `/geo/v2/city/lookup`（`range=cn&number=10&lang=zh`）；GPS 反查 `number=1`；**不调 `/city/top`**。
+- `GpsHelper`：`ACCESS_FINE_LOCATION` 运行时权限；GPS 优先、网络兜底；10 分钟内 last-known 优先；20s 超时。
+- 添加：`CityStore.save` → `ModUpdater.refreshCities` 对全部城市取 now/24h/7d → `WearDtoBuilder.buildWearDtoJson(List<CityWeather>, favorite)` → 官方 `X2/s` 落库 → `dao.isExist` 校验；失败回滚新城市。
+- 删除：`WeatherDao.delete(key)` → `isExist(key)==false` → `CityStore.remove` → 收藏城市失效则切到下一个/空；删最后一个清 `cityId:represent`；不联网。
+- 空清单：`ModUpdater.run` 直接返回，不请求网络；首次运行清理旧版 `cityId:101280805` / `cityId:represent`。
+- 配置：`assets/mod/config.properties` 只写 `qweather.host/key/refresh.minutes`；`inject-config.sh` 构建期硬校验禁止 `default.*` / `location.key`。
+
+### 8.5 表圈（Rotary）支持
+
+- 列表本身是官方 `WearableRecyclerView`，自带 fish-eye LayoutManager 与 rotary 处理。
+- 额外在 `AddCityActivity.dispatchGenericMotionEvent` 拦截 `ACTION_SCROLL`，读取 `AXIS_VSCROLL` → `AXIS_SCROLL` → `AXIS_Y`，调用 `list.scrollBy`；这样即使搜索框持有焦点，表圈仍滚动列表。
+- 模拟器 `virtio_input_rotary` 每格 `AXIS_SCROLL≈-0.0138`（约 1/72），代码对该归一化值乘 40，得到约 40–70px/格；若设备直接给 `-1..1`，则按 64dp 原始比例。
+- 验证：`sendevent /dev/input/event13 2 8 -1` + `SYN_REPORT`，列表从“禅城”滚到“添加城市/添加当前位置”，反向滚回“禅城”，日志 `rotary action=8 ... source=4194304`（`SOURCE_ROTARY_ENCODER`）。
+
+### 8.6 本轮测试记录（虚拟机）
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 清洁安装无城市 | PASS：主页面官方“天气/添加”，`weather_mod_cities.xml` 为 `[]` | `48-add-from-empty.png`、`47-main-empty2.png` |
+| 空态「添加」进新页 | PASS：不弹蓝牙，直接“地点”页 | `48-add-from-empty.png` |
+| 搜索 `guangzhou` / `shenzhen` | PASS：返回广州/深圳及辖区；标题、行、图标正常 | `04-search.png`、`34-search-shenzhen-result.png` |
+| 添加广州/深圳 | PASS：`daoCount=2`、`weathers=2`，主页面可渲染 | `05-added.png`、`50-main-final.png` |
+| GPS 当前位置 | PASS：`geo fix 113.12,23.02` → 反查“禅城/广东省 佛山”并添加 | `49-gps-final.png` |
+| 删除 | PASS：官方全屏确认；删深圳后剩禅城；删最后一个回空态 | `42-delete-dialog2.png`、`45-empty-page.png` |
+| 多城市 | PASS：地点页两项；主页面切换/详情正常 | `31-locations-final.png`、`36-two-cities.png` |
+| 表圈 | PASS：`virtio_input_rotary` 注入可上下滚动，搜索框聚焦时仍生效 | `59-rot-test3.png`、`62-rot-up2.png` |
+| 空态回主页面 | PASS：删最后城市后主页面回到“天气/添加” | `47-main-empty2.png` |
+| 重启/覆盖安装 | PASS：城市清单与天气仍在；`MY_PACKAGE_REPLACED` 不丢数据 | 多轮 `adb install -r` 后 `weather_mod_cities.xml` 保留 |
+
+模拟器边界：TCG 下连续快速注入 6 格表圈曾出现一次 `Input dispatching timed out (does not have a focused window)`，`Wait` 后恢复；属模拟器 CPU 负载（load 11+，应用 73% CPU），真机不据此判定。
+
+### 8.7 排错记录
+
+1. **入口不可达**：standalone 下详情页“管理位置”和地点页 footer 均被官方逻辑隐藏；分别补 `BottomButtonsViewHolder` 与 `LocationsFragment` 后恢复。
+2. **标题首字被圆屏裁切**：section header 原 9dp 起始边距落在圆屏外；改为 `gravity=center` + 36dp 横向边距。
+3. **搜索条方形/被圆屏削角**：新增 24dp 圆角 `mod_search_background`，颜色 `#ff303030`，与官方行底色同族。
+4. **表圈无反应**：`WearableRecyclerView` 焦点被搜索框抢走；改为 Activity `dispatchGenericMotionEvent` 前置拦截，并补 `AXIS_SCROLL`；再按 rotary 归一化值缩放。
+5. **首次构建卡住**：apktool smali 阶段与模拟器 TCG 同时占满 CPU；构建前 `adb emu kill`，构建完再起模拟器。
+
+### 8.8 待真机
+
+- Galaxy Watch 4 Classic LTE / Wear OS 6 / One UI 8 真机外观与表圈手感（模拟器只能验证事件通路与视觉字段）。
+- 真机 GPS 首次授权、无网络、飞行模式、重启后的城市清单一致性。
+- 最终 APK 安装到真机后，官方“管理位置”与“城市管理”入口是否与 One UI 8 系统 UI 完全一致。

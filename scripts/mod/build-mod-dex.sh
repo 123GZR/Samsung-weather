@@ -13,9 +13,9 @@ mkdir -p "$CACHE/stub-classes" "$CACHE/classes" "$CACHE/dex"
 ANDROID_JAR="$ROOT/android-sdk/platforms/android-36/android.jar"
 [[ -f "$ANDROID_JAR" ]] || { echo "missing $ANDROID_JAR" >&2; exit 1; }
 
-# 1. 协程桩 jar（编译期占位，运行时由官方 APK 同名类型解析）
-javac --release 11 -d "$CACHE/stub-classes" \
-  "$ROOT"/mod/stubs/src/M4/*.java "$ROOT"/mod/stubs/src/O4/*.java
+# 1. 编译期桩 jar（M4/O4 协程桩 + AndroidX 混淆类桩；运行时由官方 APK 同名类型解析）
+mapfile -t STUB_SRCS < <(find "$ROOT/mod/stubs/src" -name '*.java')
+javac --release 11 -cp "$ANDROID_JAR" -d "$CACHE/stub-classes" "${STUB_SRCS[@]}"
 ( cd "$CACHE/stub-classes" && jar cf "$CACHE/stub.jar" . )
 
 # 2. mod 源码（仅 Android framework + org.json + java.net + 反射）

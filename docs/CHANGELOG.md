@@ -159,3 +159,25 @@
 ### 待真机
 1. 添加流程走完后 `AddCurrentLocationWorker` 的本地 GPS 取点与「当前位置」落库（模拟器缺 NLP 无法到达）。
 2. 「定位方法」在真机默认为高精度的前提下，是否一次点击即可通过。
+
+## 2026-12-12 · mod.8：手表端手动添加 / 删除城市（不预置、不走蓝牙）
+
+### 需求
+- 不预置任何城市；首次安装主页面保持官方空态。
+- 新增原生风格“地点”页：搜索城市、GPS 当前位置、已添加列表、删除；不请求热门城市。
+- 完全不走蓝牙/手机配对；保留 GPS；支持表圈；页面复用官方资源；按 `DEVELOPMENT.md` 开发并完成虚拟机测试。
+
+### 实现
+- 数据层：`CityData` / `CityStore`（默认空 JSON）/ `GeoClient`（仅 `/geo/v2/city/lookup`）/ `GpsHelper`（`LocationManager`，20s 超时）；`ModConfig` 删除全部默认城市字段；`WearDtoBuilder` 多城市 `CityWeather`；`ModUpdater.addCity/deleteCity/refreshCities` 与旧版 key 一次性清理。
+- 页面：`AddCityActivity` + `CityAdapter` + `CityRow` + `Ui`；布局 `mod_add_city.xml`、`mod_city_item.xml`、`mod_section_header.xml`、`mod_search_background.xml`；标题/搜索/行/进度/删除确认全部复用官方 `locations_*`、`network_permission_dialog`、`Theme.Weather` 资源。
+- 入口：`AddLocationFragment` 空态「添加」直接进新页；详情页底部「管理位置」→ 官方地点页 footer「城市管理」→ 新页；补 `BottomButtonsViewHolder` / `LocationsFragment` 使 standalone 也显示入口。
+- 表圈：官方 `WearableRecyclerView` + `AddCityActivity.dispatchGenericMotionEvent` 前置拦截 `ACTION_SCROLL`（`AXIS_VSCROLL`/`AXIS_SCROLL`/`AXIS_Y`）；rotary 归一化 1/72 ×40。
+- 脚本：`patch-add-city-ui.py`（资源/入口/footer，幂等）、`patch-manifest.py`（声明 `AddCityActivity`）、`inject-config.sh`（禁止城市字段）、`selfcheck.py`（17 类/入口 marker/无热门城市/圆角搜索条/无预置配置）。
+
+### 验证
+- 产物 `build/Weather-1.1.30.60-mod.8.apk`，29,017,858 B，SHA-256 `b0adddb9dc8641216bf01e95613aa539bf7b6e1cbf5966d03baef32f7d4db8ee`；`apksigner verify` v3 通过；selfcheck 全 PASS；JSON 656 键 0 缺失 / 0 多余。
+- 虚拟机：清洁安装空态、空态「添加」、搜索 `guangzhou`/`shenzhen`、添加广州/深圳（`weathers=2`、`daoCount=2`）、GPS 反查禅城、删除到空态、多城市、standalone 入口、`virtio_input_rotary` 上下滚动均 PASS；`ensure`/落库链无蓝牙关键字。
+- 边界：TCG 连续快速注入 6 格表圈出现一次 `Input dispatching timed out`，`Wait` 后恢复，属模拟器负载；真机手感与最终外观待验收。
+
+### 断点
+- 本条对应 `feat/mod8-add-city` 分支 checkpoint 提交（见 `git log`）；产物不入库。

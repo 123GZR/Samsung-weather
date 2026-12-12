@@ -26,14 +26,25 @@ public final class WearDtoBuilder {
      *
      * [MOD] mod.5：主页面「有没有地点」的判定不是 isExist("cityId:represent")，而是
      * MainViewModel.isWeatherDataExist() → GetUserSavedLocationCount > 0，而该计数把
-     * represent 行**排除**（smali: GetUserSavedLocationCount$invoke$2 → isRepresentative → return false），
-     * 因此 mod.3 的 represent 单行会让主页面一直停在「添加」空态。
-     * 现改用普通城市 key（默认 cityId:101280805 佛山），既非 current 也非 represent → 计入。
+     * represent 行**排除**（smali: GetUserSavedLocationCount$invoke$2 → isRepresentative → return false）。
+     * mod.8 起不再使用任何默认/代表城市；该常量只用于一次性清理旧版预置行。
      */
     public static final String KEY_REPRESENT_LOCATION = "cityId:represent";
 
-    /** 默认普通城市 key（QWeather 佛山 location id 101280805）。 */
-    public static final String DEFAULT_LOCATION_KEY = "cityId:101280805";
+    /** 一个城市的原始三接口响应；由 ModUpdater 在后台取数后传入。 */
+    public static final class CityWeather {
+        public final CityData city;
+        public final JSONObject now;
+        public final JSONObject h24;
+        public final JSONObject d7;
+
+        public CityWeather(CityData city, JSONObject now, JSONObject h24, JSONObject d7) {
+            this.city = city;
+            this.now = now;
+            this.h24 = h24;
+            this.d7 = d7;
+        }
+    }
 
     // ---- 图标兜底映射（model.md §6.3，未经设备图标核对） ----
     private static int mapInternal(int qwIcon) {
@@ -361,8 +372,10 @@ public final class WearDtoBuilder {
 
         JSONObject location = new JSONObject();
         location.put("priority", 0);
-        location.put("key", (locationKey == null || locationKey.isEmpty())
-                ? DEFAULT_LOCATION_KEY : locationKey);
+        if (locationKey == null || locationKey.isEmpty()) {
+            throw new IllegalArgumentException("locationKey required");
+        }
+        location.put("key", locationKey);
         location.put("id", "");
         location.put("latitude", String.valueOf(lat));
         location.put("longitude", String.valueOf(lon));
@@ -401,6 +414,54 @@ public final class WearDtoBuilder {
         wearDto.put("settings", JSONObject.NULL);
         wearDto.put("profile", JSONObject.NULL);
         wearDto.put("timeStamp", nowMs);
+        return wearDto.toString();
+    }
+
+    /**
+     * [MOD] mod.8：多城市 WearDto。
+     *
+     * 逐城市复用单城市组装（保证字段映射只维护一份），再合并为一个 weathers 数组。
+     * 官方落库链按整表保存，所以添加城市时必须提交完整城市列表，不能只提交新增城市。
+     *
+     * @param items       已成功取数的城市（至少 1 个）
+     * @param favoriteKey 当前收藏城市 key；仅用于 location 顺序/UI 选择，不改变官方 profile
+     */
+    public static String buildWearDtoJson(java.util.List<CityWeather> items,
+                                           String favoriteKey) throws Exception {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("empty city list");
+        }
+        JSONArray weathers = new JSONArray();
+        long timeStamp = 0L;
+        for (int idx = 0; idx < items.size(); idx++) {
+            CityWeather item = items.get(idx);
+            if (item == null || item.city == null) {
+                continue;
+            }
+            String one = buildWearDtoJson(item.now, item.h24, item.d7,
+                    item.city.lat, item.city.lon, item.city.name, item.city.tz, item.city.key);
+            JSONObject oneDto = new JSONObject(one);
+            timeStamp = Math.max(timeStamp, oneDto.optLong("timeStamp", 0L));
+            JSONObject weather = oneDto.getJSONArray("weathers").getJSONObject(0);
+            JSONObject location = weather.getJSONObject("location");
+            location.put("priority", idx);
+            location.put("id", item.city.id);
+            location.put("stateName", item.city.adm1);
+            location.put("shortAddress", item.city.subtitle());
+            // 收藏城市优先；官方主页面/详情页从 SettingsRepo 的 favoriteLocation 取当前城市。
+            if (favoriteKey != null && favoriteKey.equals(item.city.key)) {
+                location.put("priority", -1);
+            }
+            weathers.put(weather);
+        }
+        if (weathers.length() == 0) {
+            throw new IllegalArgumentException("no valid weather");
+        }
+        JSONObject wearDto = new JSONObject();
+        wearDto.put("weathers", weathers);
+        wearDto.put("settings", JSONObject.NULL);
+        wearDto.put("profile", JSONObject.NULL);
+        wearDto.put("timeStamp", timeStamp > 0 ? timeStamp : System.currentTimeMillis());
         return wearDto.toString();
     }
 }

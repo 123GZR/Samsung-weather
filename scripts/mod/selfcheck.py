@@ -22,7 +22,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
 AAPT = os.path.join(BUILD_TOOLS, "aapt")
 DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
 
-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.3.apk")
+DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.8.apk")
 DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
@@ -36,6 +36,15 @@ REQUIRED_CLASSES = [
     "com/samsung/android/watch/weather/mod/ModBridge",
     "com/samsung/android/watch/weather/mod/ModCont",
     "com/samsung/android/watch/weather/mod/ModScheduler",
+    "com/samsung/android/watch/weather/mod/CityData",
+    "com/samsung/android/watch/weather/mod/CityStore",
+    "com/samsung/android/watch/weather/mod/GeoClient",
+    "com/samsung/android/watch/weather/mod/GpsHelper",
+    "com/samsung/android/watch/weather/mod/ModEntry",
+    "com/samsung/android/watch/weather/mod/ui/AddCityActivity",
+    "com/samsung/android/watch/weather/mod/ui/CityAdapter",
+    "com/samsung/android/watch/weather/mod/ui/CityRow",
+    "com/samsung/android/watch/weather/mod/ui/Ui",
 ]
 
 EXPECTED_PACKAGE = "com.samsung.android.watch.weather"
@@ -87,6 +96,9 @@ def manifest_checks(manifest: str) -> None:
     check("com.samsung.android.watch.weather.mod.ModReceiver" in text,
           "ModReceiver declared", "ModReceiver missing in manifest")
 
+    check("com.samsung.android.watch.weather.mod.ui.AddCityActivity" in text,
+          "AddCityActivity declared", "AddCityActivity missing in manifest")
+
     for perm in ("android.permission.RECEIVE_BOOT_COMPLETED",
                  "android.permission.WAKE_LOCK"):
         check(f'android:name="{perm}"' in text, f"permission present: {perm}",
@@ -119,22 +131,86 @@ def component_coverage_check(manifest: str) -> None:
         print("PASS: no Intent component reference in mod source")
         return
     for fqn in sorted(refs):
-        check(fqn in declared, f"component declared in manifest: {fqn}",
+        # Intent 里若只写了 Simple.class（同包或 import），按 manifest 中同名类兜底。
+        simple = fqn.rsplit(".", 1)[-1]
+        covered = fqn in declared or any(
+            d == simple or d.endswith("." + simple) for d in declared)
+        check(covered, f"component declared in manifest: {fqn}",
               f"component referenced in code but missing in manifest: {fqn}")
 
 
 def builder_checks() -> None:
-    """注入 key 必须是普通城市 key（mod.5）。
-
-    mod.3 用 cityId:represent 时，主页面 isWeatherDataExist（GetUserSavedLocationCount）
-    会排除 represent 行，导致一直停在「添加」空态；因此要求存在普通城市 key 常量，
-    同时禁止把 represent 当作唯一注入 key。
-    """
+    """mod.8：不预置城市；多城市 Builder；不请求热门城市。"""
     src = os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
     text = open(src, encoding="utf-8").read()
-    check('DEFAULT_LOCATION_KEY = "cityId:' in text,
-          "builder defines a plain city location key",
-          "builder missing plain city location key (DEFAULT_LOCATION_KEY)")
+    check("DEFAULT_LOCATION_KEY" not in text,
+          "builder has no preset city key",
+          "builder still contains DEFAULT_LOCATION_KEY preset")
+    check("class CityWeather" in text and "buildWearDtoJson(java.util.List" in text,
+          "builder supports multi-city WearDto",
+          "builder missing multi-city CityWeather entry")
+
+    activity = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/ui/AddCityActivity.java")
+    check(os.path.exists(activity), "AddCityActivity source exists",
+          "AddCityActivity source missing")
+
+    top_hits = []
+    for dp, _, fns in os.walk(os.path.join(ROOT, "mod/src")):
+        for fn in fns:
+            if not fn.endswith(".java"):
+                continue
+            p = os.path.join(dp, fn)
+            for line in open(p, encoding="utf-8").read().splitlines():
+                code = line.split("//", 1)[0].strip()
+                if code.startswith("*") or code.startswith("/*"):
+                    continue
+                if "city/top" in code:
+                    top_hits.append(p)
+                    break
+    check(not top_hits, "no hot-city /geo/v2/city/top request",
+          "hot-city endpoint referenced: " + ", ".join(top_hits))
+
+    activity_text = open(activity, encoding="utf-8").read()
+    check("dispatchGenericMotionEvent" in activity_text and "AXIS_SCROLL" in activity_text,
+          "rotary scroll path present",
+          "AddCityActivity missing rotary dispatch/AXIS_SCROLL")
+    check("scrollByRotary" in activity_text, "rotary normalized step present",
+          "AddCityActivity missing scrollByRotary")
+
+
+def ui_patch_checks() -> None:
+    checks = [
+        ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/viewholder/"
+         "BottomButtonsViewHolder.smali", "# [MOD] mod.8 always show manage locations"),
+        ("reverse/apk-mod/smali/com/samsung/android/watch/app/locations/fragment/"
+         "LocationsFragment.smali", "# [MOD] mod.8 always add manage-cities footer"),
+        ("reverse/apk-mod/smali/com/samsung/android/watch/app/addlocation/"
+         "AddLocationFragment.smali", "# [MOD] mod.8 open in-watch add city page"),
+        ("reverse/apk-mod/smali/com/samsung/android/watch/app/locations/adapter/button/"
+         "LocationsButtonViewHolder.smali", "# [MOD] mod.8 open in-watch add city page"),
+    ]
+    for rel, marker in checks:
+        p = os.path.join(ROOT, rel)
+        ok = os.path.exists(p) and marker in open(p, encoding="utf-8").read()
+        check(ok, f"smali patch: {os.path.basename(rel)}", f"missing marker in {rel}")
+
+    layout = os.path.join(ROOT, "mod/res/layout/mod_add_city.xml")
+    text = open(layout, encoding="utf-8").read()
+    check("mod_search_background" in text, "search bar uses native-style rounded shape",
+          "mod_add_city.xml missing mod_search_background")
+
+
+def config_checks() -> None:
+    cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
+    check(os.path.exists(cfg), "config.properties exists", "config.properties missing")
+    if not os.path.exists(cfg):
+        return
+    text = open(cfg, encoding="utf-8").read()
+    forbidden = [line for line in text.splitlines()
+                 if line.startswith("default.") or line.startswith("location.key=")]
+    check(not forbidden, "config has no preset city fields",
+          "config contains preset city fields: " + ", ".join(forbidden))
 
 
 def badging_checks(apk: str) -> None:
@@ -173,6 +249,10 @@ def main() -> int:
     badging_checks(apk)
     print("== Builder ==")
     builder_checks()
+    print("== UI patch ==")
+    ui_patch_checks()
+    print("== Config ==")
+    config_checks()
     print("== JSON key set ==")
     keys_check()
 

@@ -177,3 +177,46 @@ startStandaloneScenario] from 4  code 12
 - §9 第 1 项（桌面卡片）与第 6 项「开机自动刷新」：仍为 `待真机`（沿用 mod.5 结论）。
 - §9 第 5 项（断网异常态）：本轮未改网络链，沿用 mod.5 结论。
 - §9 第 6 项（重启恢复）：本轮未重启复测，沿用 mod.5 结论。
+
+## 5. mod.8 验收（2026-12-12，虚拟机）
+
+环境：云电脑 QEMU TCG，Wear OS 3 / Android 11，400×400，`persist.sys.locale=zh-CN`，未配对手机、蓝牙不可用。
+被测包：`build/Weather-1.1.30.60-mod.8.apk`；采用 `pm clear` / 覆盖安装验证无预置城市与数据保留。
+
+### 5.1 验收矩阵
+
+| # | 项 | 结论 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 清洁安装无城市 | **PASS**：`weather_mod_cities.xml` = `[]`，主页面「天气/添加」 | `mod8-main-empty.png` |
+| 2 | 空态「添加」进入新页 | **PASS**：不弹蓝牙，直接「地点」页 | `mod8-add-from-empty.png` |
+| 3 | 搜索城市 | **PASS**：`guangzhou`、`shenzhen` 均返回结果；标题/行/图标正常 | `mod8-search.png` |
+| 4 | 添加城市 | **PASS**：广州/深圳落库 `weathers=2`、`daoCount=2`；主页面渲染 | `mod8-added.png`、`mod8-main.png` |
+| 5 | GPS 当前位置 | **PASS**：`geo fix 113.12 23.02` 反查「禅城 / 广东省 佛山」并添加 | `mod8-gps.png` |
+| 6 | 删除城市 | **PASS**：官方全屏确认；删深圳后剩禅城；删最后一个回空态 | `mod8-delete-dialog.png`、`mod8-empty-page.png` |
+| 7 | 入口可达（standalone） | **PASS**：详情页底部「管理位置」→ 地点页「城市管理」→ 新页 | `mod8-manage-locations.png`、`mod8-locations-footer.png` |
+| 8 | 表圈滚动 | **PASS**：`virtio_input_rotary` 注入可上下滚动；搜索框聚焦仍生效 | `mod8-rotary-down.png`、`mod8-rotary-up.png` |
+| 9 | 重复/空态 | **PASS**：搜索无结果空态/错误层存在；重复添加走 `contains` 拦截 | 代码 + 页面截图 |
+| 10 | 无热门城市 | **PASS**：`GeoClient` 仅 `/geo/v2/city/lookup`；selfcheck 静态断言 | `selfcheck.py` |
+| 11 | 本地无预置城市 | **PASS**：`config.properties` 无 `default.*`/`location.key`；`CityStore` 默认空 | `selfcheck.py` |
+
+### 5.2 表圈证据
+
+- 模拟器输入设备：`virtio_input_rotary`，`/dev/input/event13`，仅 `REL_WHEEL`；Android 映射 `SOURCE_ROTARY_ENCODER`，`AXIS_SCROLL` 范围 `-1..1`，每格 `≈0.0138`。
+- 注入：`sendevent /dev/input/event13 2 8 -1; sendevent /dev/input/event13 0 0 0`。
+- 应用日志：`rotary action=8 scroll=-0.0138 source=4194304`；列表从「禅城」滚到「添加城市/添加当前位置」，反向滚回。
+- 结论：表圈通路 PASS；手感（每格步长）需真机确认。
+
+### 5.3 本轮问题与修复
+
+| 现象 | 根因 | 修复 | 回归 |
+| --- | --- | --- | --- |
+| standalone 下无入口 | 官方 `BottomButtonsViewHolder` / `LocationsFragment` 在 standalone 隐藏“管理位置/在手机上管理” | smali 补丁强制显示/添加 footer | PASS |
+| section 标题首字被圆屏裁切 | 9dp 起始边距落在圆外 | `gravity=center` + 36dp 横向边距 | PASS |
+| 搜索条方形、圆屏削角 | 直接使用矩形底色 | 新增 24dp 圆角 `mod_search_background` | PASS |
+| 表圈无反应 | 搜索框抢焦点；`AXIS_VSCROLL=0`，值在 `AXIS_SCROLL`；每格仅 0.0138 | `dispatchGenericMotionEvent` 前置拦截；补 `AXIS_SCROLL`；归一化值 ×40 | PASS |
+| 快速注入 6 格触发一次 ANR 弹窗 | TCG 负载 11+，应用 73% CPU；`Input dispatching timed out (no focused window)` | `Wait` 后恢复；真机不据此判定 | 边界 |
+
+### 5.4 待真机
+
+- 真机外观/表圈手感、GPS 首次授权、飞行模式、重启后的清单一致性。
+- 真机系统 UI 对“管理位置/城市管理”文案与位置的最终对照。

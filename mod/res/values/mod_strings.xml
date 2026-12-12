@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_manage_cities">Manage cities</string>
+    <string name="mod_added_cities">Added cities</string>
+    <string name="mod_add_city_section">Add city</string>
+    <string name="mod_current_location_sub">Use GPS</string>
+    <string name="mod_adding_city">Adding city…</string>
+    <string name="mod_deleting_city">Deleting city…</string>
+    <string name="mod_city_deleted">City deleted</string>
+    <string name="mod_delete_failed">Delete failed. Try again.</string>
+    <string name="mod_delete_city_message">Delete “%1$s”?</string>
+    <string name="mod_search_failed">Search failed. Check network and try again.</string>
+</resources>

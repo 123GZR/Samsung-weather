@@ -394,3 +394,41 @@ $ unzip -l build/Weather-1.1.30.60-mod.3.apk | grep -E "classes.*dex|assets/mod"
 两版均 28,980,684 字节；包名 `com.samsung.android.watch.weather`，`versionCode=113060000`，`versionName=1.1.30.60`；
 `apksigner verify` v3 通过；`scripts/mod/selfcheck.py` 全 PASS（JSON 656 键 0 缺失 / 0 多余）。
 验收结论与证据见 `docs/verify.md` §4。
+
+---
+
+## 16. mod.8（2026-12-12，手动添加/删除城市）
+
+| 项 | 值 |
+| --- | --- |
+| 文件名 | `build/Weather-1.1.30.60-mod.8.apk` |
+| 文件大小 | **29,017,858 字节** |
+| SHA-256 | `b0adddb9dc8641216bf01e95613aa539bf7b6e1cbf5966d03baef32f7d4db8ee` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致） |
+| 新增 dex | `classes4.dex`（65,324 字节，mod 17 个类） |
+| 签名 | 自签 keystore；`apksigner verify` v3 通过 |
+
+### 16.1 新增/修改面
+
+- 新增页面：`ui.AddCityActivity` + `ui.CityAdapter` + `ui.CityRow` + `ui.Ui`；布局 `mod_add_city.xml`、`mod_city_item.xml`、`mod_section_header.xml`、`mod_search_background.xml`。
+- 新增数据层：`CityData`、`CityStore`、`GeoClient`、`GpsHelper`；`WearDtoBuilder` 支持多城市 `weathers`；`ModUpdater.addCity/deleteCity/refreshCities`。
+- 官方 smali 补丁（全部带 `# [MOD] mod.8`）：
+  - `AddLocationFragment`：空态「添加」→ 新页面；
+  - `BottomButtonsViewHolder`：standalone 仍显示「管理位置」；
+  - `LocationsFragment`：standalone 仍添加 footer；
+  - `LocationsButtonViewHolder`：footer → 新页面；
+  - `AndroidManifest.xml`：声明 `AddCityActivity`。
+- 配置：`assets/mod/config.properties` 仅 `qweather.host/key/refresh.minutes`；无 `default.*`/`location.key`。
+
+### 16.2 复核命令
+
+```bash
+sha256sum build/Weather-1.1.30.60-mod.8.apk
+apksigner verify -v build/Weather-1.1.30.60-mod.8.apk
+aapt dump badging build/Weather-1.1.30.60-mod.8.apk | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.8.apk reverse/apk-mod/AndroidManifest.xml
+```
+
+### 16.3 验收
+
+见 `docs/verify.md` §5：清洁安装空态、搜索/添加、GPS、删除、多城市、standalone 入口、表圈 `virtio_input_rotary` 均 PASS；真机外观/手感待验收。

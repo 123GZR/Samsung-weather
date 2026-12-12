@@ -1,0 +1,52 @@
+== APK / dex ==
+PASS: apk exists: /home/user/samsung-weather/build/Weather-1.1.30.60-mod.8.apk
+PASS: classes4.dex packed in apk
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModUpdater
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModReceiver
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModConfig
+PASS: mod class present: com/samsung/android/watch/weather/mod/QWeatherClient
+PASS: mod class present: com/samsung/android/watch/weather/mod/WearDtoBuilder
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModBridge
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModCont
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModScheduler
+PASS: mod class present: com/samsung/android/watch/weather/mod/CityData
+PASS: mod class present: com/samsung/android/watch/weather/mod/CityStore
+PASS: mod class present: com/samsung/android/watch/weather/mod/GeoClient
+PASS: mod class present: com/samsung/android/watch/weather/mod/GpsHelper
+PASS: mod class present: com/samsung/android/watch/weather/mod/ModEntry
+PASS: mod class present: com/samsung/android/watch/weather/mod/ui/AddCityActivity
+PASS: mod class present: com/samsung/android/watch/weather/mod/ui/CityAdapter
+PASS: mod class present: com/samsung/android/watch/weather/mod/ui/CityRow
+PASS: mod class present: com/samsung/android/watch/weather/mod/ui/Ui
+== Manifest ==
+PASS: standalone=true
+PASS: ModReceiver declared
+PASS: AddCityActivity declared
+PASS: permission present: android.permission.RECEIVE_BOOT_COMPLETED
+PASS: permission present: android.permission.WAKE_LOCK
+PASS: component declared in manifest: com.samsung.android.watch.weather.mod.AddCityActivity
+PASS: component declared in manifest: com.samsung.android.watch.weather.mod.ModReceiver
+== Badging ==
+PASS: package=com.samsung.android.watch.weather
+PASS: versionCode=113060000
+== Builder ==
+PASS: builder has no preset city key
+PASS: builder supports multi-city WearDto
+PASS: AddCityActivity source exists
+PASS: no hot-city /geo/v2/city/top request
+PASS: rotary scroll path present
+PASS: rotary normalized step present
+== UI patch ==
+PASS: smali patch: BottomButtonsViewHolder.smali
+PASS: smali patch: LocationsFragment.smali
+PASS: smali patch: AddLocationFragment.smali
+PASS: smali patch: LocationsButtonViewHolder.smali
+PASS: search bar uses native-style rounded shape
+== Config ==
+PASS: config.properties exists
+PASS: config has no preset city fields
+== JSON key set ==
+sample keys: 656, generated keys: 656
+key set matches sample: 0 missing, 0 extra
+---
+SELFCHECK PASSED

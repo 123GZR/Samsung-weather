@@ -22,7 +22,7 @@ import java.util.zip.GZIPInputStream;
  * 实测事实（见 docs/design.md §3 备注）：
  * - 服务端即使未带 Accept-Encoding 也可能回 Content-Encoding: gzip；
  *   HttpURLConnection 不会自动解压，必须按响应头手动包 GZIPInputStream。
- * - location 参数为 经度在前、纬度在后：{lon},{lat}。
+ * - location 参数为 经度在前、纬度在后：{lon},{lat}；有 LocationID 时优先用 ID。
  */
 public final class QWeatherClient {
     private static final String TAG = ModConfig.TAG;
@@ -34,19 +34,22 @@ public final class QWeatherClient {
         this.cfg = cfg;
     }
 
-    public Map<String, JSONObject> fetchAll() throws Exception {
+    /**
+     * [MOD] mod.8：按单个用户城市取数。优先用和风 LocationID；GPS 兜底城市用经纬度。
+     */
+    public Map<String, JSONObject> fetchAll(CityData city) throws Exception {
         Map<String, JSONObject> out = new LinkedHashMap<>();
         String[] kinds = {"now", "24h", "7d"};
         for (String kind : kinds) {
-            out.put(kind, fetch(kind));
+            out.put(kind, fetch(kind, city));
         }
         return out;
     }
 
-    private JSONObject fetch(String kind) throws Exception {
-        String location = cfg.lon + "," + cfg.lat;
+    private JSONObject fetch(String kind, CityData city) throws Exception {
+        String location = city.weatherLocation();
         String urlStr = "https://" + cfg.host + "/v7/weather/" + kind
-                + "?location=" + location
+                + "?location=" + URLEncoder.encode(location, StandardCharsets.UTF_8.name())
                 + "&lang=zh&unit=m"
                 + "&key=" + URLEncoder.encode(cfg.key, StandardCharsets.UTF_8.name());
 

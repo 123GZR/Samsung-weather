@@ -19,6 +19,7 @@ fi
 
 cat > "$CACHE/Main.java" <<'JAVA'
 import com.samsung.android.watch.weather.mod.WearDtoBuilder;
+import com.samsung.android.watch.weather.mod.CityData;
 import org.json.JSONObject;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -29,9 +30,10 @@ public class Main {
         JSONObject now = read(base + "/now.json");
         JSONObject h24 = read(base + "/24h.json");
         JSONObject d7 = read(base + "/7d.json");
+        CityData city = new CityData("cityId:101280805", "101280805", "佛山",
+                23.02, 113.12, "Asia/Shanghai", "广东省", "佛山");
         String json = WearDtoBuilder.buildWearDtoJson(
-                now, h24, d7, 23.02, 113.12, "佛山", "Asia/Shanghai",
-                WearDtoBuilder.DEFAULT_LOCATION_KEY);
+                now, h24, d7, city.lat, city.lon, city.name, city.tz, city.key);
         Files.write(Paths.get(args[1]), json.getBytes("UTF-8"));
     }
 
@@ -43,6 +45,7 @@ JAVA
 
 javac -cp "$JSON_JAR" -d "$CACHE/classes" \
   "$ROOT/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java" \
+  "$ROOT/mod/src/com/samsung/android/watch/weather/mod/CityData.java" \
   "$CACHE/Main.java"
 
 java -cp "$JSON_JAR:$CACHE/classes" Main "$ROOT/work/qweather-samples" "$OUT"

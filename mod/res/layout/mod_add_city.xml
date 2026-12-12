@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.wear.widget.SwipeDismissFrameLayout android:id="@+id/mod_root" android:background="@color/detail_background" android:layout_width="fill_parent" android:layout_height="fill_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <requestFocus />
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="fill_parent" android:layout_height="fill_parent" android:paddingHorizontal="@dimen/locations_item_margin_horizontal">
+
+        <com.samsung.android.watch.common.view.SizeLimitedTextView android:textSize="@dimen/locations_title_text_size" android:textColor="@color/my_location_title" android:ellipsize="end" android:gravity="center" android:id="@+id/mod_title" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/locations_title_margin_top" android:layout_marginBottom="@dimen/locations_title_margin_bottom" android:text="@string/locations" android:maxLines="1" android:importantForAccessibility="yes" android:screenReaderFocusable="true" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" app:textSizeLimit="large" style="@style/Sec600" />
+
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@+id/mod_search_box" android:background="@drawable/mod_search_background" android:layout_width="fill_parent" android:layout_height="48.0dip" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/mod_title">
+            <ImageView android:id="@+id/mod_search_icon" android:layout_width="24.0dip" android:layout_height="24.0dip" android:layout_marginStart="12.0dip" android:src="@drawable/abc_ic_search_api_material" android:tint="@color/my_location_item_sub_title" android:contentDescription="@null" />
+            <EditText android:textSize="16.0sp" android:textColor="@color/my_location_item_title" android:textColorHint="@color/my_location_item_sub_title" android:id="@+id/mod_search" android:background="@null" android:layout_width="0.0dip" android:layout_height="fill_parent" android:layout_weight="1.0" android:layout_marginStart="8.0dip" android:layout_marginEnd="12.0dip" android:hint="@string/hint_search_cities" android:imeOptions="actionSearch" android:inputType="text" android:maxLines="1" android:singleLine="true" android:padding="0.0dip" android:fontFamily="@string/font_sec" />
+        </LinearLayout>
+
+        <androidx.wear.widget.WearableRecyclerView android:id="@+id/mod_list" android:scrollbars="vertical" android:layout_width="fill_parent" android:layout_height="0.0dip" android:paddingTop="8.0dip" android:paddingBottom="12.0dip" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/mod_search_box" />
+
+        <FrameLayout android:id="@+id/mod_progress" android:background="@color/dialog_bg" android:clickable="true" android:focusable="true" android:visibility="gone" android:layout_width="fill_parent" android:layout_height="fill_parent" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent">
+            <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_gravity="center" android:layout_width="fill_parent" android:layout_height="wrap_content">
+                <ProgressBar android:id="@+id/mod_progress_bar" android:layout_width="@dimen/progress_only_screen_progress_size" android:layout_height="@dimen/progress_only_screen_progress_size" android:indeterminate="true" android:indeterminateBehavior="repeat" style="@style/Widget.AppCompat.ProgressBar.Small" />
+                <TextView android:textSize="@dimen/detail_add_location_progress_text_size" android:textColor="@color/onProcessing_text" android:gravity="center" android:id="@+id/mod_progress_text" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/detail_add_location_progress_text_margin_top" android:layout_marginHorizontal="@dimen/detail_add_location_progress_text_margin_horizontal" android:maxLines="3" style="@style/Sec400" />
+            </LinearLayout>
+        </FrameLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.wear.widget.SwipeDismissFrameLayout>
