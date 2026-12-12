@@ -1,0 +1,11 @@
+===== install PROBE 2026-12-13T00:25:14+08:00 =====
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 55823 ms
+install exit=0
+base=/data/app/~~s5iUm9R6zESEaGHprj3gtw==/com.samsung.android.watch.weather-s0SnLwquLhDukf7k0JrhmQ==/base.apk
+37ce0af1818f3cf902658ef8d50e25228df2f2861cad7da47813ee5666a712b4  /data/app/~~s5iUm9R6zESEaGHprj3gtw==/com.samsung.android.watch.weather-s0SnLwquLhDukf7k0JrhmQ==/base.apk
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-13 00:26:06

@@ -432,3 +432,32 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.8.apk reverse/apk-m
 ### 16.3 验收
 
 见 `docs/verify.md` §5：清洁安装空态、搜索/添加、GPS、删除、多城市、standalone 入口、表圈 `virtio_input_rotary` 均 PASS；真机外观/手感待验收。
+
+## 17. mod.9（2026-12-13，详情页「设置」去蓝牙门禁）
+
+| 项 | 值 |
+| --- | --- |
+| 文件 | `build/Weather-1.1.30.60-mod.9.apk`（gitignore，不入库） |
+| 文件大小 | **29,017,858 字节** |
+| SHA-256 | `55fff3b8a326f229d2c8faf3eff286eca68eea9ea576061e334eb73fbe38df5f` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致） |
+| 新增 dex | `classes4.dex`（65,324 字节，mod 17 个类，与 mod.8 一致） |
+| 签名 | 自签 keystore；`apksigner verify` v3 通过 |
+
+### 17.1 改动面（官方类）
+
+- `smali/com/samsung/android/watch/app/detail/fragment/DetailFragment$observeSideEffect$1$1.smali`：`Nav$Setting` 分支 `DeviceProfile.isStandAlone()` 结果固定为 `true`（`const/4 p1, 0x1`），恒走 `actionDetailToSettings`，不再 `watchRepo.j` 发 `weather_message_settings`、不再弹 `BtConnectionDialog`。
+- 补丁脚本：`scripts/mod/patch-detail-standalone.py`（幂等，marker `# [MOD] mod.9 ...`）。
+
+### 17.2 复核命令
+
+```bash
+sha256sum build/Weather-1.1.30.60-mod.9.apk
+apksigner verify -v build/Weather-1.1.30.60-mod.9.apk
+aapt dump badging build/Weather-1.1.30.60-mod.9.apk | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.9.apk reverse/apk-mod/AndroidManifest.xml
+```
+
+### 17.3 验收
+
+见 `docs/verify.md` §6：模拟器上原包门禁不可达（`isDetachMode()` 恒 true），用「唯一差异为强制 false 分支」的对照探针复现了蓝牙弹窗；发布包 mod.9 设置直达本地、4 关键字 0、主页/返回/重启无回归。过程记录 `docs/logs/verify-mod9-20261213.md`。

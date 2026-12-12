@@ -1,0 +1,170 @@
+--------- beginning of main
+12-12 23:53:17.848   418  1839 W system_server: Long monitor contention with owner AlarmManager (570) at void com.android.server.AlarmManagerService$AlarmThread.run()(AlarmManagerService.java:4226) waiters=2 in void com.android.server.AlarmManagerService.setImpl(int, long, long, long, android.app.PendingIntent, android.app.IAlarmListener, java.lang.String, int, android.os.WorkSource, android.app.AlarmManager$AlarmClockInfo, int, java.lang.String) for 112ms
+12-12 23:53:17.854  1370  4327 D WCS     : [CompanionRelayIntentSvc]onHandleIntent: Intent { act=com.google.android.clockwork.settings.RELAY_RPC_TO_COMPANION cmp=com.google.android.wearable.app/com.google.android.clockwork.home.CompanionRelayService (has extras) }
+12-12 23:53:17.876  3521  4325 D [WEATHER-MOD]: no user city, skip network round (mod.8 no preset)
+--------- beginning of system
+12-12 23:53:18.012   418  1502 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:18.034   418   418 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:18.266  1040  1226 E TimeSyncManager: Too many failure retries: 3 - stop retrying.
+12-12 23:53:18.304   418  1502 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:18.309  3304  3304 D BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_EXECUTE_QUEUED_CountryCodeDetectorAction elapsedRealTime: 903973 currentTimeMillis: 1797090798309
+12-12 23:53:18.368  3304  3304 D BugleDataModel: ActionExecutorImpl: ActionExecutor Empty Service started.
+12-12 23:53:18.396  3304  3304 D BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_EXECUTE_QUEUED_SelfParticipantsRefreshAction elapsedRealTime: 904059 currentTimeMillis: 1797090798396
+12-12 23:53:18.450   418  1839 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:18.474  3304  4270 D BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_BACKGROUND_QUEUED_CountryCodeDetectorAction elapsedRealTime: 904137 currentTimeMillis: 1797090798474
+12-12 23:53:18.597  3304  4328 I Bugle   : CountryCodeDetector: updateMainDeviceCountry from default subscription network country. detected country: us
+12-12 23:53:18.625  3304  4328 D BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_RESPONSE_QUEUED_CountryCodeDetectorAction elapsedRealTime: 904288 currentTimeMillis: 1797090798625
+12-12 23:53:18.658  3304  4270 D BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_BACKGROUND_QUEUED_SelfParticipantsRefreshAction elapsedRealTime: 904321 currentTimeMillis: 1797090798658
+12-12 23:53:18.726  3304  4328 I BugleDataModel: ParticipantFullRefresh: Start participant refresh. refreshMode: SELF_ONLY
+12-12 23:53:18.832  3304  4328 D BugleDataModel: SelfParticipantsData: refreshSelfParticipantList. count{size:1}
+12-12 23:53:18.844  3304  4328 I BugleDataModel: TransactionManagerImpl: tx:  SelfParticipantsData#refreshSelfParticipantList  started
+12-12 23:53:18.925  4045  4074 I GCM-GMS : Registering GMS for direct boot.
+12-12 23:53:18.936  2245  4324 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.gcm.gmsproc.GcmInGmsTaskService started execution. cause:4 exec_start_elapsed_seconds: 904 [CONTEXT service_id=218 ]
+12-12 23:53:19.289  2245  4324 E GCM     : Missing checkin config file
+12-12 23:53:19.312  2245  4324 W GCM     : GCM FAILED TO INITIALIZE - missing checkin
+12-12 23:53:19.366  4045  4074 W GCM-GMS : Failed to get direct boot token: java.io.IOException: AUTHENTICATION_FAILED
+12-12 23:53:19.499  2245  4324 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.gcm.gmsproc.GcmInGmsTaskService finished executing. cause:4 result: 3 elapsed_millis: 942 uptime_millis: 942 exec_start_elapsed_seconds: 904 [CONTEXT service_id=218 ]
+12-12 23:53:19.397   418  1839 I chatty  : uid=1000(system) Binder:418_1D identical 2 lines
+12-12 23:53:19.422   418  1839 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:19.784   418  1837 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:20.037   136   136 E SELinux : avc:  denied  { find } for interface=android.hardware.memtrack::IMemtrack sid=u:r:gmscore_app:s0:c512,c768 pid=3379 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:hal_memtrack_hwservice:s0 tclass=hwservice_manager permissive=0
+12-12 23:53:20.045  3379  4331 E memtrack: Couldn't load memtrack module
+12-12 23:53:20.496  4045  4077 I GCM-GMS : Registering GMS 745476177629
+12-12 23:53:20.592  2245  4333 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.gcm.gmsproc.GcmInGmsTaskService started execution. cause:5 exec_start_elapsed_seconds: 905 [CONTEXT service_id=218 ]
+12-12 23:53:19.792   418  1837 I chatty  : uid=1000(system) Binder:418_1B identical 1 line
+12-12 23:53:20.102   418  1837 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:20.601   418  1839 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:20.621   418  1837 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:20.646   418  1839 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:20.745  2245  4195 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService finished executing. cause:5 result: 3 elapsed_millis: 40813 uptime_millis: 40813 exec_start_elapsed_seconds: 865 [CONTEXT service_id=218 ]
+12-12 23:53:20.805  2245  4324 E GCM     : Missing checkin config file
+12-12 23:53:20.820  2245  4324 W GCM     : GCM FAILED TO INITIALIZE - missing checkin
+12-12 23:53:20.872  4045  4077 W GCM-GMS : Failed to get registration: java.io.IOException: AUTHENTICATION_FAILED
+12-12 23:53:20.885   418  1502 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:21.027  2245  4195 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.gcm.gmsproc.GcmInGmsTaskService finished executing. cause:5 result: 3 elapsed_millis: 774 uptime_millis: 774 exec_start_elapsed_seconds: 905 [CONTEXT service_id=218 ]
+12-12 23:53:21.698   418  1502 D WifiNl80211Manager: Scan result ready event
+12-12 23:53:21.698   418  1502 D WifiNative: Scan result ready event
+12-12 23:53:21.800  2245  2257 I .gms.persisten: Background young concurrent copying GC freed 53126(3043KB) AllocSpace objects, 0(0B) LOS objects, 19% free, 11MB/14MB, paused 537us total 716.963ms
+12-12 23:53:22.097  3304  4328 W BugleDataModel: SelfParticipantsData: Failed to update self participants' subscription info. updateCount: 0
+12-12 23:53:23.984  3304  4328 W BugleDataModel: SelfParticipantsData: Failed to update self participants' subscription info. updateCount: 0
+12-12 23:53:24.049  3304  4328 I BugleDataModel: TransactionManagerImpl: tx:  SelfParticipantsData#refreshSelfParticipantList  ended
+12-12 23:53:24.486  3304  4328 I BugleDataModel: TransactionManagerImpl: tx:  ParticipantRefresh#refreshConversationsSelfIds  started
+12-12 23:53:24.666  3304  4328 I BugleDataModel: TransactionManagerImpl: tx:  ParticipantRefresh#refreshConversationsSelfIds  ended
+12-12 23:53:24.828  4339  4339 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 23:53:24.921  4339  4339 I AndroidRuntime: Using default boot image
+12-12 23:53:24.921  4339  4339 I AndroidRuntime: Leaving lock profiling enabled
+12-12 23:53:25.162  4339  4339 I app_process: Core platform API reporting enabled, enforcing=false
+12-12 23:53:26.957  4339  4339 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-12 23:53:26.962  4339  4339 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-12 23:53:27.189  4339  4339 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-12 23:53:27.248  4339  4339 I app_process: The ClassLoaderContext is a special shared library.
+12-12 23:53:27.720  4339  4339 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-12 23:53:27.998  4339  4339 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-12 23:53:21.008   418  1502 I chatty  : uid=1000(system) Binder:418_18 identical 2 lines
+12-12 23:53:21.202   418  1502 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2680813
+12-12 23:53:28.216   418   571 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397
+12-12 23:53:28.386  4339  4339 D AndroidRuntime: Shutting down VM
+12-12 23:53:28.522  3521  3646 I [WEATHER_WEAR]: [DetailIntent] navigateToSetting
+12-12 23:53:28.857  3521  3521 I [WEATHER_WEAR]SourceFile(2):  [SideEffect] Setting
+12-12 23:53:29.051  3521  3521 I Choreographer: Skipped 30 frames!  The application may be doing too much work on its main thread.
+12-12 23:53:29.307  3521  3521 I [WEATHER_WEAR]:  onCreate arguments: null
+12-12 23:53:29.382  3304  4328 I BugleDataModel: ParticipantFullRefresh: Number of participants refreshed: 0
+12-12 23:53:29.561  3521  3521 D [WEATHER]: Performance] provideAppStoreLocalDataSource : 8.003238ms
+12-12 23:53:29.737  3304  4328 D BugleDataModel: ActionExecutorImpl: Timestamp for ACTION_RESPONSE_QUEUED_SelfParticipantsRefreshAction elapsedRealTime: 915400 currentTimeMillis: 1797090809737
+12-12 23:53:29.749   418  1839 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397
+12-12 23:53:29.774  3521  3521 D [WEATHER]: Performance] provideAppStoreManager : 2.690550ms
+12-12 23:53:29.781  3521  3521 D [WEATHER]: Performance] ProfileInMemoryDataSource::getCountryCode : 44.254us
+12-12 23:53:29.801  3304  3304 D BugleDataModel: ActionExecutorImpl: ActionExecutor Empty Service destroyed.
+12-12 23:53:29.822  3521  3521 D [WEATHER]: Performance] provideGetGalaxyStoreId : 42.014622ms
+12-12 23:53:29.849  3521  3521 D [WEATHER]: Performance] provideAppStoreRemoteSource : 1.504862ms
+12-12 23:53:29.856  3521  3521 D [WEATHER]: Performance] provideAppStoreRepo : 801.501us
+12-12 23:53:29.857  3521  3521 D [WEATHER]: Performance] provideAppStoreManager : 55.458us
+12-12 23:53:30.044   418   867 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397
+12-12 23:53:30.132  3521  3600 D [WEATHER]: Performance] ProfileInMemoryDataSource::getCountryCode : 3.359996ms
+12-12 23:53:30.160  3521  3600 D [WEATHER]: Performance] ProfileInMemoryDataSource::getUclVersion : 36.694us
+12-12 23:53:30.200  3521  3600 D [WEATHER]: Performance] ProfilePersistenceDataSource::supportKidsMode : 25.358511ms
+12-12 23:53:30.211  3521  3600 D [WEATHER]: Performance] ProfileInMemoryDataSource::getCountryCode : 24.842us
+12-12 23:53:30.288  3521  3521 D [WEATHER]: Performance] ProfilePersistenceDataSource::supportKidsMode : 10.205909ms
+12-12 23:53:30.583  3521  3521 I [WEATHER_WEAR]SourceFile(2):  setting mvi side effect : com.samsung.android.watch.app.setting.settings.state.SettingsSideEffect$GetUpdateState@a1c66bf
+12-12 23:53:30.629  3521  3646 E [WEATHER_WEAR]:  isGalaxyStoreAvailable : com.sec.android.app.samsungapps
+12-12 23:53:30.667  3521  3521 E WearableRecyclerView: Removing this LayoutManager androidx.recyclerview.widget.LinearLayoutManager@3d010ea
+12-12 23:53:30.667  3521  3521 E WearableRecyclerView: LayoutManager will be set automatically on seslwSetFishEyeViewItemInterface().
+12-12 23:53:30.687  3521  3521 I [WEATHER_WEAR]: [SettingsFragment] ON_CREATE
+12-12 23:53:30.690  3521  3521 I [WEATHER_WEAR]: [SettingsPrefFragment] ON_CREATE
+12-12 23:53:30.708  3521  3521 I [WEATHER_WEAR]: [SettingsFragment] ON_START
+12-12 23:53:30.712  3521  3521 I [WEATHER_WEAR]: [SettingsPrefFragment] ON_START
+12-12 23:53:30.735  3521  3521 D [WEATHER]: Performance] provideEulaTextProvider : 1.710514ms
+12-12 23:53:30.755  3521  3521 D [WEATHER]: Performance] ProfilePersistenceDataSource::getLegalTitle : 11.669468ms
+12-12 23:53:30.758  3521  3521 I System  : Process start: [getprop, gsm.operator.iso-country]
+12-12 23:53:30.761  3521  3521 I System  : No redirects, no fds
+12-12 23:53:31.151  3521  3521 I [WEATHER_WEAR]: [SettingsFragment] ON_RESUME
+12-12 23:53:31.158  3521  3521 I [WEATHER_WEAR]: [SettingsPrefFragment] ON_RESUME
+12-12 23:53:31.165  3521  3521 I Choreographer: Skipped 112 frames!  The application may be doing too much work on its main thread.
+12-12 23:53:31.314  3379  4329 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+12-12 23:53:32.533  3521  3646 D [WEATHER]: Performance] ProfileInMemoryDataSource::getCountryCode : 56.688us
+12-12 23:53:32.534  3521  3646 D [WEATHER]: Performance] ProfileInMemoryDataSource::getOneUiVersion : 109.284us
+12-12 23:53:32.560  3521  3521 I [WEATHER_WEAR]SourceFile(2):  getAppUpdateState 0
+12-12 23:53:32.617  3521  3521 I Choreographer: Skipped 86 frames!  The application may be doing too much work on its main thread.
+12-12 23:53:32.675  3521  3701 I OpenGLRenderer: Davey! duration=3375ms; Flags=0, IntendedVsync=914957753289, Vsync=916824419881, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=916828606135, AnimationStart=916828617486, PerformTraversalsStart=916844125389, DrawStart=918067965293, SyncQueued=918140326782, SyncStart=918144514303, IssueDrawCommandsStart=918152912761, SwapBuffers=918290558741, FrameCompleted=918337620344, DequeueBufferDuration=31098400, QueueBufferDuration=13470110, GpuCompleted=826424870903, 
+12-12 23:53:32.678  1005  1005 I WearInputMethodService: WearInputMethodService.onFinishInput():2253 
+12-12 23:53:32.694  1005  1005 I WearInputMethodService: WearInputMethodService.onStartInput():1782 
+12-12 23:53:32.695  1005  1005 I WearInputMethodService: WearInputMethodService.onStartInput():1794 onStartInput(), Dummy InputConnection bound
+12-12 23:53:33.033  3521  3609 W d.watch.weathe: Verification of void w6.x.<init>(java.lang.Integer, java.lang.ThreadLocal) took 162.171ms (92.49 bytecodes/s) (864B approximate peak alloc)
+12-12 23:53:33.112  3521  3701 I OpenGLRenderer: Davey! duration=1895ms; Flags=0, IntendedVsync=916841076408, Vsync=918274409684, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=918281026818, AnimationStart=918281036749, PerformTraversalsStart=918288428137, DrawStart=918288748645, SyncQueued=918322285963, SyncStart=918361380823, IssueDrawCommandsStart=918367807276, SwapBuffers=918730561620, FrameCompleted=918775322999, DequeueBufferDuration=29161580, QueueBufferDuration=6886692, GpuCompleted=826486914599, 
+12-12 23:53:33.253  3521  3609 D [WEATHER]: Performance] ProfileInMemoryDataSource::getCountryCode : 31.923us
+12-12 23:53:33.863  2245  2257 I .gms.persisten: Background young concurrent copying GC freed 45748(2361KB) AllocSpace objects, 0(0B) LOS objects, 17% free, 12MB/14MB, paused 185us total 231.898ms
+12-12 23:53:41.038  4365  4365 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 23:53:41.081  4365  4365 I AndroidRuntime: Using default boot image
+12-12 23:53:41.082  4365  4365 I AndroidRuntime: Leaving lock profiling enabled
+12-12 23:53:41.204  4365  4365 I app_process: Core platform API reporting enabled, enforcing=false
+12-12 23:53:42.061  4365  4365 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-12 23:53:42.067  4365  4365 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-12 23:53:42.186  4365  4365 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-12 23:53:42.230  4365  4365 I app_process: The ClassLoaderContext is a special shared library.
+12-12 23:53:42.252  4365  4365 I app_process: The ClassLoaderContext is a special shared library.
+12-12 23:53:42.466  4365  4365 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-12 23:53:42.609  4365  4365 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-12 23:53:42.826  4365  4379 V UiAutomation: Init UiAutomation@27ca324[id=2, flags=0]
+12-12 23:53:43.298   418  4381 I OMXClient: IOmx service obtained
+12-12 23:53:43.310   381  2011 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-12 23:53:43.342   418  4381 D MediaCodec: flushMediametrics
+12-12 23:53:43.365   381   446 E OMXNodeInstance: getConfig(0xefc00940:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-12 23:53:43.472   349   675 D MediaBufferGroup: creating MemoryDealer
+12-12 23:53:43.598   418  4380 D MediaCodec: flushMediametrics
+12-12 23:53:45.304  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:45.318  4365  4365 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@31f7c; boundsInParent: Rect(0, 0 - 304, 0); boundsInScreen: Rect(48, 42 - 352, 42); packageName: com.samsung.android.watch.weather; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: com.samsung.android.watch.weather:id/title_layout; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+12-12 23:53:45.345  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:45.359  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:45.370  4365  4365 W AccessibilityNodeInfoDumper: Fetch time: 1092ms
+12-12 23:53:45.384  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:43.074   418   867 I chatty  : uid=1000(system) Binder:418_7 identical 1 line
+12-12 23:53:43.109   418   867 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397
+12-12 23:53:45.398   418   867 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@a75b084
+12-12 23:53:45.390  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:45.404  4365  4379 V UiAutomation: Init UiAutomation@27ca324[id=-1, flags=0]
+12-12 23:53:45.426  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:45.590   418  1803 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397
+12-12 23:53:45.614  2899  3153 I chatty  : uid=10036(com.android.vending) bgExecutor #3 identical 4 lines
+12-12 23:53:45.665  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:45.668  4365  4365 D AndroidRuntime: Shutting down VM
+12-12 23:53:45.688  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:46.179  2899  3153 I chatty  : uid=10036(com.android.vending) bgExecutor #3 identical 82 lines
+12-12 23:53:46.186  2899  3153 E Finsky  : [308] hcp.a(16): ItemStore: getItems RPC failed.
+12-12 23:53:46.934  2899  3153 I Finsky  : [308] dni.accept(32): AIM: AppInfoManager-Perf > getApps > data collection finished
+12-12 23:53:47.674  2899  3153 I Finsky  : [308] jac.r(4): SCH: jobFinished: 10-101. TimeElapsed: 92816ms.
+12-12 23:53:47.916  2899  2909 I android.vendin: ThreadFlipBegin blocked for 27.047ms
+12-12 23:53:47.934  2899  3100 I android.vendin: IncrementDisableThreadFlip blocked for 23.237ms
+12-12 23:53:47.936  2899  4385 I android.vendin: IncrementDisableThreadFlip blocked for 6.304ms
+12-12 23:53:48.682  2899  3153 I Finsky  : [308] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-4, CT: 1797090674129, Constraints: [{ L: 1200000, D: 86400000, C: 1, I: 1, N: 0 }]
+12-12 23:53:48.697  2899  3153 I Finsky  : [308] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-11, CT: 1797090674130, Constraints: [{ L: 600000, D: 86400000, C: 1, I: 1, N: 0 }]
+12-12 23:53:48.708  2899  3153 I Finsky  : [308] hnl.accept(3): SCH: Scheduling phonesky job Id: 26-1414141414, CT: 1797088614717, Constraints: [{ L: 43199933, D: 44099933, C: 1, I: 1, N: 0 }]
+12-12 23:53:48.833  2899  3153 I Finsky  : [308] ixi.apply(9): SCH: Scheduling 1 system job(s)
+12-12 23:53:48.842  2899  3153 I Finsky  : [308] ixi.apply(32): SCH: Scheduling system job Id: 9441, L: 445297, D: 41885817, C: false, I: false, N: 0
+12-12 23:53:49.057  2899  4389 I Finsky  : [405] jbs.a(16): SCH: job service finished with id 9437.
+12-12 23:53:49.243   418  1502 I system_server: IncrementDisableThreadFlip blocked for 51.218ms
+12-12 23:53:49.664   418   429 I system_server: Background young concurrent copying GC freed 482695(12MB) AllocSpace objects, 6(216KB) LOS objects, 51% free, 11MB/24MB, paused 55.189ms total 507.253ms
+--------- beginning of kernel
+12-12 23:53:50.156     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4390 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-12 23:53:45.649   418  1803 I chatty  : uid=1000(system) Binder:418_1A identical 1 line
+12-12 23:53:49.179   418  1803 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397
+12-12 23:53:50.197   418  1173 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2713397

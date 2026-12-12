@@ -1,0 +1,67 @@
+===== mod9 pre env prep 2026-12-12T23:10:33+08:00 =====
+--- battery unplug + level 65 ---
+--- battery status ---
+  AC powered: false
+  USB powered: false
+  Wireless powered: false
+  status: 2
+  level: 65
+--- hide_error_dialogs ---
+put ok
+1
+--- force-stop GMS messaging ---
+messaging stopped
+gmail stopped
+--- bluetooth adapter state ---
+  enabled: false
+  state: OFF
+  address: 3C:5A:B4:01:02:03
+  time since enabled: 00:03:03.275
+  12-12 23:07:17  Enabled  due to SYSTEM_BOOT by android
+  12-12 23:09:00  Enabled  due to APPLICATION_REQUEST by null
+  12-12 23:09:05  Enabled  due to RESTARTED by android
+  12-12 23:09:12  Enabled  due to RESTARTED by android
+  12-12 23:10:22  Enabled  due to RESTARTED by android
+  12-12 23:11:25  Enabled  due to RESTARTED by android
+--- bluetooth_on setting ---
+1
+--- paired/bonded devices via settings ---
+bluetooth_address=3C:5A:B4:01:02:03
+bluetooth_name=sdk_gwear_x86
+--- companion devices ---
+Companion Device Associations:
+--- wakeup ---
+--- current focus ---
+  mCurrentFocus=Window{d33d431 u0 com.google.android.wearable.sysui/com.google.android.wearable.sysui.mainui.activity.SysUiActivity}
+--- bonded devices (full section) ---
+  Bonded devices:
+  Scan Mode Changes:
+    12-12 23:12:30.125 (uid/pid=1002/2105) SCAN_MODE_CONNECTABLE
+mSnoopLogSettingAtEnable = empty
+--- connected devices ---
+(none)
+--- current weather pkg version ---
+    versionCode=113060000 minSdk=30 targetSdk=36
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-10 23:59:46
+--- standalone-related system props ---
+[log.tag.IosCompanionCM]: [DEBUG]
+[log.tag.WearableKeyguard]: [DEBUG]
+[ro.bootimage.build.fingerprint]: [google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys]
+[ro.build.description]: [sdk_gwear_x86-userdebug 11 RWDA.230114.008.S4 10486519 dev-keys]
+[ro.build.display.id]: [sdk_gwear_x86-userdebug 11 RWDA.230114.008.S4 10486519 dev-keys]
+[ro.build.fingerprint]: [google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys]
+[ro.build.flavor]: [sdk_gwear_x86-userdebug]
+[ro.com.google.ime.system_lm_dir]: [/product/usr/share/ime/google/wear_lms]
+[ro.config.ringtone]: [wearOS3_default_ringtone.ogg]
+[ro.cw.home_package_names]: [com.google.android.wearable.setupwizard]
+[ro.kernel.qemu.avd_name]: [wearos3]
+[ro.odm.build.fingerprint]: [google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys]
+[ro.product.build.fingerprint]: [google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys]
+[ro.product.model]: [sdk_gwear_x86]
+[ro.product.name]: [sdk_gwear_x86]
+[ro.product.odm.model]: [sdk_gwear_x86]
+[ro.product.odm.name]: [sdk_gwear_x86]
+[ro.product.product.model]: [sdk_gwear_x86]
+[ro.product.product.name]: [sdk_gwear_x86]
+[ro.product.system.model]: [sdk_gwear_x86]

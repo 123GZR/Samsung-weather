@@ -1,0 +1,9 @@
+===== reinstall RELEASE mod.9 after probe 2026-12-13T00:37:49+08:00 =====
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 7040 ms
+install exit=0
+base=/data/app/~~N_JU9iHNBnDV5RmSkG8lNw==/com.samsung.android.watch.weather-jZ5fEHLWMRzR2ul2h5z6hw==/base.apk
+55fff3b8a326f229d2c8faf3eff286eca68eea9ea576061e334eb73fbe38df5f  /data/app/~~N_JU9iHNBnDV5RmSkG8lNw==/com.samsung.android.watch.weather-jZ5fEHLWMRzR2ul2h5z6hw==/base.apk

@@ -1,0 +1,11 @@
+===== install mod.8 2026-12-12T23:13:28+08:00 =====
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 17314 ms
+install exit=0
+--- version after ---
+    versionCode=113060000 minSdk=30 targetSdk=36
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-12 23:13:42

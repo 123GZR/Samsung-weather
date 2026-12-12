@@ -1,0 +1,7 @@
+===== probe experiment prep 2026-12-13T00:22:47+08:00 =====
+  status: 2
+  level: 65
+  enabled: false
+  state: OFF
+  time since enabled: 00:01:04.556
+Companion Device Associations:

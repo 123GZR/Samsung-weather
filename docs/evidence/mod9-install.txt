@@ -1,0 +1,11 @@
+===== install mod.9 2026-12-12T23:45:10+08:00 =====
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 81556 ms
+install exit=0
+base=/data/app/~~qGR8xeuC1pWC9iWQBGijsQ==/com.samsung.android.watch.weather-lWcwSf_-oEFy-pl92rGAYw==/base.apk
+55fff3b8a326f229d2c8faf3eff286eca68eea9ea576061e334eb73fbe38df5f  /data/app/~~qGR8xeuC1pWC9iWQBGijsQ==/com.samsung.android.watch.weather-lWcwSf_-oEFy-pl92rGAYw==/base.apk
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-12 23:46:19

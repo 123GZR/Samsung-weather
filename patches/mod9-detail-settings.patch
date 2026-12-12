@@ -1,0 +1,14 @@
+--- a/smali/com/samsung/android/watch/app/detail/fragment/DetailFragment$observeSideEffect$1$1.smali
++++ b/smali/com/samsung/android/watch/app/detail/fragment/DetailFragment$observeSideEffect$1$1.smali
+@@ -561,9 +561,8 @@
+ 
+     move-result-object p1
+ 
+-    invoke-interface {p1}, Lcom/samsung/android/weather/domain/entity/device/DeviceProfile;->isStandAlone()Z
+-
+-    move-result p1
++    # [MOD] mod.9 open in-watch Settings in standalone: skip isStandAlone()/phone message
++    const/4 p1, 0x1
+ 
+     if-eqz p1, :cond_11
+ 

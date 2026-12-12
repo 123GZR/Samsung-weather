@@ -222,3 +222,38 @@ startStandaloneScenario] from 4  code 12
 
 - 真机外观/表圈手感、GPS 首次授权、飞行模式、重启后的清单一致性。
 - 真机系统 UI 对“管理位置/城市管理”文案与位置的最终对照。
+
+## 6. mod.9 验收（2026-12-13，虚拟机 · 对照探针）
+
+环境：云电脑 QEMU TCG，Wear OS 3 / Android 11，400×400，未配对手机、蓝牙 OFF、无 companion 关联。
+被测包：`build/Weather-1.1.30.60-mod.9.apk`（SHA-256 `55fff3b8a326f229d2c8faf3eff286eca68eea9ea576061e334eb73fbe38df5f`）；改前基线 mod.8（`b0adddb9…`）。
+详细过程与日志：`docs/logs/verify-mod9-20261213.md`；证据目录 `docs/evidence/mod9-*`。
+
+### 6.1 结论：模拟器边界 + 探针闭环
+
+- **改前 mod.8 未复现门禁**：点详情页「设置」实际直达本地 `SettingsFragment`，`weather_message_settings / BtConnectionDialog / CheckYourBluetooth` 均 0。根因：`isStandAlone() = isKidsMode() || isDetachMode() || mode==1`，通用镜像无三星框架 → `isDetachMode()` 恒 true → 运行时走 standalone 分支。dexdump 复核 mod.8 该调用点确为原始 `isStandAlone()`，未被预补丁。
+- **对照探针（决定性证据）**：同源码、唯一差异为 `const/4 p1, 0x1` → `0x0` 的非发布包（`/tmp/probe-settings-phone.apk`，SHA `37ce0af1…`）。点「设置」→ `WatchRemoteDataSourceImpl.launchSettings` → `weather_message_settings` → `[WearApi] no isNearby device` → 约 10s 弹出 `bt_connection_dialog`（“请使用蓝牙连接，然后重试。”，`btc_confirm`=确定）。证明 false 分支确实存在且会弹蓝牙框，即 mod.9 所消除的链路。
+- **发布包 mod.9 回归**：同一操作直达本地设置页（单位/使用当前位置/自动刷新），4 个蓝牙/手机关键字 0 命中；主页佛山 14°、返回无崩溃、重启数据完整。
+- **包内字节码复核**：对发布包 `classes.dex` 做 `dexdump -d`，`DetailFragment$observeSideEffect$1$1.emit` 在 Nav$Setting 分支为 `const/4 v5, #int 1`（偏移 `0198`）+ `if-eqz v5, 01ca`，无 `isStandAlone()` 调用；探针包对应位置为 `const/4 v5, #int 0`。
+
+### 6.2 验收矩阵
+
+| # | 项 | 结论 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 改前 mod.8 复现门禁 | 原包不可达（`isDetachMode()` 恒 true）；false 分支由探针证实 | `mod9-pre-settings-log.txt`、探针见第 10 项 |
+| 2 | mod.9 设置直达本地 | **PASS**：`navigateToSetting → [SideEffect] Setting → SettingsFragment ON_CREATE/ON_RESUME` | `mod9-03-settings.png`、`mod9-04-after-tap.png`、`mod9-settings-key-lines.txt` |
+| 3 | 蓝牙关键字 0 命中 | **PASS**（0；该环境本就不发消息，拦截差异靠探针证明） | `mod9-settings-logcat.txt` |
+| 4 | 主页面无回归 | **PASS**：佛山 14°/体感 11°/16°12°，两版一致 | `mod9-pre-02.png`、`mod9-02-main.png` |
+| 5 | 详情/滚动/入口无回归 | **PASS**：逐时、多日、管理位置、设置均正常 | `mod9-pre-05-bottom.png`、`mod9-03-settings.png` |
+| 6 | 返回不崩溃 | **PASS** | `mod9-05-back-detail.png` |
+| 7 | 重启数据恢复 | **PASS**：`adb reboot` 后手动拉起，数据完整（应用非自启，属预期） | `mod9-06-reboot.png` |
+| 8 | 空态添加 | N/A：恢复快照已含佛山；mod.8 链路见 §5 | — |
+| 9 | 优雅关机 + 快照 | **PASS**：`wearos3-20261213-0010-mod.9已验.tar.gz` | `docs/vm.md` §8 |
+| 10 | 探针强制 false 弹蓝牙框 | **PASS**：`weather_message_settings=1` + `no isNearby device` + 弹窗三帧 | `mod9-probe-06-dialog.png`、`mod9-probe-key-lines.txt` |
+| 11 | 探针后重装发布包回归 | **PASS**：直达本地设置、4 关键字 0、主页正常 | `mod9-probe-08-release-settings.png`、`mod9-probe-release-logcat.txt` |
+| 12 | 探针后快照 | **PASS**：`wearos3-20261213-0042-mod.9已验-探针后.tar.gz` | `docs/vm.md` §8 |
+
+### 6.3 待真机
+
+- 已配对手机但蓝牙断连/手机不可达的真机场景下，点「设置」应直达本地设置页（本环境由探针等价证明，真机仍建议复验一次）。
+- 官方设置页在 remote 模式下个别「在手机上管理」文案未统一（不置全局 mode 的既有取舍，见 `docs/parts/standalone.md` §4）。

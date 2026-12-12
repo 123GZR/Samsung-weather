@@ -1,0 +1,187 @@
+--------- beginning of main
+12-13 00:35:37.802  4167  4167 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 00:35:37.932  4167  4167 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-13 00:35:38.217  4167  4182 V UiAutomation: Init UiAutomation@d65c807[id=4, flags=0]
+--------- beginning of system
+12-13 00:35:38.332   481   514 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2752995
+12-13 00:35:38.460   646   646 W SysUI   : [EventBus]Slow event dispatch took 24ms: -- com.google.android.clockwork.sysui.events.A11yStateEvent@9f31e83 -> dti@5326e2b
+12-13 00:35:38.802   481  4185 I OMXClient: IOmx service obtained
+12-13 00:35:38.816   362   362 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-13 00:35:38.853   481  4185 D MediaCodec: flushMediametrics
+12-13 00:35:38.893   362   362 E OMXNodeInstance: getConfig(0xe61c0a90:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-13 00:35:39.057   351   411 D MediaBufferGroup: creating MemoryDealer
+12-13 00:35:39.220   481  4183 D MediaCodec: flushMediametrics
+12-13 00:35:40.056  4167  4167 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@2ab23; boundsInParent: Rect(0, 0 - 284, 80); boundsInScreen: Rect(58, 0 - 342, -72); packageName: com.samsung.android.watch.weather; className: android.view.View; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: com.samsung.android.watch.weather:id/sun_graph; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+12-13 00:35:40.064  4167  4167 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@2c1a9; boundsInParent: Rect(0, 0 - 288, 38); boundsInScreen: Rect(56, 0 - 344, -19); packageName: com.samsung.android.watch.weather; className: android.widget.TextView; text: 24 小时日光; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: com.samsung.android.watch.weather:id/tv_sun_daylight; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: true; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_SET_SELECTION - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+12-13 00:35:40.126  4167  4167 W AccessibilityNodeInfoDumper: Fetch time: 600ms
+12-13 00:35:38.498   481   514 I chatty  : uid=1000(system) Binder:481_2 identical 1 line
+12-13 00:35:40.074   481   514 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2752995
+12-13 00:35:40.172   481   514 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@42dbe9b
+12-13 00:35:40.186  4167  4182 V UiAutomation: Init UiAutomation@d65c807[id=-1, flags=0]
+12-13 00:35:40.450   481   514 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2752995
+12-13 00:35:40.464   481   481 W Looper  : Slow dispatch took 103ms main h=com.android.server.accessibility.AccessibilityManagerService$MainHandler c=<recycled PooledLambda@6558c0> m=0
+12-13 00:35:40.478  4167  4167 D AndroidRuntime: Shutting down VM
+12-13 00:35:40.570   481  1167 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2752995
+12-13 00:35:55.175  4194  4194 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:35:55.217  4194  4194 I AndroidRuntime: Using default boot image
+12-13 00:35:55.217  4194  4194 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:35:55.359  4194  4194 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 00:35:56.185  4194  4194 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 00:35:56.190  4194  4194 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 00:35:56.306  4194  4194 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 00:35:56.343  4194  4194 I app_process: The ClassLoaderContext is a special shared library.
+12-13 00:35:56.546  4194  4194 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 00:35:56.670  4194  4194 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 00:35:56.748   481   563 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:35:56.876  4194  4194 D AndroidRuntime: Shutting down VM
+12-13 00:35:56.972  2788  2941 I [WEATHER_WEAR]: [DetailIntent] navigateToSetting
+12-13 00:35:57.198  2788  2788 I [WEATHER_WEAR]SourceFile(2):  [SideEffect] Setting
+12-13 00:35:57.252  2788  2788 I [WEATHER_WEAR]: [WatchRemoteDataSourceImpl] launchSettings
+12-13 00:35:57.526  2091  3544 W PackageHelper: Could not get resources package for package "com.samsung.android.watch.weather". Falling back to app package name.
+12-13 00:35:57.615  2788  2788 W [WEATHER_WEAR]SourceFile(17): [WearApi] find node success but no isNearby device [{"msgType":"REQUEST","dataType":"weather_message_settings","value":""}]
+12-13 00:35:58.005  2788  2788 V AnimationHandler: enable
+12-13 00:35:58.006  2788  2788 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@afd9340
+12-13 00:35:58.007  2788  2788 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@edfdf6f
+12-13 00:35:58.534   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fc933000 0x3fc9dc000]
+12-13 00:35:58.597   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fc9dc000 0x3fca85000]
+12-13 00:35:58.612   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fca85000 0x3fcb2e000]
+12-13 00:35:58.820  2788  2986 I OpenGLRenderer: Davey! duration=901ms; Flags=1, IntendedVsync=982334000820, Vsync=982467334148, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=982472163899, AnimationStart=982472173957, PerformTraversalsStart=982472179960, DrawStart=983012028354, SyncQueued=983042809560, SyncStart=983049492344, IssueDrawCommandsStart=983053379028, SwapBuffers=983228527091, FrameCompleted=983241812928, DequeueBufferDuration=3908727, QueueBufferDuration=4854149, GpuCompleted=0, 
+12-13 00:35:58.850  2788  2788 I Choreographer: Skipped 44 frames!  The application may be doing too much work on its main thread.
+12-13 00:35:59.069  1732  1732 I WearInputMethodService: WearInputMethodService.onFinishInput():2253 
+12-13 00:35:59.073  1732  1732 I WearInputMethodService: WearInputMethodService.onStartInput():1782 
+12-13 00:35:59.074  1732  1732 I WearInputMethodService: WearInputMethodService.onStartInput():1794 onStartInput(), Dummy InputConnection bound
+12-13 00:35:59.455   481  1167 W system_server: Long monitor contention with owner android.anim (520) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:59) waiters=0 in int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, int, android.view.WindowManager$LayoutParams, int, int, int, int, long, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.view.DisplayCutout$ParcelableWrapper, android.util.MergedConfiguration, android.view.SurfaceControl, android.view.InsetsState, android.view.InsetsSourceControl[], android.graphics.Point, android.view.SurfaceControl) for 185ms
+12-13 00:36:00.024   481   562 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:00.049   481   481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:00.406  2705  2721 D libEGL  : loaded /vendor/lib/egl/libEGL_emulation.so
+12-13 00:36:00.426  2705  2721 D libEGL  : loaded /vendor/lib/egl/libGLESv1_CM_emulation.so
+12-13 00:36:00.462  2705  2721 D libEGL  : loaded /vendor/lib/egl/libGLESv2_emulation.so
+12-13 00:36:00.468   481  1167 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:00.773  2705  2721 D HostConnection: HostConnection::get() New Host Connection established 0xf3d96040, tid 2721
+12-13 00:36:00.848  2705  2721 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-13 00:36:00.893   136   136 I hwservicemanager: getTransport: Cannot find entry android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default in either framework or device manifest.
+12-13 00:36:00.906  2705  2721 D EGL_emulation: eglCreateContext: 0xf3d96820: maj 3 min 0 rcv 3
+12-13 00:36:00.920  2705  2721 D EGL_emulation: eglMakeCurrent: 0xf3d96820: ver 3 0 (tinfo 0xf40f2d70) (first time)
+12-13 00:36:01.390   346   346 I keystore: del USRPKEY_unstable.c7202ece89390c490b1b94d5b71225e1.fallback 10055
+12-13 00:36:01.456   346   346 I keystore: del USRCERT_unstable.c7202ece89390c490b1b94d5b71225e1.fallback 10055
+12-13 00:36:01.476   346   346 I keystore: del CACERT_unstable.c7202ece89390c490b1b94d5b71225e1.fallback 10055
+--------- beginning of kernel
+12-13 00:36:01.806     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4209 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:02.410   481  1167 W ActivityManager: Slow operation: 51ms so far, now at getContentProviderImpl: after updateOomAdj
+12-13 00:36:02.412   481  1167 W ActivityManager: Slow operation: 56ms so far, now at getContentProviderImpl: done!
+12-13 00:36:02.527  2705  2721 D EGL_emulation: eglCreateContext: 0xf3d95940: maj 3 min 0 rcv 3
+12-13 00:36:04.771     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4218 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:07.158   481  1167 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:07.192   481  1279 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:07.233  2091  4217 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService finished executing. cause:5 result: 3 elapsed_millis: 40260 uptime_millis: 40260 exec_start_elapsed_seconds: 951 [CONTEXT service_id=218 ]
+12-13 00:36:07.300   481  1434 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:07.638     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4221 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:10.552     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4224 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:10.819   136   136 E SELinux : avc:  denied  { find } for interface=android.hardware.memtrack::IMemtrack sid=u:r:gmscore_app:s0:c512,c768 pid=3648 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:hal_memtrack_hwservice:s0 tclass=hwservice_manager permissive=0
+12-13 00:36:10.824  3648  4226 E memtrack: Couldn't load memtrack module
+12-13 00:36:13.397  3648  3783 I GMS_MM_Logger: Memory Metric Logging not allowed. Stopping.
+12-13 00:36:13.548     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4228 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:14.061   499   499 E netmgr  : qemu_pipe_open_ns:62: Could not connect to the 'pipe:qemud:network' service: Invalid argument
+12-13 00:36:14.062   499   499 E netmgr  : Failed to open QEMU pipe 'qemud:network': Invalid argument
+12-13 00:36:14.114   501   501 E wifi_forwarder: qemu_pipe_open_ns:62: Could not connect to the 'pipe:qemud:wififorward' service: Invalid argument
+12-13 00:36:14.118   501   501 E wifi_forwarder: RemoteConnection failed to initialize: RemoteConnection failed to open pipe
+12-13 00:36:16.844     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4231 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:19.728     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4234 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:19.831     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=300000 cc=10 chg=a
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: Failed to get FIS auth token
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: java.util.concurrent.ExecutionException: com.google.firebase.installations.FirebaseInstallationsException: Firebase Installations Service is unavailable. Please try again later.
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at nuf.t(PG:2)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at nuf.i(PG:6)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at xzg.s(PG:9)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at ruy.a(PG:19)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at nhh.run(PG:67)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at mlw.run(Unknown Source:6)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at java.lang.Thread.run(Thread.java:923)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: Caused by: com.google.firebase.installations.FirebaseInstallationsException: Firebase Installations Service is unavailable. Please try again later.
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at rvx.b(PG:23)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at rvj.run(PG:11)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-13 00:36:21.409  3029  3584 E FirebaseInstanceId: 	... 1 more
+12-13 00:36:21.598  2091  4236 E GCM     : Missing checkin config file
+12-13 00:36:21.622  2091  4236 W GCM     : GCM FAILED TO INITIALIZE - missing checkin
+12-13 00:36:21.719  3029  3115 E Finsky  : [300] lbe.a(16): Error when retrieving FCM instance id
+12-13 00:36:22.598     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4243 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:20.570   481  1434 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:23.888   481   562 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:23.928   481  1279 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:23.948   481   517 D DeviceIdleController: Adding AppId 10055 to temp whitelist. New entry: true
+12-13 00:36:23.949   481   517 D DeviceIdleController: postTempActiveTimeoutMessage: appId=10055, delay=10000
+12-13 00:36:23.949   481   517 D DeviceIdleController: Setting activity manager temp whitelist to [10055]
+12-13 00:36:23.950   481   517 D DeviceIdleController: Setting wakelock temp whitelist to [10055]
+12-13 00:36:23.993   481   481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:24.017  2091  4236 E GCM     : Missing checkin config file
+12-13 00:36:24.026  2091  4236 W GCM     : GCM FAILED TO INITIALIZE - missing checkin
+12-13 00:36:24.029  2091  4236 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+12-13 00:36:24.030  2091  4236 W WakeLock: GCM_HB_ALARM counter does not exist
+12-13 00:36:24.087  2091  2091 D CloudSync: gcm disconnected, disabling cloud route.
+12-13 00:36:24.101  2091  4236 E GCM     : Missing checkin config file
+12-13 00:36:24.116  2091  4236 W GCM     : GCM FAILED TO INITIALIZE - missing checkin
+12-13 00:36:24.117  2091  4236 E WakeLock: GCM_HB_ALARM release without a matched acquire!
+12-13 00:36:24.117  2091  4236 W WakeLock: GCM_HB_ALARM counter does not exist
+12-13 00:36:24.142  2091  4236 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_CONN_ALARM type: 2 triggerAtMillis: 1328564]
+12-13 00:36:24.154   481  1434 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:24.175  2091  2091 D CloudSync: gcm disconnected, disabling cloud route.
+12-13 00:36:25.400     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4248 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:28.318     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4251 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:31.160     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4254 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:33.986     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4257 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:33.997   481   524 D DeviceIdleController: handleMessage(6)
+12-13 00:36:33.998   481   524 D DeviceIdleController: checkTempAppWhitelistTimeout: appId=10055, timeNow=1018421
+12-13 00:36:33.998   481   524 D DeviceIdleController: Removing appId 10055 from temp whitelist
+12-13 00:36:33.998   481   524 D DeviceIdleController: Setting activity manager temp whitelist to []
+12-13 00:36:34.042   481   524 I ActivityManager: Killing 2661:com.android.dynsystem/1000 (adj 985): empty #17
+12-13 00:36:34.074   481   524 D DeviceIdleController: Setting wakelock temp whitelist to []
+12-13 00:36:34.146   407   407 I Zygote  : Process 2661 exited due to signal 9 (Killed)
+12-13 00:36:34.174   481   527 E libprocessgroup: getpgid(2661) failed: No such process
+12-13 00:36:34.218   481   524 D DeviceIdleController: handleMessage(9)
+12-13 00:36:34.234   481   527 I libprocessgroup: Successfully killed process cgroup uid 1000 pid 2661 in 172ms
+12-13 00:36:37.524     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4260 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:40.422     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4263 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:40.669   481   514 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:36:43.256     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4266 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:46.124     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4269 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:48.958     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4272 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:51.827     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4275 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:54.697     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4278 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:36:57.591     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4281 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 00:37:00.006   481   562 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:37:00.016   481   481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:37:00.724   481  1167 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:37:03.022  4284  4284 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 00:37:03.068  4284  4284 I AndroidRuntime: Using default boot image
+12-13 00:37:03.071  4284  4284 I AndroidRuntime: Leaving lock profiling enabled
+12-13 00:37:03.175  4284  4284 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 00:37:04.056  4284  4284 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 00:37:04.059  4284  4284 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 00:37:04.236  4284  4284 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 00:37:04.281  4284  4284 I app_process: The ClassLoaderContext is a special shared library.
+12-13 00:37:04.303  4284  4284 I app_process: The ClassLoaderContext is a special shared library.
+12-13 00:37:04.518  4284  4284 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 00:37:04.654  4284  4284 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-13 00:37:05.073  4284  4298 V UiAutomation: Init UiAutomation@89ea63f[id=5, flags=0]
+12-13 00:37:05.199   481   481 W Looper  : Slow dispatch took 137ms main h=android.os.Handler c=android.view.accessibility.AccessibilityManager$$ExternalSyntheticLambda0@cdd7b86 m=0
+12-13 00:37:05.208   481   514 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:37:05.852   481  4300 I OMXClient: IOmx service obtained
+12-13 00:37:05.888   362   414 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-13 00:37:06.044   481  4300 D MediaCodec: flushMediametrics
+12-13 00:37:06.124   362   414 E OMXNodeInstance: getConfig(0xe61c04e0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-13 00:37:06.531   351   351 D MediaBufferGroup: creating MemoryDealer
+12-13 00:37:06.887   481  4299 D MediaCodec: flushMediametrics
+12-13 00:37:06.993   481  1434 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:37:07.000   481   514 W system_server: Long monitor contention with owner android.bg (524) at void com.android.server.appop.HistoricalRegistry.clearHistoryOnDiskDLocked()(HistoricalRegistry.java:629) waiters=1 in android.app.AppOpsManager$RestrictionBypass com.android.server.appop.AppOpsService.verifyAndGetBypass(int, java.lang.String, java.lang.String) for 1.224s
+12-13 00:37:07.436  4284  4284 W AccessibilityNodeInfoDumper: Fetch time: 631ms
+12-13 00:37:07.488   481   514 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@3e93dba
+12-13 00:37:07.520  4284  4298 V UiAutomation: Init UiAutomation@89ea63f[id=-1, flags=0]
+12-13 00:37:07.836   481   481 W Looper  : Slow dispatch took 134ms main h=android.os.Handler c=android.view.accessibility.AccessibilityManager$$ExternalSyntheticLambda0@5ed27d1 m=0
+12-13 00:37:07.849   481  1279 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2780816
+12-13 00:37:07.901   646   646 W SysUI   : [EventBus]Slow event dispatch took 12ms: -- com.google.android.clockwork.sysui.events.A11yStateEvent@47ee7e -> dou@71564a0
+12-13 00:37:08.582  4284  4284 D AndroidRuntime: Shutting down VM
+12-13 00:37:11.563     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4308 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns

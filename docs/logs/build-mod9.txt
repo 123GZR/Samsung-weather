@@ -1,0 +1,42 @@
+== [1/5] build mod dex
+Note: /home/user/samsung-weather/mod/src/com/samsung/android/watch/weather/mod/ui/AddCityActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+mod dex -> /home/user/samsung-weather/.cache/mod/dex/classes4.dex
+== [2/5] apktool build
+I: Using Apktool 2.12.1 on Weather-1.1.30.60-original.apk with 2 threads
+I: Checking whether sources have changed...
+I: Checking whether resources have changed...
+I: Building resources with aapt2...
+I: Smaling smali folder into classes.dex...
+I: Checking whether sources have changed...
+I: Checking whether sources have changed...
+I: Building apk file...
+I: Importing assets...
+I: Importing lib...
+I: Importing unknown files...
+I: Built apk into: /home/user/samsung-weather/build/work/unsigned.apk
+== [3/5] inject classes4.dex
+  adding: classes4.dex (deflated 52%)
+== [4/5] zipalign
+== [5/5] apksigner sign + verify
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Samsung Weather Mod, OU=dev, O=self, L=Foshan, ST=Guangdong, C=CN
+Signer #1 certificate SHA-256 digest: 0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79
+Signer #1 certificate SHA-1 digest: 9ed399b89f681cf4f62b419f31b2f9d737300cba
+Signer #1 certificate MD5 digest: daec2db1852f57cb049d195e2daa1a71
+---
+package: name='com.samsung.android.watch.weather' versionCode='113060000' versionName='1.1.30.60' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'30'
+targetSdkVersion:'36'
+application-label:'Weather'
+native-code: 'armeabi-v7a'
+---
+-rw-r--r-- 1 user user 29017858 Dec 12 23:02 build/Weather-1.1.30.60-mod.9.apk
+55fff3b8a326f229d2c8faf3eff286eca68eea9ea576061e334eb73fbe38df5f  build/Weather-1.1.30.60-mod.9.apk

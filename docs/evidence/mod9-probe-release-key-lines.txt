@@ -1,0 +1,6 @@
+12-13 00:41:49.239  4394  4465 I [WEATHER_WEAR]: [DetailIntent] navigateToSetting
+12-13 00:41:49.249  4394  4394 I [WEATHER_WEAR]SourceFile(2):  [SideEffect] Setting
+12-13 00:41:50.923  4394  4394 I [WEATHER_WEAR]SourceFile(2):  setting mvi side effect : com.samsung.android.watch.app.setting.settings.state.SettingsSideEffect$GetUpdateState@518598
+12-13 00:41:50.988  4394  4394 I [WEATHER_WEAR]: [SettingsFragment] ON_CREATE
+12-13 00:41:51.003  4394  4394 I [WEATHER_WEAR]: [SettingsFragment] ON_START
+12-13 00:41:51.276  4394  4394 I [WEATHER_WEAR]: [SettingsFragment] ON_RESUME

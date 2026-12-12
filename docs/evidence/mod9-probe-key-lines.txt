@@ -1,0 +1,4 @@
+12-13 00:35:56.972  2788  2941 I [WEATHER_WEAR]: [DetailIntent] navigateToSetting
+12-13 00:35:57.198  2788  2788 I [WEATHER_WEAR]SourceFile(2):  [SideEffect] Setting
+12-13 00:35:57.252  2788  2788 I [WEATHER_WEAR]: [WatchRemoteDataSourceImpl] launchSettings
+12-13 00:35:57.615  2788  2788 W [WEATHER_WEAR]SourceFile(17): [WearApi] find node success but no isNearby device [{"msgType":"REQUEST","dataType":"weather_message_settings","value":""}]

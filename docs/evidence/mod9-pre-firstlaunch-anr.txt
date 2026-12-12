@@ -1,0 +1,40 @@
+12-12 23:16:00.462  3131  3131 I [WEATHER_WEAR]:  onCreateView
+12-12 23:16:00.616  3131  3131 I [WEATHER_WEAR]: [WeatherActivity] ON_START
+12-12 23:16:00.701  3131  3131 I [WEATHER_WEAR]: [WeatherActivity] ON_RESUME
+12-12 23:16:01.874  3131  3276 I [WEATHER_WEAR]: [DataSyncManager] sync reason : DataSyncReason.NEW_LOCATION_ADDED
+12-12 23:16:02.048  3131  3276 I [WEATHER_WEAR]: [AutoSetWidgetDataSync] reason : NEW_LOCATION_ADDED
+12-12 23:16:02.072  3131  3276 I [WEATHER_WEAR]:  AutoSetWidgetLocation] no favorite
+12-12 23:16:04.569  3131  3213 W [WEATHER_WEAR]:  getAccountInfo error : Timed out waiting for 10000 ms
+12-12 23:16:05.529  3131  3131 I [WEATHER_WEAR]SourceFile(10): [MainScreenDispatcher] dispatchScreen : DispatchParam(dispatchFrom=265, dispatchTo=Detail, locationKey=, tileId=-1, anchorType=)
+12-12 23:16:05.567  3131  3131 I [WEATHER_WEAR]:  Scenario] DeepLink
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: FATAL EXCEPTION: [com.google.android.gms.chimera.container.intentoperation.GmsIntentOperationChimeraService-Executor] idle
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: Process: com.google.android.gms, PID: 3144
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: java.lang.NullPointerException: NfcAdapter is null
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-12 23:16:07.254  3144  3295 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:923)
+12-12 23:16:07.436  3131  3279 I [WEATHER_WEAR]:  system info] device country code: CN, telephony country code: us, refresh interval: 1, mea: false, sales code: , first api: 30, one ui version: 0, mnc: 260, mcc: 310
+12-12 23:16:07.781  3131  3213 I [WEATHER_WEAR]:  sendAllStatus StatusLogData(addedCurrentLocation=2, numberOfLocations=1, cPType=HUA, tempScale=1, autoRefreshInterval=1, ppAgreement=true, widgetCount=0)
+12-12 23:16:09.147  3144  3295 E DeviceDoctorHandler: FATAL EXCEPTION: [com.google.android.gms.chimera.container.intentoperation.GmsIntentOperationChimeraService-Executor] idle
+12-12 23:16:11.116  3131  3131 I [WEATHER_WEAR]:  onCreateView
+12-12 23:16:11.214  3131  3279 I [WEATHER_WEAR]:  WeatherLocationService] NLP : false / GPS : true
+12-12 23:16:11.353  3131  3131 I [WEATHER_WEAR]: [DetailFragment] onCreate] externalFrom - 265
+12-12 23:16:11.362  3131  3131 I [WEATHER_WEAR]: [DetailFragment] onCreateView
+12-12 23:16:12.013  3131  3279 I [WEATHER_WEAR]:  system condition] network: true, location provider: GPS_ONLY, location permission accuracy: PRECISE, location permission category: ALWAYS_ON, location background restriction: DISABLED
+12-12 23:16:15.225  3131  3279 I [WEATHER_WEAR]:  setting data - [temp unit : C], [auto refresh interval : 1Hour], [auto refresh interval type : FIXED], [pp agreement : ALLOWED], [pp agreement version : 2], [pp version : 2], [favorite : null], [success on location : FAILED], [app update state : NOT_SUPPORT]
+12-12 23:16:15.227  3131  3279 I [WEATHER_WEAR]:  VocTracker] weather count 1
+12-12 23:16:15.513  3131  3279 I [WEATHER_WEAR]:  VocTracker] location type : Other ,id dst falsename: 佛山, , 中国updateTime: 2026-12-10T16:28:00+0000, expireTime: 2026-12-10T17:28:00+0000
+12-12 23:16:15.515  3131  3279 I [WEATHER_WEAR]:  VocTracker] code 104, temp 14.0

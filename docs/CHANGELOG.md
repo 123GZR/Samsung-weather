@@ -194,3 +194,35 @@
 ### 验证
 - `bash -n scripts/setup-toolchain.sh` 语法通过；`MIRROR=cn bash scripts/setup-toolchain.sh verify` 八项全 PASS。
 - 文档主副本规则：云主机为主、GitHub 为异地备份、本地 `D:\Samsung-weather` 为镜像。
+
+## 2026-12-12~13 · 阶段 7 修复包 mod.9：详情页「设置」去蓝牙门禁（standalone 全链路收尾）
+
+### 背景
+- mod.8 之后，standalone 主链路上唯一仍可能弹「请使用蓝牙连接，然后重试」的入口是详情页底部「设置」。
+- 链路：`btnSettingsLayout` → `DetailIntent.navigateToSetting()` → `DetailSideEffect$Nav$Setting` → `DetailFragment$observeSideEffect$1$1` 判 `DeviceProfile.isStandAlone()`；false 时 `WatchRemoteDataSourceImpl.launchSettings()` 发 `weather_message_settings` 给手机，发送失败回调 false → `ConditionUi(L2/f)` 弹 `BtConnectionDialog`。
+- `isStandAlone()` 真实语义（`R2/m`→`R2/g.a()`）：`isKidsMode() || isDetachMode() || DataStore("mode")==1`。真机与手机配对时三者皆 false（remote，会弹蓝牙框）；通用模拟器无三星框架使 `isDetachMode()` 恒 true，故模拟器上天然走 standalone，**无法直接复现**该门禁。
+
+### 改动（方案 A 局部化，一处 smali force-standalone）
+- 新增 `scripts/mod/patch-detail-standalone.py`（幂等）：`DetailFragment$observeSideEffect$1$1.smali` 的 `Nav$Setting` 分支把 `isStandAlone()` 判断结果固定为 `true`（`const/4 p1, 0x1`，保留原 `if-eqz p1, :cond_11`），恒走官方 standalone 分支 `actionDetailToSettings`。
+- 与 mod.6 同策略：**不**全局改 `R2/m.isStandAlone()`，避免 `B3/u` 保存门禁、`B3/q` 删除非当前地点、standalone 文案等副作用。
+- `selfcheck.py` 新增 2 条断言（marker 存在、Nav$Setting 分支不再调用 `isStandAlone()`）。
+- 文档：新增 `docs/parts/standalone.md`（standalone 用户旅程 × 门禁清单、未修项与理由、探针方法）。
+
+### 产物与静态验证
+- 产物 `build/Weather-1.1.30.60-mod.9.apk`，29,017,858 B，SHA-256 `55fff3b8a326f229d2c8faf3eff286eca68eea9ea576061e334eb73fbe38df5f`。
+- `apksigner verify` v3 通过；包名/versionCode 与原版一致（`com.samsung.android.watch.weather` / `113060000`）；`classes4.dex` 65,324 B；selfcheck 全 PASS；JSON 656 键 0 缺失 / 0 多余。
+
+### 虚拟机验收（对照探针）
+- 环境：QEMU TCG，Wear OS 3 / Android 11，无配对手机、蓝牙 OFF、无 companion 关联；基线快照 mod.7已验。
+- **改前 mod.8 未复现门禁**（点设置直达本地设置页）：dexdump 确认该调用点仍是原始 `isStandAlone()`，根因是 `isDetachMode()` 恒 true → 运行时 standalone，属模拟器边界，如实记为「环境不可达」。
+- **对照探针（决定性）**：同源码、唯一差异 `const/4 p1,0x1`→`0x0` 的非发布包（`/tmp/probe-settings-phone.apk`，SHA `37ce0af1…`）点设置后：`launchSettings` → `weather_message_settings` → `[WearApi] no isNearby device` → 约 10s 弹出 `bt_connection_dialog`（“请使用蓝牙连接，然后重试。”）。证明 false 分支真实存在且必弹蓝牙框。
+- **发布包回归**：mod.9 同操作直达本地 `SettingsFragment`（单位/使用当前位置/自动刷新），4 个蓝牙/手机关键字 0 命中；主页佛山 14°、返回无崩溃、重启数据完整。
+- 证据：`docs/evidence/mod9-pre-*`、`mod9-*`、`mod9-probe-*`；过程记录 `docs/logs/verify-mod9-20261213.md`。
+- 快照：`wearos3-20261213-0010-mod.9已验.tar.gz`、`wearos3-20261213-0042-mod.9已验-探针后.tar.gz`（机上最终为发布包 mod.9）。
+
+### 待真机
+- 已配对手机但蓝牙断连场景下点「设置」直达本地设置页（探针已在同环境等价证明，建议复验一次）。
+- 官方设置页 remote 文案未统一（不置全局 mode 的既有取舍）。
+
+### 断点
+- 本条对应 `feat/mod9-detail-standalone` 分支 checkpoint 提交（见 `git log`）；产物与探针包不入库。

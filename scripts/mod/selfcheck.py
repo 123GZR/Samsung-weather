@@ -189,11 +189,22 @@ def ui_patch_checks() -> None:
          "AddLocationFragment.smali", "# [MOD] mod.8 open in-watch add city page"),
         ("reverse/apk-mod/smali/com/samsung/android/watch/app/locations/adapter/button/"
          "LocationsButtonViewHolder.smali", "# [MOD] mod.8 open in-watch add city page"),
+        ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/fragment/"
+         "DetailFragment$observeSideEffect$1$1.smali",
+         "# [MOD] mod.9 open in-watch Settings in standalone"),
     ]
     for rel, marker in checks:
         p = os.path.join(ROOT, rel)
         ok = os.path.exists(p) and marker in open(p, encoding="utf-8").read()
         check(ok, f"smali patch: {os.path.basename(rel)}", f"missing marker in {rel}")
+
+    # mod.9：详情页 Nav$Setting 分支不得再引用 isStandAlone()
+    p = os.path.join(ROOT, checks[-1][0])
+    text = open(p, encoding="utf-8").read()
+    check("DeviceProfile;->isStandAlone()Z" not in text.split("Nav$Setting")[-1]
+          .split("# [MOD] mod.9")[0],
+          "detail settings nav no longer calls isStandAlone()",
+          "DetailFragment side effect still calls isStandAlone() before the mod.9 anchor")
 
     layout = os.path.join(ROOT, "mod/res/layout/mod_add_city.xml")
     text = open(layout, encoding="utf-8").read()

@@ -1,0 +1,13 @@
+===== mod9 post reboot prep 2026-12-12T23:42:26+08:00 =====
+battery:
+  status: 2
+  level: 65
+bt state:
+  enabled: false
+  state: OFF
+  time since enabled: 00:02:01.552
+  Bonded devices:
+installed version:
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-12 23:13:42
+base=/data/app/~~zmHtnvqFUc7J9ApmFpETiA==/com.samsung.android.watch.weather-H0kcqVQNgQABJnF7WqMNGQ==/base.apk
