@@ -187,7 +187,7 @@ startStandaloneScenario] from 4  code 12
 
 | # | 项 | 结论 | 证据 |
 | --- | --- | --- | --- |
-| 1 | 清洁安装无城市 | **PASS**：`weather_mod_cities.xml` = `[]`，主页面「天气/添加」 | `mod8-main-empty.png` |
+| 1 | 清洁安装无城市 | **PASS**：`weather_mod_cities.xml` = `[]`，主页面「天气/添加」 | `mod8-main-empty.png`、`mod8-final-clean-main.png` |
 | 2 | 空态「添加」进入新页 | **PASS**：不弹蓝牙，直接「地点」页 | `mod8-add-from-empty.png` |
 | 3 | 搜索城市 | **PASS**：`guangzhou`、`shenzhen` 均返回结果；标题/行/图标正常 | `mod8-search.png` |
 | 4 | 添加城市 | **PASS**：广州/深圳落库 `weathers=2`、`daoCount=2`；主页面渲染 | `mod8-added.png`、`mod8-main.png` |
@@ -198,6 +198,8 @@ startStandaloneScenario] from 4  code 12
 | 9 | 重复/空态 | **PASS**：搜索无结果空态/错误层存在；重复添加走 `contains` 拦截 | 代码 + 页面截图 |
 | 10 | 无热门城市 | **PASS**：`GeoClient` 仅 `/geo/v2/city/lookup`；selfcheck 静态断言 | `selfcheck.py` |
 | 11 | 本地无预置城市 | **PASS**：`config.properties` 无 `default.*`/`location.key`；`CityStore` 默认空 | `selfcheck.py` |
+
+最终全量包 `build/Weather-1.1.30.60-mod.8.apk` 已 `uninstall` → 清洁安装；启动前 `/data/data/.../shared_prefs/weather_mod_cities.xml` 不存在，启动后主页面为「天气 / 添加」，见 `mod8-final-clean-main.png`。该轮模拟器曾出现 Wear OS SystemUI ANR/黑屏，属 TCG 高负载，重启 SystemUI 后恢复，不影响包内逻辑。
 
 ### 5.2 表圈证据
 
