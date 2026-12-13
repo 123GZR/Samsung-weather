@@ -1,0 +1,46 @@
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: Work [ id=79d78a69-86a6-4148-9f6b-039014474e98, tags={ com.samsung.android.weather.sync.worker.BackgroundRefreshWorker } ] failed because it threw an exception/error
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: java.lang.NoSuchMethodError: No virtual method setSmallIcon(I)V in class Landroid/app/Notification; or its super classes (declaration of 'android.app.Notification' appears in /system/framework/framework.jar)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at com.samsung.android.weather.sync.worker.utils.ForegroundInfoKt.getRefreshForegroundInfo(Unknown Source:21)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at com.samsung.android.weather.sync.worker.BackgroundRefreshWorker.getForegroundInfo(Unknown Source:9)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at h1.g.invokeSuspend(Unknown Source:28)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at h1.g.invoke(Unknown Source:12)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at h1.q.invokeSuspend(Unknown Source:36)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at O4.a.resumeWith(Unknown Source:7)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at q6.E.run(Unknown Source:112)
+12-13 15:12:54.076  3116  3411 E WM-WorkerWrapper: 	at y6.a.run(Unknown Source:95)
+12-13 15:12:54.225  3267  3403 W DeviceDoctorHandler: Crash Hash: b92ca1c9a272f701558954b6effec062812f053f
+12-13 15:12:54.242   432   538 W system_server: Long monitor contention with owner android.bg (523) at void com.android.server.power.PowerManagerService.acquireWakeLockInternal(android.os.IBinder, int, java.lang.String, java.lang.String, android.os.WorkSource, java.lang.String, int, int)(PowerManagerService.java:1367) waiters=0 in void com.android.server.power.PowerManagerService.handleSandman() for 443ms
+12-13 15:12:54.304  3267  3403 W DeviceDoctorHandler: Shushing crash.
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: FATAL EXCEPTION: [com.google.android.gms.chimera.container.intentoperation.GmsIntentOperationChimeraService-Executor] idle
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: Process: com.google.android.gms, PID: 3267
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: java.lang.NullPointerException: NfcAdapter is null
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 	at java.lang.Thread.run(Thread.java:923)
+12-13 15:12:54.305  3267  3403 E DeviceDoctorHandler: 
+12-13 15:12:54.371  3116  3116 D WM-Processor: e 79d78a69-86a6-4148-9f6b-039014474e98 executed; reschedule = false
+12-13 15:12:54.375  3116  3116 D WM-SystemJobService: 79d78a69-86a6-4148-9f6b-039014474e98 executed on JobScheduler
+12-13 15:12:53.317   432   523 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2147689021
+12-13 15:12:54.384   432   498 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2147689021
+12-13 15:12:54.482   432   523 W BestClock: java.time.DateTimeException: Missing NTP fix
+12-13 15:12:55.002   432  1581 W system_server: Long monitor contention with owner Binder:432_16 (1713) at void com.android.server.wm.WindowManagerService.doDump(java.io.FileDescriptor, java.io.PrintWriter, java.lang.String[], boolean)(WindowManagerService.java:6638) waiters=0 in boolean com.android.server.wm.WindowProcessController.hasActivities() for 1.236s
+12-13 15:12:55.064   432   498 W system_server: Long monitor contention with owner Binder:432_15 (1581) at boolean com.android.server.am.ActivityManagerService.unbindService(android.app.IServiceConnection)(ActivityManagerService.java:15195) waiters=0 in boolean com.android.server.am.ActivityManagerService.unbindService(android.app.IServiceConnection) for 679ms
+12-13 15:12:55.085   432  1074 W system_server: Long monitor contention with owner Binder:432_15 (1581) at boolean com.android.server.am.ActivityManagerService.unbindService(android.app.IServiceConnection)(ActivityManagerService.java:15195) waiters=1 in void com.android.server.am.ActivityManagerService.getMyMemoryState(android.app.ActivityManager$RunningAppProcessInfo) for 642ms
+12-13 15:12:55.095   432   709 W system_server: Long monitor contention with owner Binder:432_2 (498) at void com.android.server.job.JobServiceContext.doCallback(com.android.server.job.JobServiceContext$JobCallback, boolean, java.lang.String)(JobServiceContext.java:564) waiters=0 in java.util.List com.android.server.job.JobSchedulerService.getPendingJobs(int) for 600ms
+12-13 15:12:55.279  3116  3411 D WM-GreedyScheduler: Cancelling work ID 79d78a69-86a6-4148-9f6b-039014474e98
+12-13 15:12:55.690   432   498 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-13 15:12:55.691   432   498 D PackageManager: Clear ephemeral installer activity
+12-13 15:12:55.702  3116  3408 D WM-PackageManagerHelper: androidx.work.impl.background.systemalarm.RescheduleReceiver enabled

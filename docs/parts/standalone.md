@@ -91,7 +91,7 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.9.apk reverse/apk-m
 
 ### 3.5 判据
 
-1. 详情页点「设置」→ 直接进入手表本地设置页（`SettingsActivity`），**不出现** `BtConnectionDialog`。
+1. 详情页点「设置」→ 直接进入手表本地设置页（`SettingsFragment`，应用内无 `SettingsActivity`），**不出现** `BtConnectionDialog`。
 2. logcat 关键字 `BtConnectionDialog|CheckYourBluetooth|weather_message_settings` 计数为 0。
 3. 详情页、主页面、添加/删除城市、重启恢复无回归。
 
@@ -106,3 +106,40 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.9.apk reverse/apk-m
 1. 模拟器上「无手机 = standalone」是 `isDetachMode()` 造成的假象，**任何依赖 `isStandAlone()` 的门禁都不能靠装旧包复现**；要用「单分支反转探针」取得对照证据。
 2. 探针包必须与发布包同签名、仅一个分支不同，装完实验后立刻重装发布包并重新存快照，避免快照被探针污染。
 3. 不要用 `adb root` 读 DataStore：adbd 重启会连带 QEMU 退出（见 `docs/vm.md` §11）。
+
+## 6. mod.10：设置入口改接自有设置页（真机闪退后的收口）
+
+### 6.1 问题（真机反馈，2026-12-13）
+- 用户装 `Weather-1.1.30.60-mod.9.apk`（SHA `55fff3b8…df5f`）：详情页底部「设置」**不再弹蓝牙提示**（mod.9 生效），但**点击后立即闪退**。
+- 静态排查结论：`settings` 包（`SettingsFragment` → `SettingsPrefFragment` → `SettingsViewModel`）**没有任何** `isStandAlone()` / `getMode()` 分支；导航 `action_detail_to_settings → @id/settings` 目标是 `com.samsung.android.watch.app.setting.settings.fragment.SettingsFragment`，`onCreate` 里直接 `new SettingsPrefFragment()`、`onViewCreated` 调 `FragmentTransitionHelper.setTransitionOnViewCreated`。因此崩溃不是 mode 分支差异，而更像真机环境差异（已配对手机 / 三星账号 / Galaxy Store / 重签名后替换系统应用）。
+- **为什么模拟器查不出来**：通用镜像无三星框架，`isDetachMode()` 恒 true；官方设置页在这台镜像上从来只被 standalone 路径走过，remote 相关依赖（配对态、账号态）根本不存在。用「全局 `R2/m.isStandAlone()=0`」的诊断探针实测也**未复现**闪退，因为 mod.9 在 `DetailFragment$observeSideEffect$1$1` 的 `Nav$Setting` 分支已硬编码 `p1=1`，先于全局判定（见 `work/out/diag-mod10-crash.md`）。
+
+### 6.2 方案：入口不再进官方 settings 组件
+- 在**点击监听**处换绑，而不是继续在导航分支里做判断：
+  `BottomButtonsViewHolder.smali` 里 `btnSettingsLayout` 的监听由 `new-instance LC2/a(bottomViewHolder, 1)` 换成 `new-instance Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;`。
+- `ModSettingsClick.onClick` → `ModEntry.openSettings(context)` → `ModSettingsActivity`（`res/layout/mod_settings.xml`：`SwipeDismissFrameLayout` + 标题 + `ScrollView`）。
+- 页面内容（全为自力数据，零官方 settings 依赖）：管理城市（跳 `AddCityActivity`）、立即刷新（`ModUpdater.refreshIntent()` + `setPackage` 广播 → `ModReceiver`）、数据来源（和风天气）、刷新方式（30 分钟 / 手动）、版本 `1.1.30.60-mod.10`、说明（不依赖手机与蓝牙）。
+- 脚本 `scripts/mod/patch-settings-ui.py`（幂等，精确锚点唯一性校验）；`patch-manifest.py` 追加 `ModSettingsActivity` 声明；`selfcheck.py` 追加 4 条断言（两个 mod 类存在、manifest 声明、设置按钮绑 `ModSettingsClick` 且块内不再出现 `LC2/a`）。
+- mod.9 的 `patch-detail-standalone.py` 保留但已成死代码（`Nav$Setting` 分支不再被触发），不给上游行为留悬念，也不额外扩大改动面。
+
+### 6.3 取舍与风险（如实记录）
+- 代价：官方设置页里的「单位 / 使用当前位置 / 自动刷新 / 隐私政策」等偏好项**暂时不可达**（它们依赖官方 `SettingsViewModel` 与 DataStore 写入链路，而正是这条链路在真机上崩）。mod.10 只保留「确实能自力完成」的项。
+- 待真机堆栈到位后，若崩溃点是单一可窄修的依赖（如 Galaxy Store / 账号 / 某个三星框架方法），可考虑「修好官方页 + 恢复入口」；届时 mod.10 页面可作为兜底（后续可在自有页加一个「官方设置（实验）」入口）。
+- 风险：新页面是新 UI（动态 `TextView` 行），可能出现排版/滚动小瑕疵，不影响功能；回滚方式 = 重装 mod.9（会回到闪退态）或 mod.8。
+
+### 6.4 真机抓堆栈（交给用户执行，无线 adb）
+```bash
+# 1) 手表：设置 → 系统 → 开发者选项 → 无线调试 → 打开 →「使用配对码配对设备」，记下 IP:端口 和 6 位码
+adb pair 192.168.x.x:37xxx          # 输入配对码
+adb connect 192.168.x.x:5555        # 无线调试页上的「IP 地址和端口」
+adb devices                         # 看到 device 即通
+
+# 2) 复现：手表上打开 天气 → 城市详情 → 滚到底 → 点「设置」，等 5 秒
+
+# 3) 抓取（三条，任一条成功即可，第 1 条最关键）
+adb logcat -b crash -d -v threadtime            > watch-crash.txt
+adb logcat -d -v threadtime | grep -E "AndroidRuntime|FATAL|com\.samsung\.android\.watch\.weather" > watch-log.txt
+adb shell dumpsys dropbox --print data_app_crash > watch-dropbox.txt
+```
+- 需要的是 `watch-crash.txt` 里**最新一条** `FATAL EXCEPTION: main` 起的整段，包含 `Process: com.samsung.android.watch.weather`、`Caused by:` 与 `at ...` 行；`watch-dropbox.txt` 末尾同一条作为对照（真机常因 crash buffer 被清而只剩 dropbox）。
+- 若 `adb connect` 报 `failed to connect`：确认手表与电脑同一 Wi-Fi、无线调试开关保持打开、端口用无线调试页当前显示的那个（每次开关注册会变）。

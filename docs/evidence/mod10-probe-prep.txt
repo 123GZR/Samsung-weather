@@ -1,0 +1,5 @@
+===== remote probe prep 2026-12-13T15:06:21+08:00 =====
+  status: 2
+  level: 100
+  enabled: false
+  state: OFF

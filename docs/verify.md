@@ -257,3 +257,36 @@ startStandaloneScenario] from 4  code 12
 
 - 已配对手机但蓝牙断连/手机不可达的真机场景下，点「设置」应直达本地设置页（本环境由探针等价证明，真机仍建议复验一次）。
 - 官方设置页在 remote 模式下个别「在手机上管理」文案未统一（不置全局 mode 的既有取舍，见 `docs/parts/standalone.md` §4）。
+
+## 7. mod.10 验收（2026-12-13，虚拟机 · 设置入口改自有页）
+
+### 7.1 结论
+mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在静态上没有任何 `isStandAlone()`/`getMode()` 分支，属真机环境差异；虚拟机（无三星框架）无法复现。mod.10 的处理是**从结构上移除官方设置组件**：详情底部「设置」的监听直接换绑到 `ModSettingsClick → ModSettingsActivity`。虚拟机回归 **11/11 PASS**，官方 `SettingsFragment/SettingsPrefFragment` 启动次数 0，crash 缓冲 0 行。
+
+### 7.2 用例矩阵
+
+| # | 用例 | 预期 | 结论 | 证据（`docs/evidence/`） |
+| --- | --- | --- | --- | --- |
+| 1 | 覆盖安装 mod.10 | 同签名同 versionCode 覆盖，设备端 SHA 与构建一致 | PASS | `mod10-00-install.txt`、`mod10-00-device-hash.txt` |
+| 2 | 冷启动主页 | 佛山 14° / 体感 11° / 16°~12° | PASS | `mod10-01-main.png` |
+| 3 | 详情页滚到底 | 底部「设置」按钮可见 | PASS | `mod10-03-detail-bottom.png` |
+| 4 | 点「设置」 | 启动 `.mod.ui.ModSettingsActivity`，标题「设置」 | PASS | `mod10-04-settings.png`、`mod10-13-settings-log.txt` |
+| 5 | 设置页内容 | 6 行齐全（管理城市/立即刷新/数据来源/刷新方式/版本/说明） | PASS | `mod10-04-settings.png`、`mod10-05-settings-scroll.png` |
+| 6 | 官方设置组件 | `SettingsPrefFragment/SettingsFragment` 启动 0 次 | PASS | `mod10-13-settings-log.txt` |
+| 7 | 点「立即刷新」 | toast「已触发刷新」且不崩 | PASS | `mod10-06-refresh-toast1.png`、`mod10-07-refresh-toast2.png` |
+| 8 | 点「管理城市」 | 进入自建 `AddCityActivity`（搜索/GPS） | PASS | `mod10-08-manage-city.png` |
+| 9 | 二次进入设置 | 稳定复现，无崩溃 | PASS | `mod10-12-settings-reentry.png` |
+| 10 | 蓝牙/手机关键字 | `bt_connection_dialog/蓝牙/Bluetooth/launchSettings` 全 0 | PASS | `mod10-13-settings-log.txt` |
+| 11 | 崩溃 | 干净窗口与 `-b crash` 无天气进程 FATAL（仅 GMS `NfcAdapter is null` 噪声） | PASS | `mod10-14-crash-after-settings.txt` |
+
+### 7.3 非阻断瑕疵（4 项）
+1. 【已修】第 2 行标题取官方 `menu_settings_update`，实际显示「自动刷新」而行为是立即刷新；改为字面量「立即刷新」。
+2. 【已修】管理城市摘要读 mod 自有 `CityStore`，与官方城市数据不互通，已有佛山仍显示「还没有城市」；改为中性「搜索或 GPS 添加」。
+3. 【保留】行文字用 `my_location_item_title` 蓝色，黑底对比度偏低；「说明」行换行。纯视觉，留待用户真机主观判断。
+4. 【保留】点「管理城市」时代码先 `finish()` 设置页，BACK 直接回详情而非设置页。属导航取舍，等真机反馈再定。
+
+> 瑕疵 1、2 为纯字符串修正后重建（SHA `7f0b9706…`），三段极简复验记录见 `work/out/verify-mod10.md` §8。
+
+### 7.4 待真机
+- 真机 remote（已配对手机）状态下点「设置」不再进官方页，理论上不应再闪退；仍需用户按 `docs/parts/standalone.md` §6.4 抓 `logcat -b crash` / `dropbox data_app_crash` 确认**没有**其它路径的崩溃。
+- 官方偏好项（单位/使用当前位置/自动刷新/隐私政策）在 mod.10 暂时不可达，是否恢复取决于真机堆栈能否窄修。

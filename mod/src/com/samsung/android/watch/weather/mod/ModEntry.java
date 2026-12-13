@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.util.Log;
 
 import com.samsung.android.watch.weather.mod.ui.AddCityActivity;
+import com.samsung.android.watch.weather.mod.ui.ModSettingsActivity;
 
 /** 官方 smali 入口统一跳转。 */
 public final class ModEntry {
@@ -24,6 +25,22 @@ public final class ModEntry {
             context.startActivity(intent);
         } catch (Throwable t) {
             Log.d(ModConfig.TAG, "open add city failed: " + t);
+        }
+    }
+
+    /** [MOD] mod.10：打开自建设置页（不进入会闪退的官方 SettingsFragment）。 */
+    public static void openSettings(Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(context, ModSettingsActivity.class);
+            if (!(context instanceof Activity)) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            context.startActivity(intent);
+        } catch (Throwable t) {
+            Log.d(ModConfig.TAG, "open settings failed: " + t);
         }
     }
 

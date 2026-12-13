@@ -1,0 +1,902 @@
+Drop box contents: 300 entries
+Max entries: 300
+Low priority rate limit period: 2000 ms
+Low priority tags: {data_app_wtf, keymaster, system_server_wtf, system_app_strictmode, system_app_wtf, system_server_strictmode, data_app_strictmode, netstats}
+Searching for: system_app_crash
+
+========================================
+2026-12-12 23:13:05 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 1965
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:13:32 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2395
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:14:31 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2533
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:15:06 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2927
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:16:09 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3144
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:17:04 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3374
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:46:43 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2073
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:47:44 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2843
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:48:18 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3282
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:48:59 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3482
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:50:02 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3655
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:50:29 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3836
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:50:45 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3924
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-12 23:50:57 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3988
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:04:33 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2262
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:05:44 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3087
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:06:52 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3467
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:08:02 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3856
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:08:25 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3930
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:09:03 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 4032
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:26:14 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 1977
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:26:54 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2289
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:27:26 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2525
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:28:11 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2795
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:29:24 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3057
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:30:04 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3247
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:30:33 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3438
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 00:30:56 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3551
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 15:11:11 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2107
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 15:12:07 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 2990
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 15:12:58 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3267
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+
+========================================
+2026-12-13 15:13:21 system_app_crash (text, 1704 bytes)
+Process: com.google.android.gms
+PID: 3447
+UID: 10055
+Package: com.google.android.gms v224814082 (22.48.14 (220704-493411920))
+Foreground: No
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+DD-EDD: 1073741824
+
+java.lang.NullPointerException: NfcAdapter is null
+	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+	at olp.<init>(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at olq.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at mnl.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at dagger.internal.DoubleCheck.get(:com.google.android.gms@224814082@22.48.14 (220704-493411920):1)
+	at msh.c(:com.google.android.gms@224814082@22.48.14 (220704-493411920):0)
+	at com.google.android.gms.dck.service.BleActionStateIntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at jsn.onHandleIntent(:com.google.android.gms@224814082@22.48.14 (220704-493411920):4)
+	at emb.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):3)
+	at ema.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):11)
+	at aztn.run(:com.google.android.gms@224814082@22.48.14 (220704-493411920):2)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+	at java.lang.Thread.run(Thread.java:923)
+

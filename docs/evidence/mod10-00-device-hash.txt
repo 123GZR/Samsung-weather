@@ -1,0 +1,2 @@
+=== device sha256 Sun Dec 13 03:37:46 PM +08 2026 ===
+0153310ad9584109be748936222266bc50d06decde4e3669b1251b8f92425717  /data/app/~~1YRHRXAzfEKUE09SRc0VjQ==/com.samsung.android.watch.weather-41wTaucF1Y7e_zwjNU19Ag==/base.apk

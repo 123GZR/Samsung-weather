@@ -1,0 +1,10 @@
+=== reinstall Sun Dec 13 03:54:28 PM +08 2026 ===
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 2740 ms
+    versionCode=113060000 minSdk=30 targetSdk=36
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-13 15:54:29
+7f0b9706aedf07ecc449323665db305d24f6da78b4eb9c60e94a5d11ac13dc26  /data/app/~~yvm7dGAXn5NQUIyMPD5heA==/com.samsung.android.watch.weather-0gCzxEKl5E8QIms1ruTewQ==/base.apk

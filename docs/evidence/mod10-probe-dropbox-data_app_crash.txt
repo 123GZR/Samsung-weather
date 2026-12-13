@@ -1,0 +1,58 @@
+Drop box contents: 300 entries
+Max entries: 300
+Low priority rate limit period: 2000 ms
+Low priority tags: {data_app_wtf, keymaster, system_server_wtf, system_app_strictmode, system_app_wtf, system_server_strictmode, data_app_strictmode, netstats}
+Searching for: data_app_crash
+
+========================================
+2026-12-13 00:02:19 data_app_crash (text, 3179 bytes)
+Process: com.samsung.android.watch.weather
+PID: 1724
+UID: 10067
+Flags: 0x20c83e44
+Package: com.samsung.android.watch.weather v113060000 (1.1.30.60)
+Foreground: Yes
+Process-Runtime: 121613
+Build: google/sdk_gwear_x86/generic_x86_arm:11/RWDA.230114.008.S4/10486519:userdebug/dev-keys
+
+java.lang.NoSuchMethodError: No virtual method semSetToastUiType(I)V in class Landroid/widget/Toast; or its super classes (declaration of 'android.widget.Toast' appears in /system/framework/framework.jar!classes3.dex)
+	at L2.Z.a(Unknown Source:38)
+	at L2.Z.b(Unknown Source:11)
+	at L2.g.a(Unknown Source:33)
+	at K2.k.invokeSuspend(Unknown Source:394)
+	at K2.k.invoke(Unknown Source:37)
+	at com.samsung.android.weather.condition.conditions.NetworkConnectionCondition.check(Unknown Source:183)
+	at com.samsung.android.weather.condition.ConditionManager.start(Unknown Source:97)
+	at K2.j.invokeSuspend(Unknown Source:180)
+	at K2.j.invoke(Unknown Source:39)
+	at com.samsung.android.weather.condition.conditions.StandaloneCondition.check(Unknown Source:98)
+	at com.samsung.android.weather.condition.ConditionManager.start(Unknown Source:97)
+	at K2.l.a(Unknown Source:35)
+	at com.samsung.android.watch.app.detail.fragment.DetailFragment$startRefreshScenario$1.invokeSuspend(Unknown Source:86)
+	at O4.a.resumeWith(Unknown Source:7)
+	at w6.a.h(Unknown Source:137)
+	at l4.a.m(Unknown Source:11)
+	at q6.a.f0(Unknown Source:90)
+	at q6.x.r(Unknown Source:35)
+	at com.samsung.android.watch.app.detail.fragment.DetailFragment.startRefreshScenario(Unknown Source:11)
+	at com.samsung.android.watch.app.detail.fragment.DetailFragment.access$startRefreshScenario(Unknown Source:0)
+	at com.samsung.android.watch.app.detail.fragment.DetailFragment$observeSideEffect$1$1$1$1$1.invokeSuspend(Unknown Source:13)
+	at com.samsung.android.watch.app.detail.fragment.DetailFragment$observeSideEffect$1$1$1$1$1.invoke(SourceFile:1)
+	at com.samsung.android.watch.app.detail.fragment.DetailFragment$observeSideEffect$1$1$1$1$1.invoke(SourceFile:2)
+	at com.samsung.android.watch.app.detail.handler.DetailProcessScenarioHandler$invoke$2.invokeSuspend(Unknown Source:73)
+	at com.samsung.android.watch.app.detail.handler.DetailProcessScenarioHandler$invoke$2.invoke(SourceFile:1)
+	at com.samsung.android.watch.app.detail.handler.DetailProcessScenarioHandler$invoke$2.invoke(SourceFile:2)
+	at com.samsung.android.weather.condition.conditions.CompleteCondition.check(Unknown Source:99)
+	at com.samsung.android.weather.condition.ConditionManager.start(Unknown Source:97)
+	at com.samsung.android.weather.condition.ConditionManager$start$1.invokeSuspend(Unknown Source:12)
+	at O4.a.resumeWith(Unknown Source:7)
+	at q6.E.run(Unknown Source:112)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at android.os.Looper.loop(Looper.java:223)
+	at android.app.ActivityThread.main(ActivityThread.java:7660)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+	Suppressed: w6.g: [r0{Cancelling}@aab857e, Dispatchers.Main.immediate]
+

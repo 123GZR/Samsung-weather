@@ -42,6 +42,8 @@ REQUIRED_CLASSES = [
     "com/samsung/android/watch/weather/mod/GpsHelper",
     "com/samsung/android/watch/weather/mod/ModEntry",
     "com/samsung/android/watch/weather/mod/ui/AddCityActivity",
+    "com/samsung/android/watch/weather/mod/ui/ModSettingsActivity",
+    "com/samsung/android/watch/weather/mod/ui/ModSettingsClick",
     "com/samsung/android/watch/weather/mod/ui/CityAdapter",
     "com/samsung/android/watch/weather/mod/ui/CityRow",
     "com/samsung/android/watch/weather/mod/ui/Ui",
@@ -98,6 +100,9 @@ def manifest_checks(manifest: str) -> None:
 
     check("com.samsung.android.watch.weather.mod.ui.AddCityActivity" in text,
           "AddCityActivity declared", "AddCityActivity missing in manifest")
+
+    check("com.samsung.android.watch.weather.mod.ui.ModSettingsActivity" in text,
+          "ModSettingsActivity declared", "ModSettingsActivity missing in manifest")
 
     for perm in ("android.permission.RECEIVE_BOOT_COMPLETED",
                  "android.permission.WAKE_LOCK"):
@@ -192,14 +197,30 @@ def ui_patch_checks() -> None:
         ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/fragment/"
          "DetailFragment$observeSideEffect$1$1.smali",
          "# [MOD] mod.9 open in-watch Settings in standalone"),
+        ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/viewholder/"
+         "BottomButtonsViewHolder.smali", "# [MOD] mod.10 open mod-owned settings page"),
     ]
     for rel, marker in checks:
         p = os.path.join(ROOT, rel)
         ok = os.path.exists(p) and marker in open(p, encoding="utf-8").read()
         check(ok, f"smali patch: {os.path.basename(rel)}", f"missing marker in {rel}")
 
+    # mod.10：底部设置按钮必须绑到 ModSettingsClick，不能再是官方 LC2/a 监听
+    bbv = os.path.join(ROOT, checks[-1][0])
+    text = open(bbv, encoding="utf-8").read()
+    block = ""
+    if "btnSettingsLayout" in text:
+        block = text.split("btnSettingsLayout")[1].split("setOnClickListener")[0]
+    check("Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;" in block,
+          "settings button bound to ModSettingsClick",
+          "BottomButtonsViewHolder settings listener not rebound")
+    check("LC2/a" not in block,
+          "settings button no longer builds official LC2/a listener",
+          "BottomButtonsViewHolder still builds LC2/a for settings button")
+
     # mod.9：详情页 Nav$Setting 分支不得再引用 isStandAlone()
-    p = os.path.join(ROOT, checks[-1][0])
+    p = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/"
+                     "fragment/DetailFragment$observeSideEffect$1$1.smali")
     text = open(p, encoding="utf-8").read()
     check("DeviceProfile;->isStandAlone()Z" not in text.split("Nav$Setting")[-1]
           .split("# [MOD] mod.9")[0],

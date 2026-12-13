@@ -17,6 +17,7 @@ MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 RECEIVER_CLASS = "com.samsung.android.watch.weather.mod.ModReceiver"
 ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.AddCityActivity"
+SETTINGS_ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.ModSettingsActivity"
 ACTION_REFRESH = "com.samsung.android.watch.weather.mod.ACTION_REFRESH"
 
 RECEIVER_XML = """        <receiver android:name="%s" android:exported="false">
@@ -31,6 +32,9 @@ RECEIVER_XML = """        <receiver android:name="%s" android:exported="false">
 
 ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather" android:windowSoftInputMode="adjustResize"/>
 """ % ACTIVITY_CLASS
+
+SETTINGS_ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather"/>
+""" % SETTINGS_ACTIVITY_CLASS
 
 PERMISSIONS = [
     "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -69,10 +73,13 @@ def main() -> int:
     if ACTIVITY_CLASS not in manifest:
         manifest = manifest.replace("</application>", ACTIVITY_XML + "    </application>")
 
+    if SETTINGS_ACTIVITY_CLASS not in manifest:
+        manifest = manifest.replace("</application>", SETTINGS_ACTIVITY_XML + "    </application>")
+
     with open(MANIFEST, "w", encoding="utf-8") as f:
         f.write(manifest)
 
-    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity")
+    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity + ModSettingsActivity")
     return 0
 
 

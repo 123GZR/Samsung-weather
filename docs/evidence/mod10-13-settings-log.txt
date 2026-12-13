@@ -1,0 +1,80 @@
+--------- beginning of system
+12-13 15:51:07.850   512  1481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+--------- beginning of main
+12-13 15:51:11.411  5033  5033 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 15:51:11.458  5033  5033 I AndroidRuntime: Using default boot image
+12-13 15:51:11.459  5033  5033 I AndroidRuntime: Leaving lock profiling enabled
+12-13 15:51:11.548  5033  5033 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 15:51:12.246  5033  5033 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 15:51:12.247  5033  5033 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 15:51:12.349  5033  5033 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 15:51:12.381  5033  5033 I app_process: The ClassLoaderContext is a special shared library.
+12-13 15:51:12.550  5033  5033 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 15:51:12.652  5033  5033 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 15:51:12.766   512   590 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3258307
+12-13 15:51:12.868  5033  5033 D AndroidRuntime: Shutting down VM
+12-13 15:51:12.970   512  1481 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.samsung.android.watch.weather/.mod.ui.ModSettingsActivity} from uid 10067
+12-13 15:51:13.249   512  1481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3258307
+12-13 15:51:13.312   512   545 W system_server: Long monitor contention with owner Binder:512_E (1481) at android.app.ActivityManager$TaskSnapshot com.android.server.wm.TaskSnapshotCache.getSnapshot(int, int, boolean, boolean)(TaskSnapshotCache.java:68) waiters=0 in void com.android.server.wm.InputMonitor$UpdateInputWindows.run() for 224ms
+12-13 15:51:13.336   512   544 W system_server: Long monitor contention with owner Binder:512_E (1481) at android.app.ActivityManager$TaskSnapshot com.android.server.wm.TaskSnapshotCache.getSnapshot(int, int, boolean, boolean)(TaskSnapshotCache.java:68) waiters=1 in void com.android.server.wm.TaskChangeNotificationController.forAllRemoteListeners(com.android.server.wm.TaskChangeNotificationController$TaskStackConsumer, android.os.Message) for 125ms
+12-13 15:51:13.367  3983  3983 I [WEATHER_WEAR]: [WeatherActivity] ON_PAUSE
+12-13 15:51:13.427   512  1480 W ActivityTaskManager: Tried to set launchTime (0) < mLastActivityLaunchTime (1204602)
+12-13 15:51:13.448   512  1480 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.450   512  1480 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.450   512  1480 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.450   512  1480 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.451   512  1480 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.451   512  1480 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.451   512  1480 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.451   512  1480 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.451   512  1480 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.452   512  1480 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.456   512  1480 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.456   512  1480 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.463   512  1480 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.463   512  1480 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.463   512  1480 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.463   512  1480 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.464   512  1480 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.465   512  1480 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.465   512  1480 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.465   512  1480 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-13 15:51:13.759   674   674 D SysUI   : [LauncherAppRepoLiveData]post latest data to UI for AllApps
+12-13 15:51:13.876   674   809 W SysUI   : [RecentTasksLauncherRepo]getRecentApps matched with a Launcher Activity in the task TaskInfo{userId=0 stackId=42 taskId=42 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.samsung.android.watch.weather/.ui.WeatherActivity } baseActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.ui.WeatherActivity} topActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.mod.ui.ModSettingsActivity} origActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.ui.WeatherActivity} realActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.WeatherActivity} numActivities=2 lastActiveTime=1459185 supportsSplitScreenMultiWindow=false resizeMode=1 isResizeable=true token=android.window.WindowContainerToken@b221f7a topActivityType=1 pictureInPictureParams=null topActivityInfo=ActivityInfo{7441c90 com.samsung.android.watch.weather.mod.ui.ModSettingsActivity} == ActivityLauncherApp{label=天气, recent=false, timeLastUsedMs=0, info=android.content.pm.LauncherActivityInfo@83a73bf, iconSupplier=dfa@4e1aa8c}
+12-13 15:51:13.899   674   809 D SysUI   : [PrimesSysHealthLogger]Timer GLOBAL_LAUNCHER_LOAD_RECENT_TASKS_TIME took 157 ms
+12-13 15:51:13.921   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.fitbit.FitbitMobile/com.fitbit.today.TodayMainActivity} attempting to fetch from ResolveInfo
+12-13 15:51:13.922   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.fitbit.FitbitMobile/com.fitbit.today.TodayMainActivity}, not able to add to default recents
+12-13 15:51:13.927   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.fitbit.FitbitMobile/com.fitbit.exercise.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:51:13.928   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.fitbit.FitbitMobile/com.fitbit.exercise.MainActivity}, not able to add to default recents
+12-13 15:51:13.934   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.wear.WearMainActivity} attempting to fetch from ResolveInfo
+12-13 15:51:13.935   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.wear.WearMainActivity}, not able to add to default recents
+12-13 15:51:13.939   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.dialer/com.google.android.wearable.googledialer.launcher.impl.LauncherActivity} attempting to fetch from ResolveInfo
+12-13 15:51:13.939   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Get multiple ResolveInfos, apply the first ResolveInfo for {com.google.android.dialer/com.google.android.wearable.googledialer.launcher.impl.LauncherActivity}, to avoid duplication:ActivityInfo{a0bf24 com.google.android.wearable.googledialer.homescreen.impl.ui.HomeScreenActivity}
+12-13 15:51:13.954   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.safetyhub/com.google.android.wearable.safety.application.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:51:13.955   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.safetyhub/com.google.android.wearable.safety.application.MainActivity}, not able to add to default recents
+12-13 15:51:13.962   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.maps/com.google.android.apps.gmmwearable.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:51:13.962   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.maps/com.google.android.apps.gmmwearable.MainActivity}, not able to add to default recents
+12-13 15:51:13.963   674   809 D SysUI   : [LauncherDefaultRecentsCombiner]Have to merge with 3 default apps
+12-13 15:51:13.995   674  4123 D SysUI   : [PrimesSysHealthLogger]Timer GLOBAL_LAUNCHER_MERGE_ONGOING_ACTIVITIES_TIME took 28 ms
+12-13 15:51:14.039   674   809 D SysUI   : [LauncherAppRepoLiveData]post latest data to UI for Recents
+12-13 15:51:14.543  3983  3983 V AnimationHandler: enable
+12-13 15:51:14.543  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@8344046
+12-13 15:51:14.544  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@890dae7
+12-13 15:51:14.590  3983  3983 I Choreographer: Skipped 58 frames!  The application may be doing too much work on its main thread.
+12-13 15:51:14.786   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd925000 0x3fd9c2000]
+12-13 15:51:14.829   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd9c2000 0x3fda5f000]
+12-13 15:51:14.834   213   271 D goldfish-address-space: claimShared: Ask to claim region [0x3fda5f000 0x3fdafc000]
+12-13 15:51:14.894  3983  4060 I OpenGLRenderer: Davey! duration=1261ms; Flags=1, IntendedVsync=1459554352299, Vsync=1460521018927, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=1460529991583, AnimationStart=1460530005884, PerformTraversalsStart=1460530489276, DrawStart=1460761117422, SyncQueued=1460785532608, SyncStart=1460799509671, IssueDrawCommandsStart=1460800309705, SwapBuffers=1460806949040, FrameCompleted=1460829567476, DequeueBufferDuration=2928780, QueueBufferDuration=13759058, GpuCompleted=0, 
+12-13 15:51:15.028   512   549 I ActivityTaskManager: Displayed com.samsung.android.watch.weather/.mod.ui.ModSettingsActivity: +2s57ms
+12-13 15:51:15.130   512  1481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3258307
+12-13 15:51:15.191  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@8344046
+12-13 15:51:15.192  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@890dae7
+12-13 15:51:15.496  3983  3983 I [WEATHER_WEAR]: [WeatherActivity] ON_STOP
+12-13 15:51:15.652  1385  1385 I WearInputMethodService: WearInputMethodService.onFinishInput():2253 
+12-13 15:51:15.656  1385  1385 I WearInputMethodService: WearInputMethodService.onStartInput():1782 
+12-13 15:51:15.662  1385  1385 I WearInputMethodService: WearInputMethodService.onStartInput():1794 onStartInput(), Dummy InputConnection bound
+12-13 15:51:15.772   512   544 I ActivityManager: PendingStartActivityUids startActivity to updateOomAdj delay:2225ms, uid:10067
+12-13 15:51:16.284   512  1254 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+--------- beginning of kernel
+12-13 15:50:32.533     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=300000 cc=10 chg=a
+12-13 15:51:20.325     0     0 D logd    : logdr: UID=2000 GID=2000 PID=5050 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns

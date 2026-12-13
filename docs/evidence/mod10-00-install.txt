@@ -1,0 +1,14 @@
+=== install mod10 Sun Dec 13 03:35:43 PM +08 2026 ===
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 55184 ms
+=== pm path ===
+package:/data/app/~~1YRHRXAzfEKUE09SRc0VjQ==/com.samsung.android.watch.weather-41wTaucF1Y7e_zwjNU19Ag==/base.apk
+=== version ===
+    versionCode=113060000 minSdk=30 targetSdk=36
+    versionName=1.1.30.60
+    lastUpdateTime=2026-12-13 15:36:18
+=== device apk hash ===
+path=/data/app/~~1YRHRXAzfEKUE09SRc0VjQ==/com.samsung.android.watch.weather-41wTaucF1Y7e_zwjNU19Ag==/base.apk

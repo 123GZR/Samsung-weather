@@ -461,3 +461,36 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.9.apk reverse/apk-m
 ### 17.3 验收
 
 见 `docs/verify.md` §6：模拟器上原包门禁不可达（`isDetachMode()` 恒 true），用「唯一差异为强制 false 分支」的对照探针复现了蓝牙弹窗；发布包 mod.9 设置直达本地、4 关键字 0、主页/返回/重启无回归。过程记录 `docs/logs/verify-mod9-20261213.md`。
+
+## 18. mod.10（2026-12-13，设置入口改接自有设置页 · 修 mod.9 真机闪退）
+
+| 项 | 值 |
+| --- | --- |
+| 文件 | `build/Weather-1.1.30.60-mod.10.apk`（gitignore，不入库） |
+| 文件大小 | **29,017,931 字节** |
+| SHA-256 | `7f0b9706aedf07ecc449323665db305d24f6da78b4eb9c60e94a5d11ac13dc26` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致） |
+| 新增 dex | `classes4.dex`（68,772 字节，mod 19 个类：新增 `ui/ModSettingsActivity`、`ui/ModSettingsClick`） |
+| 签名 | 自签 keystore（CN=Samsung Weather Mod，证书 SHA-256 `0ad7b890…`）；`apksigner verify` v3 通过 |
+
+### 18.1 改动面
+
+- `smali/.../detail/adapter/viewholder/BottomButtonsViewHolder.smali`：`btnSettingsLayout` 的监听由 `new-instance LC2/a(bottomViewHolder, 1)` 换为 `new-instance Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;`（dexdump 复核：`iget btnSettingsLayout → new-instance ModSettingsClick → setOnClickListener`）。补丁脚本 `scripts/mod/patch-settings-ui.py`（幂等）。
+- 新增 `mod/src/.../ui/ModSettingsClick.java`、`ui/ModSettingsActivity.java`、`mod/res/layout/mod_settings.xml`；`ModEntry.openSettings(Context)`。
+- `AndroidManifest.xml`：追加 `ModSettingsActivity`（`exported=false`，`@style/Theme.Weather`），由 `patch-manifest.py` 幂等写入。
+- `selfcheck.py` 追加 4 条断言：两个 mod 类进包、manifest 声明、设置按钮绑 `ModSettingsClick`、该绑定块内不再出现 `LC2/a`。
+- 补丁存档：`patches/mod10-settings-mod-page.patch`。
+
+### 18.2 复核命令
+
+```bash
+sha256sum build/Weather-1.1.30.60-mod.10.apk
+apksigner verify -v build/Weather-1.1.30.60-mod.10.apk
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.10.apk reverse/apk-mod/AndroidManifest.xml
+# 关键字节码复核（列表器已换绑）
+unzip -o -q build/Weather-1.1.30.60-mod.10.apk classes.dex && dexdump -d classes.dex | grep -A3 btnSettingsLayout
+```
+
+### 18.3 验收
+
+见 `docs/verify.md` §7：虚拟机 11/11 PASS（进入自建页、官方设置 Fragment 启动 0 次、无天气 FATAL、4 个蓝牙关键字 0、刷新 toast 正常、管理城市跳转正常、主页无回归）；4 项非阻断文案/导航瑕疵，其中 2 项已在交付前修正（行标题「自动刷新」→「立即刷新」、城市摘要不再误报 0 城市）。真机崩溃堆栈仍需 `docs/parts/standalone.md` §6.4 的 logcat 命令闭环。

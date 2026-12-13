@@ -1,0 +1,338 @@
+--------- beginning of kernel
+12-13 15:46:32.540     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=300000 cc=10 chg=a
+12-13 15:46:32.964     0     0 D logd    : Skipping 4294966869 entries from slow reader, pid 326, from LogBuffer::kickMe()
+--------- beginning of main
+12-13 15:46:33.115  2743  2812 I Finsky:background: [261] fgj.run(15): Stats for Executor: bgExecutor frd@841e9e9[Running, pool size = 4, active threads = 0, queued tasks = 0, completed tasks = 60]
+12-13 15:46:33.257  2743  2812 I Finsky:background: [261] fgj.run(15): Stats for Executor: BlockingExecutor frd@c8bc66e[Running, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 6]
+12-13 15:46:34.063  2743  2812 I Finsky:background: [261] fgj.run(15): Stats for Executor: LightweightExecutor frd@50d310f[Running, pool size = 1, active threads = 0, queued tasks = 0, completed tasks = 1]
+12-13 15:46:34.226   510   510 E wifi_forwarder: qemu_pipe_open_ns:62: Could not connect to the 'pipe:qemud:wififorward' service: Invalid argument
+12-13 15:46:34.227   510   510 E wifi_forwarder: RemoteConnection failed to initialize: RemoteConnection failed to open pipe
+12-13 15:46:34.687  2900  2900 W Finsky  : [2] gar.a(1): Self-update check failed with error: com.android.volley.NoConnectionError: java.net.ConnectException: Failed to connect to play-fe.googleapis.com/2001:4860:482a:700:::443
+12-13 15:46:35.235   508   508 E netmgr  : qemu_pipe_open_ns:62: Could not connect to the 'pipe:qemud:network' service: Invalid argument
+12-13 15:46:35.236   508   508 E netmgr  : Failed to open QEMU pipe 'qemud:network': Invalid argument
+12-13 15:46:35.733  2900  3017 I Finsky  : [294] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-4, CT: 1797147994843, Constraints: [{ L: 1200000, D: 86400000, C: 1, I: 1, N: 1 }]
+12-13 15:46:35.740  2900  3017 I Finsky  : [294] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-11, CT: 1797147994845, Constraints: [{ L: 600000, D: 86400000, C: 1, I: 1, N: 1 }]
+12-13 15:46:35.757  2900  3017 I Finsky  : [294] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-47, CT: 1797147994845, Constraints: [{ L: 0, D: 86400000, C: 1, I: 1, N: 1 }, { L: 0, D: 0, C: 1, I: 1, N: 0 }]
+12-13 15:46:35.763  2900  3017 I Finsky  : [294] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-79, CT: 1797147994846, Constraints: [{ L: 0, D: 86400000, C: 1, I: 2, N: 1 }]
+12-13 15:46:35.770  2900  3017 I Finsky  : [294] hnl.accept(3): SCH: Scheduling phonesky job Id: 10-101, CT: 1797147994847, Constraints: [{ L: 60000, D: 86400000, C: 1, I: 1, N: 1 }]
+12-13 15:46:35.883  2900  3016 I Finsky  : [293] ixi.apply(9): SCH: Scheduling 1 system job(s)
+12-13 15:46:35.902  2900  3016 I Finsky  : [293] ixi.apply(32): SCH: Scheduling system job Id: 9585, L: 0, D: 0, C: false, I: false, N: 0
+--------- beginning of system
+12-13 15:46:23.813   512  1488 I chatty  : uid=1000(system) Binder:512_13 expire 1 line
+12-13 15:46:26.431   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2961923
+12-13 15:46:36.134   512   512 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2961923
+12-13 15:46:36.162  2900  2900 I Finsky  : [2] jbs.onStartJob(4): SCH: job service start with id 9585.
+12-13 15:46:36.414  2900  2900 I Finsky  : [2] gal.b(2): Hygiene tasks scheduled
+12-13 15:46:36.686  2900  4883 I Finsky  : [409] ixs.a(35): SCH: Satisfied jobs for 9585 are: 10-47
+12-13 15:46:36.747  4879  4879 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 15:46:36.811  2900  4884 I Finsky  : [410] iqc.accept(6): SCH: Job 10-47 starting
+12-13 15:46:36.830  4879  4879 I AndroidRuntime: Using default boot image
+12-13 15:46:36.830  4879  4879 I AndroidRuntime: Leaving lock profiling enabled
+12-13 15:46:36.887  2900  4883 I Finsky  : [409] eat.b(21): [Counters Flush] finished, scheduled=false
+12-13 15:46:36.915  2900  3017 I Finsky  : [294] hnl.accept(3): SCH: Scheduling phonesky job Id: 1-1337, CT: 1797147996485, Constraints: [{ L: 16200000, D: 37637586, C: 1, I: 1, N: 1 }]
+12-13 15:46:36.943  2900  4883 I Finsky  : [409] jac.r(4): SCH: jobFinished: 10-47. TimeElapsed: 80ms.
+12-13 15:46:36.996  4879  4879 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 15:46:37.044  2900  3017 I Finsky  : [294] ixi.apply(9): SCH: Scheduling 0 system job(s)
+12-13 15:46:37.415  2900  3016 I Finsky  : [293] hnl.accept(3): SCH: Scheduling phonesky job Id: 26-1414141414, CT: 1797147687617, Constraints: [{ L: 43199998, D: 44099998, C: 1, I: 1, N: 0 }]
+12-13 15:46:37.531  2900  3016 I Finsky  : [293] ixi.apply(9): SCH: Scheduling 1 system job(s)
+12-13 15:46:37.539  2900  3016 I Finsky  : [293] ixi.apply(32): SCH: Scheduling system job Id: 9593, L: 42890078, D: 43790078, C: false, I: false, N: 0
+12-13 15:46:37.686  2900  4884 I Finsky  : [410] jbs.a(16): SCH: job service finished with id 9585.
+12-13 15:46:37.710   512  1481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2961923
+12-13 15:46:38.456  4879  4879 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 15:46:38.459  4879  4879 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 15:46:38.558  4879  4879 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 15:46:38.591  4879  4879 I app_process: The ClassLoaderContext is a special shared library.
+12-13 15:46:38.767  4879  4879 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 15:46:38.876  4879  4879 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 15:46:38.952   512   590 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:38.975  3983  3983 D SwipeDismissController: java.lang.IllegalStateException: View androidx.wear.widget.SwipeDismissFrameLayout{e5aed48 V.E...... ........ 0,0-400,400 #7f0a039f app:id/mod_settings_root} does not have a Fragment set
+12-13 15:46:38.994  3983  3983 D SwipeDismissController: java.lang.IllegalStateException: View androidx.wear.widget.SwipeDismissFrameLayout{e5aed48 V.E...... ........ 0,0-400,400 #7f0a039f app:id/mod_settings_root} does not have a Fragment set
+12-13 15:46:39.011  4879  4879 D AndroidRuntime: Shutting down VM
+12-13 15:46:39.115  3983  3983 D CompatibilityChangeReporter: Compat change id reported: 147798919; UID 10067; state: ENABLED
+12-13 15:46:39.394  3983  4897 D [WEATHER-MOD]: no user city, skip network round (mod.8 no preset)
+12-13 15:46:39.447  3983  3983 V AnimationHandler: enable
+12-13 15:46:39.448  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@e80a585
+12-13 15:46:39.452  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@e83e2de
+12-13 15:46:39.499  2900  3042 E PlayCommon: [301] pai.i(132): Failed to connect to server for server timestamp: java.net.ConnectException: Failed to connect to play.googleapis.com/2001:4860:4843:400:::443
+12-13 15:46:39.506  2900  3042 W PlayCommon: [301] pai.l(1): No account for auth token provided
+12-13 15:46:39.508  2900  3042 I PlayCommon: [301] pai.i(163): Connecting to server: https://play.googleapis.com/play/log?format=raw&proto_v2=true
+12-13 15:46:39.889   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd303000 0x3fd319000]
+12-13 15:46:39.973   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd319000 0x3fd32f000]
+12-13 15:46:40.004   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd32f000 0x3fd345000]
+12-13 15:46:40.143  3983  4060 I OpenGLRenderer: Davey! duration=798ms; Flags=1, IntendedVsync=1185254360557, Vsync=1185421027217, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=1185425142378, AnimationStart=1185425156910, PerformTraversalsStart=1185425172924, DrawStart=1185915161713, SyncQueued=1185942265511, SyncStart=1185964469388, IssueDrawCommandsStart=1185966191587, SwapBuffers=1186035570708, FrameCompleted=1186074573298, DequeueBufferDuration=12269555, QueueBufferDuration=9569908, GpuCompleted=0, 
+12-13 15:46:40.796   512   545 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:41.400  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@e83e2de
+12-13 15:46:41.400  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@e80a585
+12-13 15:46:41.408  3983  3983 V AnimationHandler: removeRequestorImpl for android.view.ViewRootImpl@e83e2de
+12-13 15:46:41.408  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@e80a585
+12-13 15:46:41.447   512   512 W Looper  : Slow dispatch took 226ms main h=com.android.server.notification.NotificationManagerService$WorkerHandler c=null m=2
+12-13 15:46:41.456   512  1484 W NotificationService: Toast already killed. pkg=com.samsung.android.watch.weather token=android.os.BinderProxy@c36fe2
+12-13 15:46:41.927   512   545 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:42.848   512   544 W WindowManager: Unable to start animation, surface is null or no children.
+12-13 15:46:44.560   512   589 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:44.568   512   607 E WifiScoringParams: Invalid frequency(-1), using 5G as default rssi array
+12-13 15:46:44.642  3983  4900 D [WEATHER-MOD]: no user city, skip network round (mod.8 no preset)
+12-13 15:46:44.724   512   512 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:44.736   512  1481 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:44.822   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:44.950  3803  3862 I GCM-GMS : Registering GMS for direct boot.
+12-13 15:46:44.960  1942  4885 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.gcm.gmsproc.GcmInGmsTaskService started execution. cause:4 exec_start_elapsed_seconds: 1190 [CONTEXT service_id=218 ]
+12-13 15:46:45.058  1942  4885 E GCM     : Missing checkin config file
+12-13 15:46:45.060  1942  4885 W GCM     : GCM FAILED TO INITIALIZE - missing checkin
+12-13 15:46:45.093  3803  3862 W GCM-GMS : Failed to get direct boot token: java.io.IOException: AUTHENTICATION_FAILED
+12-13 15:46:45.151  1942  4885 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.gcm.gmsproc.GcmInGmsTaskService finished executing. cause:4 result: 3 elapsed_millis: 276 uptime_millis: 276 exec_start_elapsed_seconds: 1190 [CONTEXT service_id=218 ]
+12-13 15:46:45.611     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4903 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns
+12-13 15:46:45.292   512  1484 I chatty  : uid=1000(system) Binder:512_11 identical 5 lines
+12-13 15:46:45.828   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:46.034   512  1485 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:46.083  1942  4765 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService started execution. cause:5 exec_start_elapsed_seconds: 1191 [CONTEXT service_id=218 ]
+12-13 15:46:46.305     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4907 n tail=0 logMask=10 pid=0 start=0ns timeout=0ns
+12-13 15:46:48.511   512  1485 D WifiNl80211Manager: Scan result ready event
+12-13 15:46:48.512   512  1485 D WifiNative: Scan result ready event
+12-13 15:46:46.530   512  1485 D PowerManagerService: scheduleUserInactivityTimeout timeMs=2984531
+12-13 15:46:52.387   512   512 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@a7d1632
+12-13 15:46:57.001  4910  4910 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 15:46:57.036  4910  4910 I AndroidRuntime: Using default boot image
+12-13 15:46:57.039  4910  4910 I AndroidRuntime: Leaving lock profiling enabled
+12-13 15:46:57.121  4910  4910 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 15:46:57.840  4910  4910 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 15:46:57.848  4910  4910 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 15:46:57.960  4910  4910 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 15:46:57.991  4910  4910 I app_process: The ClassLoaderContext is a special shared library.
+12-13 15:46:58.172  4910  4910 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 15:46:58.280  4910  4910 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 15:46:58.340   512   590 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:46:58.346  3983  3983 D SwipeDismissController: java.lang.IllegalStateException: View androidx.wear.widget.SwipeDismissFrameLayout{e5aed48 V.E...... ........ 0,0-400,400 #7f0a039f app:id/mod_settings_root} does not have a Fragment set
+12-13 15:46:58.384   512  1485 I ActivityTaskManager: START u0 {cmp=com.samsung.android.watch.weather/.mod.ui.AddCityActivity} from uid 10067
+12-13 15:46:58.368  3983  3983 D SwipeDismissController: java.lang.IllegalStateException: View androidx.wear.widget.SwipeDismissFrameLayout{e5aed48 V.E...... ........ 0,0-400,400 #7f0a039f app:id/mod_settings_root} does not have a Fragment set
+12-13 15:46:58.406  4910  4910 D AndroidRuntime: Shutting down VM
+12-13 15:46:58.500   512  1485 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:46:58.612   512  1481 W ActivityTaskManager: Tried to set launchTime (0) < mLastActivityLaunchTime (1007694)
+12-13 15:46:58.627   512  1481 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.627   512  1481 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.627   512  1481 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.628   512  1481 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.628   512  1481 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.628   512  1481 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.628   512  1481 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.628   512  1481 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.632   512  1481 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.634   512  1481 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.642   512  1481 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.642   512  1481 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.643   512  1481 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.643   512  1481 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.643   512  1481 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.643   512  1481 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.643   512  1481 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.644   512  1481 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.644   512  1481 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.644   512  1481 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-13 15:46:58.725  3983  3983 V AnimationHandler: enable
+12-13 15:46:58.726  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@8344046
+12-13 15:46:58.726  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@e80a585
+12-13 15:46:58.822  3983  3983 I [WEATHER_WEAR]: [WeatherActivity] ON_START
+12-13 15:46:58.986   674   674 D SysUI   : [LauncherAppRepoLiveData]post latest data to UI for AllApps
+12-13 15:46:59.117   674   809 W SysUI   : [RecentTasksLauncherRepo]getRecentApps matched with a Launcher Activity in the task TaskInfo{userId=0 stackId=42 taskId=42 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.samsung.android.watch.weather/.ui.WeatherActivity } baseActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.ui.WeatherActivity} topActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.mod.ui.AddCityActivity} origActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.ui.WeatherActivity} realActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.WeatherActivity} numActivities=2 lastActiveTime=1204433 supportsSplitScreenMultiWindow=false resizeMode=1 isResizeable=true token=android.window.WindowContainerToken@b221f7a topActivityType=1 pictureInPictureParams=null topActivityInfo=ActivityInfo{c9eb334 com.samsung.android.watch.weather.mod.ui.AddCityActivity} == ActivityLauncherApp{label=天气, recent=false, timeLastUsedMs=0, info=android.content.pm.LauncherActivityInfo@83a73bf, iconSupplier=dfa@4e1aa8c}
+12-13 15:46:59.120   674   809 D SysUI   : [PrimesSysHealthLogger]Timer GLOBAL_LAUNCHER_LOAD_RECENT_TASKS_TIME took 287 ms
+12-13 15:46:59.211   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.fitbit.FitbitMobile/com.fitbit.today.TodayMainActivity} attempting to fetch from ResolveInfo
+12-13 15:46:59.212   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.fitbit.FitbitMobile/com.fitbit.today.TodayMainActivity}, not able to add to default recents
+12-13 15:46:59.241   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.fitbit.FitbitMobile/com.fitbit.exercise.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:46:59.242   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.fitbit.FitbitMobile/com.fitbit.exercise.MainActivity}, not able to add to default recents
+12-13 15:46:59.244   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.wear.WearMainActivity} attempting to fetch from ResolveInfo
+12-13 15:46:59.261   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.wear.WearMainActivity}, not able to add to default recents
+12-13 15:46:59.284   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.dialer/com.google.android.wearable.googledialer.launcher.impl.LauncherActivity} attempting to fetch from ResolveInfo
+12-13 15:46:59.292   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Get multiple ResolveInfos, apply the first ResolveInfo for {com.google.android.dialer/com.google.android.wearable.googledialer.launcher.impl.LauncherActivity}, to avoid duplication:ActivityInfo{a0bf24 com.google.android.wearable.googledialer.homescreen.impl.ui.HomeScreenActivity}
+12-13 15:46:59.302   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.safetyhub/com.google.android.wearable.safety.application.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:46:59.302   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.safetyhub/com.google.android.wearable.safety.application.MainActivity}, not able to add to default recents
+12-13 15:46:59.304   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.maps/com.google.android.apps.gmmwearable.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:46:59.304   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.maps/com.google.android.apps.gmmwearable.MainActivity}, not able to add to default recents
+12-13 15:46:59.322   674   809 D SysUI   : [LauncherDefaultRecentsCombiner]Have to merge with 3 default apps
+12-13 15:46:59.337   674  4123 D SysUI   : [PrimesSysHealthLogger]Timer GLOBAL_LAUNCHER_MERGE_ONGOING_ACTIVITIES_TIME took 4 ms
+12-13 15:46:59.356   674   809 D SysUI   : [LauncherAppRepoLiveData]post latest data to UI for Recents
+12-13 15:46:59.378  2900  2944 I Finsky  : [275] fgj.run(15): Stats for Executor: BlockingExecutor frd@99c0a38[Running, pool size = 2, active threads = 1, queued tasks = 0, completed tasks = 26]
+12-13 15:46:59.703  2900  2944 I Finsky  : [275] fgj.run(15): Stats for Executor: LightweightExecutor frd@1dd9a11[Running, pool size = 2, active threads = 0, queued tasks = 0, completed tasks = 81]
+12-13 15:46:59.980  3983  3983 V AnimationHandler: enable
+12-13 15:46:59.980  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@2c54514
+12-13 15:46:59.986  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@8344046
+12-13 15:46:59.986  3983  3983 V AnimationHandler: animatorRequesters 2 = android.view.ViewRootImpl@e80a585
+12-13 15:46:59.995  3983  3983 I Choreographer: Skipped 74 frames!  The application may be doing too much work on its main thread.
+12-13 15:47:00.020   512   589 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:00.036   512   512 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:00.166   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd303000 0x3fd3a0000]
+12-13 15:47:00.200   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd3a0000 0x3fd43d000]
+12-13 15:47:00.208   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd43d000 0x3fd4da000]
+12-13 15:47:00.226  3983  3983 I [WEATHER_WEAR]: [SunArcView] checkTime WhiteNight
+12-13 15:47:00.564   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd4da000 0x3fd577000]
+12-13 15:47:00.629   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd577000 0x3fd614000]
+12-13 15:47:00.637   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd614000 0x3fd6b1000]
+12-13 15:47:01.485  3983  4060 I OpenGLRenderer: Davey! duration=2713ms; Flags=1, IntendedVsync=1204687759161, Vsync=1205921092445, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=1205934594584, AnimationStart=1205934608265, PerformTraversalsStart=1205934619782, DrawStart=1206852316812, SyncQueued=1206897247216, SyncStart=1206905663342, IssueDrawCommandsStart=1206907059235, SwapBuffers=1207321974769, FrameCompleted=1207409966729, DequeueBufferDuration=10795756, QueueBufferDuration=45940641, GpuCompleted=0, 
+12-13 15:47:01.835  3983  3983 I Choreographer: Skipped 109 frames!  The application may be doing too much work on its main thread.
+12-13 15:47:02.118  3983  4060 I OpenGLRenderer: Davey! duration=2035ms; Flags=0, IntendedVsync=1205954419429, Vsync=1207771086023, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=1207774864859, AnimationStart=1207774884569, PerformTraversalsStart=1207782394012, DrawStart=1207863649692, SyncQueued=1207891162760, SyncStart=1207958775765, IssueDrawCommandsStart=1207959754616, SwapBuffers=1208023764405, FrameCompleted=1208057123155, DequeueBufferDuration=7640930, QueueBufferDuration=16268792, GpuCompleted=0, 
+12-13 15:47:02.552  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@e80a585
+12-13 15:47:02.552  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@2c54514
+12-13 15:47:02.567  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@8344046
+12-13 15:47:02.776   512   544 W system_server: Long monitor contention with owner android.anim (545) at void com.android.server.wm.WindowSurfacePlacer$Traverser.run()(WindowSurfacePlacer.java:59) waiters=0 in void com.android.server.wm.WindowManagerService$H.handleMessage(android.os.Message) for 1.169s
+12-13 15:47:02.794   512   545 I Choreographer: Skipped 58 frames!  The application may be doing too much work on its main thread.
+12-13 15:47:02.918   512   549 I ActivityTaskManager: Displayed com.samsung.android.watch.weather/.mod.ui.AddCityActivity: +3s287ms
+12-13 15:47:03.107   512  1481 W system_server: Long monitor contention with owner android.anim (545) at void com.android.server.wm.InputMonitor$UpdateInputWindows.run()(InputMonitor.java:154) waiters=1 in int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, int, android.view.WindowManager$LayoutParams, int, int, int, int, long, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.view.DisplayCutout$ParcelableWrapper, android.util.MergedConfiguration, android.view.SurfaceControl, android.view.InsetsState, android.view.InsetsSourceControl[], android.graphics.Point, android.view.SurfaceControl) for 140ms
+12-13 15:47:03.239   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:03.399  3983  3998 I d.watch.weathe: Background young concurrent copying GC freed 79519(3670KB) AllocSpace objects, 7(140KB) LOS objects, 33% free, 7403KB/10MB, paused 297us total 2.983s
+12-13 15:47:03.574  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@e80a585
+12-13 15:47:03.575  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@2c54514
+12-13 15:47:03.575  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@8344046
+12-13 15:47:03.575  3983  3983 V AnimationHandler: removeRequestorImpl for android.view.ViewRootImpl@e80a585
+12-13 15:47:03.576  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@2c54514
+12-13 15:47:03.576  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@8344046
+12-13 15:47:03.604  1385  1385 I WearInputMethodService: WearInputMethodService.onFinishInput():2253 
+12-13 15:47:03.607  1385  1385 I WearInputMethodService: WearInputMethodService.onStartInput():1782 
+12-13 15:47:03.607  1385  1385 I WearInputMethodService: WearInputMethodService.onStartInput():1794 onStartInput(), Dummy InputConnection bound
+12-13 15:47:03.615  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@8344046
+12-13 15:47:03.615  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@2c54514
+12-13 15:47:03.630  3983  3983 I [WEATHER_WEAR]: [WeatherActivity] ON_STOP
+12-13 15:47:03.932   512   544 I ActivityManager: PendingStartActivityUids startActivity to updateOomAdj delay:5229ms, uid:10067
+12-13 15:47:03.971   512   542 W Looper  : Slow dispatch took 169ms android.ui h=com.android.server.am.ActivityManagerService$UiHandler c=null m=31
+12-13 15:47:04.754   512  1254 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-13 15:47:04.959  2900  2944 I Finsky  : [275] fgj.run(15): Stats for Executor: bgExecutor frd@7308177[Running, pool size = 4, active threads = 1, queued tasks = 0, completed tasks = 620]
+12-13 15:47:06.587   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:07.229  4931  4931 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 15:47:07.263  4931  4931 I AndroidRuntime: Using default boot image
+12-13 15:47:07.263  4931  4931 I AndroidRuntime: Leaving lock profiling enabled
+12-13 15:47:07.351  4931  4931 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 15:47:08.037  4931  4931 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 15:47:08.039  4931  4931 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 15:47:08.133  4931  4931 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 15:47:08.167  4931  4931 I app_process: The ClassLoaderContext is a special shared library.
+12-13 15:47:08.184  4931  4931 I app_process: The ClassLoaderContext is a special shared library.
+12-13 15:47:08.368  4931  4931 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 15:47:08.488  4931  4931 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-13 15:47:08.638  4931  4947 V UiAutomation: Init UiAutomation@df1468a[id=8, flags=0]
+12-13 15:47:08.771   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:08.868   674   674 W SysUI   : [EventBus]Slow event dispatch took 71ms: -- com.google.android.clockwork.sysui.events.A11yStateEvent@caa18e8 -> dou@b4eb8de
+12-13 15:47:08.916   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:09.021   512   512 W Looper  : Slow dispatch took 104ms main h=android.os.Handler c=android.view.accessibility.AccessibilityManager$$ExternalSyntheticLambda0@71a5716 m=0
+12-13 15:47:09.194   512  4949 I OMXClient: IOmx service obtained
+12-13 15:47:09.206   375   435 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-13 15:47:09.234   512  4949 D MediaCodec: flushMediametrics
+12-13 15:47:09.260   375   435 E OMXNodeInstance: getConfig(0xe63004e0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-13 15:47:09.362   369   862 D MediaBufferGroup: creating MemoryDealer
+12-13 15:47:09.498   512  4948 D MediaCodec: flushMediametrics
+12-13 15:47:09.900  4931  4931 W AccessibilityNodeInfoDumper: Fetch time: 51ms
+12-13 15:47:09.910   512   539 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@72d69ec
+12-13 15:47:09.922  4931  4947 V UiAutomation: Init UiAutomation@df1468a[id=-1, flags=0]
+12-13 15:47:10.072   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:10.120   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3003937
+12-13 15:47:10.547  4931  4931 D AndroidRuntime: Shutting down VM
+12-13 15:47:23.638   512  4963 D NetworkMonitor/101: PROBE_DNS connectivitycheck.gstatic.com 234ms OK 220.181.174.34,220.181.174.34
+12-13 15:47:23.687   512  4962 D NetworkMonitor/101: PROBE_DNS www.google.com 277ms OK 185.45.5.35,2001::1
+12-13 15:47:23.904   512  4963 D NetworkMonitor/101: PROBE_HTTP http://connectivitycheck.gstatic.com/generate_204 time=205ms ret=204 request={Connection=[close], User-Agent=[Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36]} headers={null=[HTTP/1.1 204 No Content], Connection=[close], Content-Length=[0], Cross-Origin-Resource-Policy=[cross-origin], Date=[Sun, 13 Dec 2026 07:47:24 GMT], X-Android-Received-Millis=[1797148043884], X-Android-Response-Source=[NETWORK 204], X-Android-Selected-Protocol=[http/1.1], X-Android-Sent-Millis=[1797148043809]}
+12-13 15:47:23.976   512  4962 D NetworkMonitor/101: PROBE_HTTPS https://www.google.com/generate_204 Probe failed with exception java.net.ConnectException: Failed to connect to www.google.com/2001::1:443
+12-13 15:47:24.613  4959  4959 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-13 15:47:24.646  4959  4959 I AndroidRuntime: Using default boot image
+12-13 15:47:24.647  4959  4959 I AndroidRuntime: Leaving lock profiling enabled
+12-13 15:47:24.732  4959  4959 W app_process: Could not reserve sentinel fault page
+12-13 15:47:24.742  4959  4959 I app_process: Core platform API reporting enabled, enforcing=false
+12-13 15:47:25.419  4959  4959 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-13 15:47:25.423  4959  4959 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-13 15:47:25.519  4959  4959 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-13 15:47:25.552  4959  4959 I app_process: The ClassLoaderContext is a special shared library.
+12-13 15:47:25.730  4959  4959 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-13 15:47:25.841  4959  4959 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-13 15:47:25.892   512   590 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:25.961   512   542 D AutofillManagerService: onBackKeyPressed()
+12-13 15:47:25.987   512   542 D AutofillManagerServiceImpl: Reset component for user 0:
+12-13 15:47:26.008   512   542 D AutofillUI: destroySaveUiUiThread(): already destroyed
+12-13 15:47:26.022   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd6b1000 0x3fd74e000]
+12-13 15:47:26.069   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:26.143   512  1481 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.144   512  1481 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.150  4959  4959 D AndroidRuntime: Shutting down VM
+12-13 15:47:26.144   512  1481 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.155   512  1481 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.155   512  1481 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.155   512  1481 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.155   512  1481 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.155   512  1481 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.156   512  1481 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.156   512  1481 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.163   512  1481 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.163   512  1481 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.164   512  1481 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.164   512  1481 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.164   512  1481 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.164   512  1481 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.164   512  1481 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.167   512  1481 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.167   512  1481 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.167   512  1481 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-13 15:47:26.188   674   674 V AnimationHandler: enable
+12-13 15:47:26.200   674   674 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@acd7431
+12-13 15:47:26.200   674   674 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@ca70e4b
+12-13 15:47:26.382  3983  3983 I [WEATHER_WEAR]: [WeatherActivity] ON_START
+12-13 15:47:26.407   512   544 W system_server: Long monitor contention with owner main (512) at int com.android.server.am.ActivityManagerService.bindIsolatedService(android.app.IApplicationThread, android.os.IBinder, android.content.Intent, java.lang.String, android.app.IServiceConnection, int, java.lang.String, java.lang.String, int)(ActivityManagerService.java:15182) waiters=0 in void com.android.server.am.ActivityManagerService$LocalService.updateCpuStats() for 240ms
+12-13 15:47:26.213   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:26.410   512   512 W Looper  : Slow dispatch took 411ms main h=android.os.Handler c=<recycled PooledLambda@98188bb> m=1
+12-13 15:47:26.420   512  1488 W system_server: Long monitor contention with owner main (512) at int com.android.server.am.ActivityManagerService.bindIsolatedService(android.app.IApplicationThread, android.os.IBinder, android.content.Intent, java.lang.String, android.app.IServiceConnection, int, java.lang.String, java.lang.String, int)(ActivityManagerService.java:15182) waiters=1 in boolean com.android.server.am.ActivityManagerService.unbindService(android.app.IServiceConnection) for 176ms
+12-13 15:47:26.475  3983  3983 I [WEATHER_WEAR]: [WeatherActivity] ON_RESUME
+12-13 15:47:26.479   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:26.503  3983  3983 V AnimationHandler: enable
+12-13 15:47:26.504  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@2c54514
+12-13 15:47:26.504  3983  3983 V AnimationHandler: animatorRequesters 1 = android.view.ViewRootImpl@8344046
+12-13 15:47:26.685   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd74e000 0x3fd7eb000]
+12-13 15:47:26.758   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd7eb000 0x3fd888000]
+12-13 15:47:26.816  3983  3983 I [WEATHER_WEAR]: [SunArcView] checkTime WhiteNight
+12-13 15:47:26.819   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd888000 0x3fd925000]
+12-13 15:47:26.826   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:26.922   512  1485 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:27.022   674   674 W SysUI   : [EventBus]Slow event dispatch took 119ms: -- LIFECYCLE_ON_START -> dou@b4eb8de
+12-13 15:47:27.039   512  1488 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:27.053   674   674 I Choreographer: Skipped 34 frames!  The application may be doing too much work on its main thread.
+12-13 15:47:27.082  1942  4982 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService finished executing. cause:5 result: 3 elapsed_millis: 40373 uptime_millis: 40373 exec_start_elapsed_seconds: 1191 [CONTEXT service_id=218 ]
+12-13 15:47:27.192   512   544 W system_server: Long monitor contention with owner android.anim (545) at int com.android.server.wm.WindowManagerService.getDefaultDisplayRotation()(WindowManagerService.java:3963) waiters=1 in void com.android.server.wm.WindowManagerService$H.handleMessage(android.os.Message) for 186ms
+12-13 15:47:27.353   512  1488 W system_server: Long monitor contention with owner android.anim (545) at void com.android.server.wm.WindowAnimator.lambda$new$1$com-android-server-wm-WindowAnimator(long)(WindowAnimator.java:111) waiters=2 in int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, int, android.view.WindowManager$LayoutParams, int, int, int, int, long, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.view.DisplayCutout$ParcelableWrapper, android.util.MergedConfiguration, android.view.SurfaceControl, android.view.InsetsState, android.view.InsetsSourceControl[], android.graphics.Point, android.view.SurfaceControl) for 187ms
+12-13 15:47:27.362   512  1488 D WindowManager: relayoutVisibleWindow: Window{d95454 u0 com.google.android.wearable.sysui/com.google.android.wearable.sysui.mainui.activity.SysUiActivity EXITING} mAnimatingExit=true, mRemoveOnExit=false, mDestroying=false
+12-13 15:47:27.364   512   544 W system_server: Long monitor contention with owner android.anim (545) at void com.android.server.wm.WindowAnimator.lambda$new$1$com-android-server-wm-WindowAnimator(long)(WindowAnimator.java:111) waiters=3 in void com.android.server.wm.ActivityTaskManagerService.lambda$notifyEnterAnimationComplete$1$com-android-server-wm-ActivityTaskManagerService(android.os.IBinder) for 153ms
+12-13 15:47:27.420   512  1484 W system_server: Long monitor contention with owner android.anim (545) at void com.android.server.wm.WindowAnimator.lambda$new$1$com-android-server-wm-WindowAnimator(long)(WindowAnimator.java:111) waiters=0 in void com.android.server.wm.ActivityTaskManagerService.activityIdle(android.os.IBinder, android.content.res.Configuration, boolean) for 418ms
+12-13 15:47:27.463   512  1484 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:27.526   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd925000 0x3fd9c2000]
+12-13 15:47:27.614   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fd9c2000 0x3fda5f000]
+12-13 15:47:27.630  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@2c54514
+12-13 15:47:27.630  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@8344046
+12-13 15:47:27.620  1385  1385 I WearInputMethodService: WearInputMethodService.onFinishInput():2253 
+12-13 15:47:27.636  1385  1385 I WearInputMethodService: WearInputMethodService.onStartInput():1782 
+12-13 15:47:27.636  1385  1385 I WearInputMethodService: WearInputMethodService.onStartInput():1794 onStartInput(), Dummy InputConnection bound
+12-13 15:47:27.647   213   213 D goldfish-address-space: claimShared: Ask to claim region [0x3fda5f000 0x3fdafc000]
+12-13 15:47:28.102   512   545 W system_server: Long monitor contention with owner Binder:512_D (1480) at void com.android.server.wm.WindowManagerService.removeWindow(com.android.server.wm.Session, android.view.IWindow)(WindowManagerService.java:1941) waiters=0 in void com.android.server.wm.WindowAnimator.lambda$new$1$com-android-server-wm-WindowAnimator(long) for 112ms
+12-13 15:47:28.114  3983  3983 V AnimationHandler: disable animators for android.view.ViewRootImpl@2c54514
+12-13 15:47:28.122  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@8344046
+12-13 15:47:28.122  3983  3983 V AnimationHandler: removeRequestorImpl for android.view.ViewRootImpl@2c54514
+12-13 15:47:28.122  3983  3983 V AnimationHandler: animatorRequesters 0 = android.view.ViewRootImpl@8344046
+12-13 15:47:28.580   674   674 D SysUI   : [HunServiceController]hunService onServiceConnected
+12-13 15:47:28.582   674   674 I Choreographer: Skipped 91 frames!  The application may be doing too much work on its main thread.
+12-13 15:47:28.640   512  1480 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:28.670   674   674 W SysUI   : [EventBus]Slow event dispatch took 14ms: -- LIFECYCLE_ON_STOP -> dou@b4eb8de
+12-13 15:47:28.794   674   674 D SysUI   : [LauncherAppRepoLiveData]post latest data to UI for AllApps
+12-13 15:47:28.932   674   809 W SysUI   : [RecentTasksLauncherRepo]getRecentApps matched with a Launcher Activity in the task TaskInfo{userId=0 stackId=42 taskId=42 displayId=0 isRunning=true baseIntent=Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.samsung.android.watch.weather/.ui.WeatherActivity } baseActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.ui.WeatherActivity} topActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.WeatherActivity} origActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.ui.WeatherActivity} realActivity=ComponentInfo{com.samsung.android.watch.weather/com.samsung.android.watch.weather.WeatherActivity} numActivities=1 lastActiveTime=1232002 supportsSplitScreenMultiWindow=false resizeMode=1 isResizeable=true token=android.window.WindowContainerToken@b221f7a topActivityType=1 pictureInPictureParams=null topActivityInfo=ActivityInfo{a1751c4 com.samsung.android.watch.weather.ui.WeatherActivity} == ActivityLauncherApp{label=天气, recent=false, timeLastUsedMs=0, info=android.content.pm.LauncherActivityInfo@83a73bf, iconSupplier=dfa@4e1aa8c}
+12-13 15:47:28.948   674   809 D SysUI   : [PrimesSysHealthLogger]Timer GLOBAL_LAUNCHER_LOAD_RECENT_TASKS_TIME took 246 ms
+12-13 15:47:29.014   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.fitbit.FitbitMobile/com.fitbit.today.TodayMainActivity} attempting to fetch from ResolveInfo
+12-13 15:47:29.015   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.fitbit.FitbitMobile/com.fitbit.today.TodayMainActivity}, not able to add to default recents
+12-13 15:47:29.058   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.fitbit.FitbitMobile/com.fitbit.exercise.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:47:29.058   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.fitbit.FitbitMobile/com.fitbit.exercise.MainActivity}, not able to add to default recents
+12-13 15:47:29.060   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.wear.WearMainActivity} attempting to fetch from ResolveInfo
+12-13 15:47:29.060   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.wear.WearMainActivity}, not able to add to default recents
+12-13 15:47:29.077   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.dialer/com.google.android.wearable.googledialer.launcher.impl.LauncherActivity} attempting to fetch from ResolveInfo
+12-13 15:47:29.078   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Get multiple ResolveInfos, apply the first ResolveInfo for {com.google.android.dialer/com.google.android.wearable.googledialer.launcher.impl.LauncherActivity}, to avoid duplication:ActivityInfo{a0bf24 com.google.android.wearable.googledialer.homescreen.impl.ui.HomeScreenActivity}
+12-13 15:47:29.080   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.safetyhub/com.google.android.wearable.safety.application.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:47:29.081   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.safetyhub/com.google.android.wearable.safety.application.MainActivity}, not able to add to default recents
+12-13 15:47:29.087   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ActivityDisplayInfo for {com.google.android.apps.maps/com.google.android.apps.gmmwearable.MainActivity} attempting to fetch from ResolveInfo
+12-13 15:47:29.088   674   809 W SysUI   : [LauncherDefaultRecentsCombiner]Unable to get ResolveInfo for {com.google.android.apps.maps/com.google.android.apps.gmmwearable.MainActivity}, not able to add to default recents
+12-13 15:47:29.088   674   809 D SysUI   : [LauncherDefaultRecentsCombiner]Have to merge with 3 default apps
+12-13 15:47:29.103   674  4123 D SysUI   : [PrimesSysHealthLogger]Timer GLOBAL_LAUNCHER_MERGE_ONGOING_ACTIVITIES_TIME took 3 ms
+12-13 15:47:29.126   674   809 D SysUI   : [LauncherAppRepoLiveData]post latest data to UI for Recents
+12-13 15:47:28.679   512  1480 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:29.261   512  1485 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:29.272   512  1485 I chatty  : uid=1000(system) Binder:512_12 identical 1 line
+12-13 15:47:29.317   512  1485 D PowerManagerService: scheduleUserInactivityTimeout timeMs=3031490
+12-13 15:47:31.236   512  1254 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-13 15:47:32.564     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=300000 cc=10 chg=a
+12-13 15:47:32.734     0     0 D logd    : logdr: UID=2000 GID=2000 PID=4986 n tail=0 logMask=99 pid=0 start=0ns timeout=0ns

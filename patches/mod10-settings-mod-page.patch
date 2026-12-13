@@ -1,0 +1,127 @@
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java b/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java
+index 1fa45dd..ef8818d 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java
+@@ -6,6 +6,7 @@ import android.content.Intent;
+ import android.util.Log;
+ 
+ import com.samsung.android.watch.weather.mod.ui.AddCityActivity;
++import com.samsung.android.watch.weather.mod.ui.ModSettingsActivity;
+ 
+ /** 官方 smali 入口统一跳转。 */
+ public final class ModEntry {
+@@ -27,6 +28,22 @@ public final class ModEntry {
+         }
+     }
+ 
++    /** [MOD] mod.10：打开自建设置页（不进入会闪退的官方 SettingsFragment）。 */
++    public static void openSettings(Context context) {
++        if (context == null) {
++            return;
++        }
++        try {
++            Intent intent = new Intent(context, ModSettingsActivity.class);
++            if (!(context instanceof Activity)) {
++                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            }
++            context.startActivity(intent);
++        } catch (Throwable t) {
++            Log.d(ModConfig.TAG, "open settings failed: " + t);
++        }
++    }
++
+     /** 打开官方详情页；失败时由调用方留在城市页，不崩溃。 */
+     public static void openDetail(Context context, String locationKey) {
+         if (context == null || locationKey == null || locationKey.isEmpty()) {
+diff --git a/scripts/mod/patch-manifest.py b/scripts/mod/patch-manifest.py
+index 2aa9f74..c466b4b 100755
+--- a/scripts/mod/patch-manifest.py
++++ b/scripts/mod/patch-manifest.py
+@@ -17,6 +17,7 @@ MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
+ 
+ RECEIVER_CLASS = "com.samsung.android.watch.weather.mod.ModReceiver"
+ ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.AddCityActivity"
++SETTINGS_ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.ModSettingsActivity"
+ ACTION_REFRESH = "com.samsung.android.watch.weather.mod.ACTION_REFRESH"
+ 
+ RECEIVER_XML = """        <receiver android:name="%s" android:exported="false">
+@@ -32,6 +33,9 @@ RECEIVER_XML = """        <receiver android:name="%s" android:exported="false">
+ ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather" android:windowSoftInputMode="adjustResize"/>
+ """ % ACTIVITY_CLASS
+ 
++SETTINGS_ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather"/>
++""" % SETTINGS_ACTIVITY_CLASS
++
+ PERMISSIONS = [
+     "android.permission.RECEIVE_BOOT_COMPLETED",
+     "android.permission.WAKE_LOCK",
+@@ -69,10 +73,13 @@ def main() -> int:
+     if ACTIVITY_CLASS not in manifest:
+         manifest = manifest.replace("</application>", ACTIVITY_XML + "    </application>")
+ 
++    if SETTINGS_ACTIVITY_CLASS not in manifest:
++        manifest = manifest.replace("</application>", SETTINGS_ACTIVITY_XML + "    </application>")
++
+     with open(MANIFEST, "w", encoding="utf-8") as f:
+         f.write(manifest)
+ 
+-    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity")
++    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity + ModSettingsActivity")
+     return 0
+ 
+ 
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index b0a6739..db84144 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -42,6 +42,8 @@ REQUIRED_CLASSES = [
+     "com/samsung/android/watch/weather/mod/GpsHelper",
+     "com/samsung/android/watch/weather/mod/ModEntry",
+     "com/samsung/android/watch/weather/mod/ui/AddCityActivity",
++    "com/samsung/android/watch/weather/mod/ui/ModSettingsActivity",
++    "com/samsung/android/watch/weather/mod/ui/ModSettingsClick",
+     "com/samsung/android/watch/weather/mod/ui/CityAdapter",
+     "com/samsung/android/watch/weather/mod/ui/CityRow",
+     "com/samsung/android/watch/weather/mod/ui/Ui",
+@@ -99,6 +101,9 @@ def manifest_checks(manifest: str) -> None:
+     check("com.samsung.android.watch.weather.mod.ui.AddCityActivity" in text,
+           "AddCityActivity declared", "AddCityActivity missing in manifest")
+ 
++    check("com.samsung.android.watch.weather.mod.ui.ModSettingsActivity" in text,
++          "ModSettingsActivity declared", "ModSettingsActivity missing in manifest")
++
+     for perm in ("android.permission.RECEIVE_BOOT_COMPLETED",
+                  "android.permission.WAKE_LOCK"):
+         check(f'android:name="{perm}"' in text, f"permission present: {perm}",
+@@ -192,14 +197,30 @@ def ui_patch_checks() -> None:
+         ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/fragment/"
+          "DetailFragment$observeSideEffect$1$1.smali",
+          "# [MOD] mod.9 open in-watch Settings in standalone"),
++        ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/viewholder/"
++         "BottomButtonsViewHolder.smali", "# [MOD] mod.10 open mod-owned settings page"),
+     ]
+     for rel, marker in checks:
+         p = os.path.join(ROOT, rel)
+         ok = os.path.exists(p) and marker in open(p, encoding="utf-8").read()
+         check(ok, f"smali patch: {os.path.basename(rel)}", f"missing marker in {rel}")
+ 
++    # mod.10：底部设置按钮必须绑到 ModSettingsClick，不能再是官方 LC2/a 监听
++    bbv = os.path.join(ROOT, checks[-1][0])
++    text = open(bbv, encoding="utf-8").read()
++    block = ""
++    if "btnSettingsLayout" in text:
++        block = text.split("btnSettingsLayout")[1].split("setOnClickListener")[0]
++    check("Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;" in block,
++          "settings button bound to ModSettingsClick",
++          "BottomButtonsViewHolder settings listener not rebound")
++    check("LC2/a" not in block,
++          "settings button no longer builds official LC2/a listener",
++          "BottomButtonsViewHolder still builds LC2/a for settings button")
++
+     # mod.9：详情页 Nav$Setting 分支不得再引用 isStandAlone()
+-    p = os.path.join(ROOT, checks[-1][0])
++    p = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/"
++                     "fragment/DetailFragment$observeSideEffect$1$1.smali")
+     text = open(p, encoding="utf-8").read()
+     check("DeviceProfile;->isStandAlone()Z" not in text.split("Nav$Setting")[-1]
+           .split("# [MOD] mod.9")[0],

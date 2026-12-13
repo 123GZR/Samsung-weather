@@ -226,3 +226,28 @@
 
 ### 断点
 - 本条对应 `feat/mod9-detail-standalone` 分支 checkpoint 提交（见 `git log`）；产物与探针包不入库。
+
+## 2026-12-13 · mod.10 · 设置入口改接自有设置页（修 mod.9 真机闪退）
+
+### 背景
+- 真机装 mod.9（SHA `55fff3b8…df5f`）：「设置」不再弹蓝牙框，但**点击即闪退**。
+- 静态排查：`setting/settings/**`（`SettingsFragment`/`SettingsPrefFragment`/`SettingsViewModel`）无任何 `isStandAlone()`/`getMode()` 分支，导航 `action_detail_to_settings` 目标就是官方 `SettingsFragment`；崩溃更可能来自真机环境（配对态/三星账号/Galaxy Store/重签名替换系统应用），模拟器无三星框架无法复现。
+- 诊断探针（全局 `R2/m.isStandAlone()=0`，SHA `b7ebd94f…`）在虚拟机**未复现**闪退：mod.9 的 `Nav$Setting` 分支已硬编码 `p1=1`，先于全局判定；日志无 `launchSettings`。记录见 `work/out/diag-mod10-crash.md`、证据 `docs/evidence/mod10-probe-*`。
+
+### 改动
+- `scripts/mod/patch-settings-ui.py`（幂等）：`BottomButtonsViewHolder.smali` 中 `btnSettingsLayout` 监听由 `LC2/a(bottomViewHolder, 1)` 换为 `com.samsung.android.watch.weather.mod.ui.ModSettingsClick`（dexdump 已确认 `iget btnSettingsLayout → new-instance ModSettingsClick → setOnClickListener`）。
+- 新增 `ModSettingsClick`（→ `ModEntry.openSettings`）、`ModSettingsActivity`、`mod/res/layout/mod_settings.xml`：管理城市 / 立即刷新 / 数据来源 / 刷新方式 / 版本 / 说明，零官方 settings 依赖。
+- `patch-manifest.py` 追加 `ModSettingsActivity`；`selfcheck.py` 追加 4 条断言（类存在 ×2、manifest 声明、设置按钮绑定且块内不再有 `LC2/a`）。
+- 补丁存档 `patches/mod10-settings-mod-page.patch`。
+
+### 产物与静态验证
+- `build/Weather-1.1.30.60-mod.10.apk`，29,017,931 B，SHA-256 `0153310ad9584109be748936222266bc50d06decde4e3669b1251b8f92425717`。
+- `apksigner verify` v3 通过（CN=Samsung Weather Mod，证书摘要 `0ad7b890…`）；`versionCode 113060000` 与原版一致；`classes4.dex` 68,772 B（含 `ModSettingsActivity`/`ModSettingsClick`）；selfcheck 全 PASS；JSON 656 键 0 缺失/0 多余。
+
+### 取舍
+- 官方设置页的偏好项（单位/使用当前位置/自动刷新/隐私政策）在 mod.10 暂时不可达；待真机堆栈定性后再决定「窄修官方页并恢复入口」还是长期保留自有页。
+- 回滚：重装 mod.8（`b0adddb9…`）。
+
+### 待办
+- 真机 logcat/dropbox 堆栈（命令见 `docs/parts/standalone.md` §6.4）。
+- mod.10 虚拟机回归结论见 `docs/verify.md` §7。
