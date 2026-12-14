@@ -312,3 +312,38 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 
 ### 8.3 待真机
 - 配对手机 + 三星账号下：官方手动刷新是否仍写库、回读自愈的覆盖时延、手机改单位后手表是否仍保留本地单位。
+
+## 9. mod.12 验收（2026-12-15，虚拟机 · 图标校准 + 日月卡片）
+
+### 9.1 已完成的自动验收（可复现）
+
+| 门禁 | 命令 | 结果 |
+| --- | --- | --- |
+| 图标全表 | `bash scripts/mod/test-icon-map.sh` | `icon map: 59/59 cases ok`，含 `305->4`、`306->4`、`104->25` |
+| DTO 键集 | `bash scripts/mod/gen-payload-jvm.sh` + `python3 scripts/mod/check-keys.py` | 667 键，0 缺失 / 0 多余（新增 `indexList[*]` 11 字段） |
+| 构建自检 | `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.12.apk` | 图标 5 条 + 日月 7 条断言全 PASS |
+
+### 9.2 安装面验收（虚拟机，已达成）
+
+- `adb install -r -t -g --skip-verification` 两次成功：v6 `rc=0`（166s）、v8 `rc=0`（132s），即 mod.12 可覆盖安装到 Wear OS 6 AVD 并完成 dexopt。
+- `sys.boot_completed=1` 后成功把 `weather_mod_cities.xml`（`cityId:101280801` 佛山）推入 `shared_prefs` 并 `chown u0_a67:u0_a67`。
+- 早期版本（run2）已取得安装后主页截图 `m1-main.png`（佛山 14°，界面正常渲染），说明 dex/资源注入无回归。
+
+### 9.3 未取证的视觉门禁（阻塞，非代码问题）
+
+「逐日页雨动画」与「详情页日光卡片时间」两张截图未取得，原因是容器执行窗口被硬性截断：
+
+- 容器约每 **9–10 分钟**（自模拟器进程启动计）被杀一次，`/tmp` 全清、QEMU 进程消失（`qemu-system` 计数归 0，`adb devices` 掉线）。
+- 单轮固定开销：AVD 恢复 4 min + `pm` 就绪 1.5 min + 安装 2.2 min + 城市注入/启动 1 min ≈ **8.7 min**，仅剩 <1 min；而首次冷启动 + 首屏刷新需 ≥1.5 min，实测截图在应用首启完成前触发，得到 3666 B 黑图（屏幕未亮/应用未绘制）。
+- 已尝试 6 轮（v1–v8 脚本，`/home/user/vmdisk/mod12-verify*.sh`），最接近成功的一次（v8）install `rc=0`、boot ok、城市注入完成，40 秒后容器被杀。
+- 压缩安装时间的探索均无效：`--no-streaming` 与 `--skip-verification` 差异不大（132–166 s 主要是 dexopt/TCG 开销）；过早安装（`pm` 已起但 `StorageManager` 未就绪）会 `NullPointerException` 失败。
+
+**结论**：mod.12 的视觉门禁转真机复核（见 9.4）。这是环境限制，已在 `docs/vm.md` §9 记录工作法，不阻塞代码交付。
+
+### 9.4 真机复核步骤（Galaxy Watch4C LTE，Wear OS 6 / One UI 8）
+
+1. `adb install -r -t Weather-1.1.30.60-mod.12.apk`（或手表端覆盖安装）。
+2. 设置 → 位置：选一个降雨城市（如佛山 `101280801`），或等自然降雨天。
+3. 逐日（Daily）页：小雨/中雨日期应显示**雨滴动画**（`white/rain.json`），不再出现雪花（`light_snow`）。
+4. 详情页上滑到「24 小时日光」：应出现 `06:5x` / `17:4x` 日出日落时间与弧线高亮；月亮卡片应出现月升/月落时间与月相名（残月）。
+5. 若仍无数据：`adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_INDEX_TYPE,COL_INDEX_LEVEL_TEXT,COL_INDEX_LEVEL,COL_INDEX_VALUE from TABLE_INDEX_INFO;"`，确认存在 13/14/55/56/57 五行。
