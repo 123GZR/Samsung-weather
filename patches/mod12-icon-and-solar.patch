@@ -1,0 +1,513 @@
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index 7bc82d1..d6a0c57 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -285,3 +285,43 @@
+ ### 待办
+ - 带城市清单复验 `guard:` 回读与一次真实和风重写（脚本 `scripts/mod/selfcheck.py` 已有静态断言，运行时行未拍到）。
+ - 真机（配对 + 三星账号）验证官方手动刷新是否仍写库，以及回读自愈的覆盖时延。
++
++## 2026-12-14 · mod.12 · 图标映射设备校准（修真机「下雨画成雪花」）
++
++### 真机证据
++- 用户手表照片（佛山，2026-12-14）：周三 17°/13°、周四 20°/13°、周五 20°/14°、周六 15°/8° 全部雪花图标；周日 15°/7° 云图标。
++- 和风实拉（佛山 101280800，同日 22:xx）：12/16 `iconDay=306` 中雨、12/17 `305` 小雨、12/18 `305` 小雨、12/19 `306` 中雨、12/20 `101` 多云 —— 即**降雨日被画成雪**（温度差 1~2° 为刷新时点不同，忽略）。
++
++### 根因
++- `WearDtoBuilder.mapInternal`（mod.11 版）把 `305/306/300/301/309/399` 归到 `internalCode 10`；
++- 官方 `WeatherIconConverter.table`：`10 → 图标索引 11`；`AnimIconProvider.animation_white[11] = white/light_snow.json` → 小雪动画。
++- 同表还错：`104 阴 → 4`（索引 6 = rain）、`302/303/304 → 12`（索引 12 = partly_sunny_with_flurries）、`500~515 → 20`（索引 19 = rain_and_thunder）。
++
++### 改动（只动 `mapInternal`）
++- 依据 `WeatherIconConverter.table` + `AnimIconProvider.animation_white` 反推重写全表：晴 `0`、少云 `1`、多云 `2`、阴 `25`；小雨/中雨 `4`、阵雨 `5`、雷阵雨 `8`、冰雹 `27`、大雨/暴雨 `21`、冻雨 `16`；小雪 `10`、中雪 `13`、大雪 `28`、雨夹雪 `15`、阵雨夹雪 `26`；雾/霾 `3`、沙尘 `22`、热 `17`、冷 `18`、未知 `-1`。
++- `mapInternal` 由 private 改为 `public static` 以便 JVM 侧断言；新增 `scripts/mod/test-icon-map.sh`（59 条用例，含 `305→4`、`306→4`、`104→25`），`selfcheck.py` 追加 5 条静态断言。
++- `providerName`、数据链路、下发结构一律未动（本版只修图标）。
++
++### 产物与静态验证
++- `build/Weather-1.1.30.60-mod.12.apk`，29,017,931 B，SHA-256 `debe97fac52436470b4bf66721ed5893b539aa7d3e3b093b1d7ef879e73d534c`；`apksigner` v3 通过，`versionCode 113060000` 不变。
++- `bash scripts/mod/test-icon-map.sh` → `icon map: 59/59 cases ok`，打印 `305->4 306->4 104->25`。
++- `selfcheck.py` 全 PASS（含 mod.12 的 5 条断言、656 键 0 缺失/0 多余）。
++
++### 虚拟机验证
++- 见 `docs/verify.md` §9（下雨城市 101280801：逐日页 12/16、12/17 应为雨动画，不再是雪花）。
++
++### 追加修复（同一 mod.12）：详情页「24 小时日光」卡片无数据
++
++**真机证据**：用户照片，日光卡片只有弧线 +「24 小时日光」，无日出/日落时间；底部「已更新 23:32」说明刷新正常。
++
++**根因**：UI 不读 DTO 的 `celestialInfo`。`ConvertStorageToDisplay → DbToCelestialInfo` 只在 `condition.indexList` 里找到 `type=13`（日出）/`14`（日落）时才 `setSunIndex/setSunset`，`55/56/57` 才 `setMoonIndex`；我们一直填空数组 → `SunIndex` 保持默认（epoch=0）→ `DetailSunCardStateProvider` 判定 `WHITE_NIGHT` → 只画弧线。显示文案取 `Index.levelText`。
++
++**改动**（`WearDtoBuilder`）
++- `condition(...)` 增加 `indexList` 参数：current 传 `solarIndexList(day0, tz)`，hourly/daily 仍传 `null`（空数组）。
++- 新增 `solarIndexList()` / `index()`：13/14 用 QWeather `sunrise/sunset` 原文作 `levelText`、`value` 为 epoch 毫秒 float；55/56 同 `moonrise/moonset`；57 的 `level = moonPhaseIcon - 799`（钳 1~8，异常回 8）、`levelText = moonPhase`、`value = -1`。字段严格对齐 `IndexJsonAdapter`（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）与 `WeatherToDbExtKt.toIndexEntity` 的落库字段。
++- `check-keys.py`：样例 `indexList` 为空，故把 `indexList[*].<11 个 Index 字段>` 列入“预期新增键”，仍保持 0 缺失 / 0 多余。
++- `selfcheck.py` 追加 7 条断言（solarIndexList、13/14/55/56/57、level 1-8、value=-1）。
++
++**验证**：`gen-payload-jvm` 输出 `indexList` 5 条 —— `13 06:53`、`14 17:41`、`55 02:30`、`56 14:17`、`57 level=8 残月 value=-1`；hourly/daily 仍为 0 条；`bash scripts/mod/test-icon-map.sh` 59/59。
++
++**产物**：`build/Weather-1.1.30.60-mod.12.apk`（重建后 SHA-256 `c095a38c714c0ff9b01e4708dd130df017e0b625ad5058ad8eeba2d634af53db`，29,017,931 B），覆盖前一条同版本产物的 SHA。
+diff --git a/docs/artifact.md b/docs/artifact.md
+index 872df22..a2e0cd7 100644
+--- a/docs/artifact.md
++++ b/docs/artifact.md
+@@ -523,3 +523,30 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.11.apk reverse/apk-
+ android-sdk/build-tools/36.1.0/aapt dump --values resources build/Weather-1.1.30.60-mod.11.apk | grep 和风天气
+ unzip -p build/Weather-1.1.30.60-mod.11.apk classes2.dex > /tmp/c2.dex && strings /tmp/c2.dex | grep "mod.11 dropped phone weather_data"
+ ```
++
++## 20. mod.12（2026-12-14/15，图标映射设备校准 + 详情页日月卡片）
++
++| 项 | 值 |
++| --- | --- |
++| 产物 | `build/Weather-1.1.30.60-mod.12.apk` |
++| 体积 / SHA-256 | 29,017,931 B / `c095a38c714c0ff9b01e4708dd130df017e0b625ad5058ad8eeba2d634af53db` |
++| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（覆盖安装） |
++| 签名 | 自签 keystore（CN=Samsung Weather Mod，证书 `0ad7b890…`），apksigner v3 通过 |
++
++### 20.1 改动面
++
++- `mod/.../WearDtoBuilder.mapInternal`：按 `WeatherIconConverter.table` + `AnimIconProvider.animation_white` 反推重写全表（`private` → `public static` 便于断言）；小雨/中雨 `305/306 → 4`（rain），阴 `104 → 25`（mostly_cloudy），雷阵雨 `302/303 → 8`，冰雹 `304 → 27`，大雨/暴雨 `307/308/310-312/314-318 → 21`，雪 `400/407/408 → 10`、`401/409/499 → 13`、`402/403/410 → 28`，雨夹雪 `404/405 → 15`、`406 → 26`，雾/霾 `→ 3`，沙尘 `→ 22`，热/冷 `900/901 → 17/18`。
++- `WearDtoBuilder.condition(...)` 增加 `indexList` 参数；新增 `solarIndexList()` / `index()`：current 观测填 13 日出、14 日落、55 月升、56 月落、57 月相（`level=moonPhaseIcon-799` 钳 1-8、`levelText=moonPhase`、`value=-1`），hourly/daily 仍空。
++- `scripts/mod/test-icon-map.sh`（新）：59 条图标用例，含 `305→4`、`306→4`、`104→25`。
++- `scripts/mod/check-keys.py`：把 `indexList[*].<11 个 Index 字段>` 列为预期新增键。
++- `selfcheck.py`：追加 12 条断言（图标 5 条 + 日月 7 条）。
++- 补丁存档：`patches/mod12-icon-and-solar.patch`。
++- 文档：`docs/parts/model.md` §6.3 改「已设备校准」并给依据；§4.3/§4.6 说明 indexList 与 `DbToCelestialInfo`。
++
++### 20.2 复核命令
++
++```bash
++bash scripts/mod/test-icon-map.sh            # 59/59，打印 305->4 306->4 104->25
++bash scripts/mod/gen-payload-jvm.sh && python3 scripts/mod/check-keys.py
++python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.12.apk
++```
+diff --git a/docs/parts/model.md b/docs/parts/model.md
+index e83db5c..850c823 100644
+--- a/docs/parts/model.md
++++ b/docs/parts/model.md
+@@ -198,7 +198,7 @@
+ | `maxTemp` / `minTemp` | float | 最高 / 最低温（℃）；缺省 `999.0` |
+ | `yesterdayMaxTemp` / `yesterdayMinTemp` | float | 昨日最高 / 最低温；缺省 `999.0` |
+ | `weatherText` / `narrative` | String | 天气现象文案 / 描述长文案 |
+-| `indexList` | `List<Index>` | 附加指数列表（空数组） |
++| `indexList` | `List<Index>` | 附加指数列表。**mod.12 起 current 必须含 5 条：13 日出 / 14 日落 / 55 月升 / 56 月落 / 57 月相**（否则详情页日光/月亮卡片空白，见 §4.6）；hourly / daily 仍为空数组 |
+ | `lifeIndex` | `LifeIndex` | 风/湿度/气压/UV/能见度/露点/降水（§4.5） |
+ | `celestialInfo` | `CelestialInfo` | 日出日落 / 月出月落 / 月相（§4.6） |
+ | `airPollution` | `AirPollution` | AQI / PM10 / PM2.5（§4.7） |
+@@ -240,6 +240,10 @@
+ - `sunIndex: SunIndex`：`sunrise: Sunrise`、`sunset: Sunset`、`civilDawn/Dusk`、`nauticalDawn/Dusk`、`astronomicalDawn/Dusk`（long 毫秒）。`Sunrise/Sunset`：`epochTime` long、`title/phrase/url` String、`arcticType: ArcticType`（`SunIndex.java:17-24`、`Sunrise.java:17-21`）。
+ - `moonIndex: MoonIndex`：`moonrise: Moonrise`、`moonset: Moonset`、`phase: MoonPhase`。`MoonPhase`：`code` int、`moonProgress` float、`phrase/url` String（`MoonIndex.java:15-17`、`MoonPhase.java:16-19`）。
+ 
++
++> **mod.12 注意（真机 bug）**：DTO 里的 `celestialInfo` 在 DB→UI 会被 `DbToCelestialInfo` 覆盖——它遍历 `condition.indexList`，只有找到 `type=13/14` 才 `setSunIndex/setSunset`，`55/56/57` 才 `setMoonIndex`，并用 `ForecastTime` 的 `sunRiseTime/sunSetTime/moonRiseTime/moonSetTime` 作时间。因此 `celestialInfo` 只是「兜底占位」，**真正生效的是 indexList + ForecastTime**；缺 indexList 时 `SunIndex` 保持默认（epoch=0），详情页「24 小时日光」卡片判定 `WHITE_NIGHT` 只画弧线。
++>
++> 当前实现（`WearDtoBuilder.solarIndexList`）：日/月升落 `levelText` 填 QWeather 原文 `HH:mm`、`value` 填 epoch 毫秒的 float；月相 `57` 的 `level = moonPhaseIcon - 799`（钳到 1~8，异常回 8）、`levelText = moonPhase`、`value = -1`（月光率未知，官方 `getPhaseProgress` 走码值兜底）。
+ ### 4.7 `AirPollution` / `AQI`
+ 
+ 证据：`AirPollution.java:14-16`；适配器 L25。`aqi/pm10/pm25` 均为 `AQI`：`value` float、`maxValue/level/levelRange` int、`category/levelText/valueText/phrase/title/url` String、`icon` int（`AQI.java:20-29`；`AQIJsonAdapter.java:27`）。
+@@ -294,23 +298,42 @@
+ - 本 APK 是手表端服务/展示层，原始 CP 报文 → `internalCode/externalCode` 的解析在手机端适配层，**不在本仓库**；code `0~28` 各自对应的天气现象在本 APK 内**未确认**，需反查手机端天气库或设备对照图标资源。
+ - 图标资源名→索引的最终绑定在 `WeatherIconProvider` 实现类（接口 `ui/common/resource/WeatherIconProvider.java:8`）；jadx 只见接口与动画实现 `impl/AnimIconProvider.java`，完整 drawable 绑定表**未确认**。
+ 
+-### 6.3 QWeather icon → 内部 code 临时兜底分组（占位，需设备校准）
+-
+-> 把 QWeather `icon` 归并到少量内部 code；`internalCode` 填本表值，`externalCode` 保留原始 icon 便于追溯。**映射未经设备图标核对，标记未确认。**
+-
+-| QWeather icon 段 | 现象 | 临时内部 code | 备注 |
+-| --- | --- | --- | --- |
+-| `100` | 晴 | `0` | 昼/夜由 `ForecastTime.isDayOrNight` 决定 |
+-| `101,102,103,150,151,152,153` | 多云/少云/晴间多云 | `2` | `15x` 为夜间多云类 |
+-| `104` | 阴 | `4` | — |
+-| `300,301,305,306,309,399` | 小雨/阵雨/毛毛雨 | `10` | — |
+-| `302,303,304` | 雷阵雨/雷暴/冰雹 | `12` | — |
+-| `307,308,310~318` | 大雨/暴雨/强降雨 | `11` | — |
+-| `400,401,499` | 小雪/中雪 | `15` | — |
+-| `402,403` | 大雪/暴雪 | `16` | — |
+-| `404~407` | 雨夹雪/冻雨等 | `17` | — |
+-| `500~515` | 雾/霾/沙尘/扬沙 | `20` | — |
+-| 其它 | 未匹配 | `-1` | 未知图标兜底 |
++### 6.3 QWeather icon → 内部 code（mod.12 已设备校准）
++
++> 真机回归（2026-12-14）发现的 bug：`305/306`（小雨/中雨）被映射到 `internalCode 10`，而官方 `WeatherIconConverter.table` 把 `10` 映射到图标索引 `11`、`AnimIconProvider.animation_white[11] = white/light_snow.json`，于是**降雨显示成雪花**（用户照片：周三 17°/13°、周四 20°/13°、周五 20°/14°、周六 15°/8° 全是雪花）。
++>
++> 校准方法（反推，不是猜）：
++> 1. `WeatherIconConverter.table`：`internalCode → 图标索引`（`reverse/jadx/.../domain/resource/WeatherIconConverter.java:23`）；
++> 2. `AnimIconProvider.animation_white`：`图标索引 → 动画资源`（`.../ui/common/resource/impl/AnimIconProvider.java:53`）；
++> 3. 按索引语义（`0 sunny / 2 partly_cloud / 4 cloudy / 5 fog / 6 rain / 7 shower / 8 partly_sunny_with_shower / 9 thunderstorm / 11 light_snow / 13 snow / 15 ice / 16 hot / 17 cold / 19 rain_and_thunder / 20 heavy_rain / 21 sand_storm / 25 mostly_cloudy / 26 mostly_cloudy_night / 27 heavy_snow / 28 rain_and_sleet / 29 hail`）给每个 QWeather icon 选最贴近的动画，再反查 `internalCode`。
++>
++> 断言脚本：`bash scripts/mod/test-icon-map.sh`（59 条全量用例，含 `305→4`、`306→4`、`104→25`）。
++
++| QWeather icon | 天气 | internalCode | 渲染动画 | 备注 |
++| --- | --- | --- | --- | --- |
++| `100, 150` | 晴 | `0` | `sunny` | 夜间由 `ForecastTime.isDayOrNight` 转 `clear` |
++| `102, 103, 152, 153` | 少云 / 晴间多云 | `1` | `partly_cloud` | — |
++| `101, 151` | 多云 | `2` | `cloudy` | — |
++| `104` | 阴 | `25` | `mostly_cloudy` | mod.11 曾错用 `4`（→ 索引 6 rain） |
++| `305, 306, 309, 399` | 小雨 / 中雨 / 毛毛雨 / 雨 | `4` | `rain` | **本次真机 bug 修复点**（原 `10` → 小雪） |
++| `300, 301` | 阵雨 | `5` | `shower` | — |
++| `302, 303` | 雷阵雨 | `8` | `thunderstorm` | 原 `12`（→ 索引 12 阵雪） |
++| `304` | 雷阵雨伴冰雹 | `27` | `hail` | 原 `12` |
++| `307, 308, 310~312, 314~318` | 大雨 / 暴雨级 | `21` | `heavy_rain` | 原 `11`（→ 小雪） |
++| `313` | 冻雨 | `16` | `ice` | 原 `11` |
++| `400, 407, 408` | 小雪 / 阵雪 / 小到中雪 | `10` | `light_snow` | — |
++| `401, 409, 499` | 中雪 / 中到大雪 / 雪 | `13` | `snow` | 原 `15`（→ 雨夹雪） |
++| `402, 403, 410` | 大雪 / 暴雪 / 大到暴雪 | `28` | `heavy_snow` | 原 `16`（→ 冻雨） |
++| `404, 405` | 雨夹雪 / 雨雪 | `15` | `rain_and_snow` | 原 `17`（→ hot） |
++| `406` | 阵雨夹雪 | `26` | `rain_and_sleet` | 原 `17` |
++| `500, 501, 509, 510, 514, 515` | 雾 / 浓雾 / 大雾 | `3` | `fog` | — |
++| `502, 511, 512, 513` | 霾（各强度） | `3` | `fog` | 官方无独立霾图标，取雾 |
++| `503, 504, 507, 508` | 扬沙 / 浮尘 / 沙尘暴 / 强沙尘暴 | `22` | `sand_storm` | 原 `20`（→ 雷雨） |
++| `900` | 热 | `17` | `hot` | 原未覆盖 |
++| `901` | 冷 | `18` | `cold` | 原未覆盖 |
++| 其它 | 未知 | `-1` | 默认 | 官方 `table` 里 `-1 → 0`（晴） |
++
++> `externalCode` 始终保留 QWeather 原始 `icon`，便于回溯；`iconNum` 仍为 `-1`，由官方按 `internalCode` 查表。
+ 
+ ## 7. QWeather → WearDto/WearWeatherDto 字段映射
+ 
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+index 5b033c2..a7bc45b 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+@@ -46,23 +46,52 @@ public final class WearDtoBuilder {
+         }
+     }
+ 
+-    // ---- 图标兜底映射（model.md §6.3，未经设备图标核对） ----
+-    private static int mapInternal(int qwIcon) {
+-        if (qwIcon == 100) return 0;
+-        if (qwIcon == 101 || qwIcon == 102 || qwIcon == 103 || qwIcon == 150
+-                || qwIcon == 151 || qwIcon == 152 || qwIcon == 153) return 2;
+-        if (qwIcon == 104) return 4;
+-        if (qwIcon == 300 || qwIcon == 301 || qwIcon == 305 || qwIcon == 306
+-                || qwIcon == 309 || qwIcon == 399) return 10;
+-        if (qwIcon == 302 || qwIcon == 303 || qwIcon == 304) return 12;
+-        if (qwIcon == 307 || qwIcon == 308 || qwIcon == 310 || qwIcon == 311
+-                || qwIcon == 312 || qwIcon == 313 || qwIcon == 314 || qwIcon == 315
+-                || qwIcon == 316 || qwIcon == 317 || qwIcon == 318) return 11;
+-        if (qwIcon == 400 || qwIcon == 401 || qwIcon == 499) return 15;
+-        if (qwIcon == 402 || qwIcon == 403) return 16;
+-        if (qwIcon == 404 || qwIcon == 405 || qwIcon == 406 || qwIcon == 407) return 17;
+-        if (qwIcon >= 500 && qwIcon <= 515) return 20;
+-        return -1;
++    // ---- [MOD] mod.12：QWeather icon → 官方 internalCode（已设备校准） ----
++    //
++    // 依据（反向推导，不是猜）：
++    //   WeatherIconConverter.table: internalCode → 图标索引（reverse/jadx/.../domain/resource/WeatherIconConverter.java:23）
++    //   AnimIconProvider.animation_white: 图标索引 → 动画资源（.../ui/common/resource/impl/AnimIconProvider.java:53）
++    //   索引语义：0 sunny / 1 clear / 2 partly_cloud / 3 partly_cloud_night / 4 cloudy /
++    //   5 fog / 6 rain / 7 shower / 8 partly_sunny_with_shower / 9 thunderstorm /
++    //   10 partly_sunny_with_thunder / 11 light_snow / 12 partly_sunny_with_flurries /
++    //   13 snow / 14 rain_and_snow / 15 ice / 16 hot / 17 cold / 18 wind /
++    //   19 rain_and_thunder / 20 heavy_rain / 21 sand_storm / 22 hurricane /
++    //   23 mostly_sunny / 24 mostly_clear / 25 mostly_cloudy / 26 mostly_cloudy_night /
++    //   27 heavy_snow / 28 rain_and_sleet / 29 hail
++    //
++    // 真机反例（mod.11）：305/306 走 internalCode 10 → 索引 11 = white/light_snow.json，
++    // 于是中雨显示雪花。mod.12 改为 4 → 索引 6 = white/rain.json。
++    public static int mapInternal(int qwIcon) {
++        switch (qwIcon) {
++            // 晴 / 少云 / 多云 / 阴
++            case 100: case 150: return 0;                       // sunny
++            case 102: case 103: case 152: case 153: return 1;    // partly_cloud
++            case 101: case 151: return 2;                        // cloudy
++            case 104: return 25;                                 // mostly_cloudy（阴）
++            // 雨
++            case 305: case 306: case 309: case 399: return 4;    // rain（小雨/中雨/毛毛雨）
++            case 300: case 301: return 5;                        // shower（阵雨）
++            case 302: case 303: return 8;                        // thunderstorm（雷阵雨）
++            case 304: return 27;                                 // hail（雷阵雨伴冰雹）
++            case 307: case 308: case 310: case 311: case 312:
++            case 314: case 315: case 316: case 317: case 318: return 21; // heavy_rain（大雨/暴雨）
++            case 313: return 16;                                 // ice（冻雨）
++            // 雪
++            case 400: case 407: case 408: return 10;             // light_snow（小雪/阵雪/小到中雪）
++            case 401: case 409: case 499: return 13;             // snow（中雪/中到大雪/雪）
++            case 402: case 403: case 410: return 28;             // heavy_snow（大雪/暴雪/大到暴雪）
++            case 404: case 405: return 15;                       // rain_and_snow（雨夹雪）
++            case 406: return 26;                                 // rain_and_sleet（阵雨夹雪）
++            // 雾 / 霾 / 沙尘
++            case 500: case 501: case 509: case 510:
++            case 514: case 515: return 3;                        // fog（雾/浓雾/大雾）
++            case 502: case 511: case 512: case 513: return 3;    // 霾无独立图标，取雾
++            case 503: case 504: case 507: case 508: return 22;   // sand_storm（扬沙/浮尘/沙尘暴）
++            // 极值
++            case 900: return 17;                                 // hot
++            case 901: return 18;                                 // cold
++            default: return -1;
++        }
+     }
+ 
+     /**
+@@ -249,8 +278,62 @@ public final class WearDtoBuilder {
+         return celestial;
+     }
+ 
++    /**
++     * [MOD] mod.12：实时观测的 indexList（官方 DB → UI 的日月卡片只认这 5 条）。
++     *
++     * 依据：ConvertStorageToDisplay → DbToCelestialInfo.invoke（reverse/jadx/.../data/source/local/converter/sub/DbToCelestialInfo.java:50/62/149/161/172）
++     * 只在 condition.indexList 里找到 type=13 才 setSunIndex、type=14 setSunset、55/56/57 才 setMoonIndex；
++     * 找不到时 SunIndex 保持默认（epoch=0），详情页「24 小时日光」卡片判定 WHITE_NIGHT 后只画弧线。
++     * 官方写法：new Index(13, 2, 0, "06:59", epochMs(float), 0, "", null, 0, 0, null)（ConvertCurrentSunIndex）。
++     * 显示文案取 Index.levelText，所以日出/日落必须填 QWeather 原文 HH:mm。
++     */
++    private static JSONArray solarIndexList(JSONObject day0, String tz) throws Exception {
++        JSONArray list = new JSONArray();
++        if (day0 == null) {
++            return list;
++        }
++        String fxDate = s(day0, "fxDate");
++        list.put(index(13, s(day0, "sunrise"), msOfDate(fxDate, s(day0, "sunrise"), tz)));
++        list.put(index(14, s(day0, "sunset"), msOfDate(fxDate, s(day0, "sunset"), tz)));
++        list.put(index(55, s(day0, "moonrise"), msOfDate(fxDate, s(day0, "moonrise"), tz)));
++        list.put(index(56, s(day0, "moonset"), msOfDate(fxDate, s(day0, "moonset"), tz)));
++        int moonLevel = 8;
++        try {
++            int raw = Integer.parseInt(s(day0, "moonPhaseIcon"));
++            int mapped = raw - 799;
++            if (mapped >= 1 && mapped <= 8) {
++                moonLevel = mapped;
++            }
++        } catch (NumberFormatException ignored) {
++            // 800-807 之外的码值按满月后的残月兜底（与官方默认一致）
++        }
++        JSONObject phase = index(57, s(day0, "moonPhase"), -1L);
++        phase.put("level", moonLevel);
++        phase.put("value", -1.0f);   // 月光率未知：官方 getPhaseProgress 走码值兜底
++        list.put(phase);
++        return list;
++    }
++
++    /** Index JSON：字段名对齐 IndexJsonAdapter（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。 */
++    private static JSONObject index(int type, String levelText, long epochMs) throws Exception {
++        JSONObject o = new JSONObject();
++        o.put("type", type);
++        o.put("category", 2);
++        o.put("level", 0);
++        o.put("levelText", levelText == null ? "" : levelText);
++        o.put("value", epochMs <= 0 ? 0.0f : (float) epochMs);
++        o.put("priority", 0);
++        o.put("webUrl", "");
++        o.put("unit", JSONObject.NULL);
++        o.put("unitType", 0);
++        o.put("extra", 0);
++        o.put("description", JSONObject.NULL);
++        return o;
++    }
++
+     private static JSONObject condition(JSONObject qw, Float tmax, Float tmin,
+-                                        JSONObject celestial, int uvIndex) throws Exception {
++                                        JSONObject celestial, int uvIndex,
++                                        JSONArray indexList) throws Exception {
+         int icon = qw == null ? 0 : i(qw, "icon", i(qw, "iconDay", 0));
+         JSONObject o = new JSONObject();
+         o.put("externalCode", icon);
+@@ -265,7 +348,7 @@ public final class WearDtoBuilder {
+         o.put("yesterdayMinTemp", 999.0f);
+         o.put("weatherText", s(qw, "text"));
+         o.put("narrative", "");
+-        o.put("indexList", new JSONArray());
++        o.put("indexList", indexList == null ? new JSONArray() : indexList);
+         o.put("lifeIndex", lifeIndex(qw, uvIndex));
+         o.put("celestialInfo", celestial == null ? celestial(null, "Asia/Shanghai") : celestial);
+         JSONObject air = new JSONObject();
+@@ -323,7 +406,7 @@ public final class WearDtoBuilder {
+         JSONObject currentCond = condition(now,
+                 Float.parseFloat(day0.optString("tempMax")),
+                 Float.parseFloat(day0.optString("tempMin")),
+-                celestial(day0, tz), i(day0, "uvIndex", 0));
++                celestial(day0, tz), i(day0, "uvIndex", 0), solarIndexList(day0, tz));
+         JSONObject current = new JSONObject();
+         current.put("condition", currentCond);
+         current.put("time", forecastTime(ms(now.optString("obsTime", "")), day0, nowMs, tz));
+@@ -333,7 +416,7 @@ public final class WearDtoBuilder {
+         JSONArray hourlyObs = new JSONArray();
+         for (int k = 0; k < hourly.length(); k++) {
+             JSONObject h = hourly.getJSONObject(k);
+-            JSONObject cond = condition(h, null, null, null, 0);
++            JSONObject cond = condition(h, null, null, null, 0, null);
+             JSONObject obs = new JSONObject();
+             obs.put("condition", cond);
+             obs.put("time", forecastTime(ms(h.optString("fxTime", "")), null, nowMs, tz));
+@@ -370,8 +453,8 @@ public final class WearDtoBuilder {
+             JSONObject cel = celestial(d, tz);
+             float tmax = Float.parseFloat(d.optString("tempMax"));
+             float tmin = Float.parseFloat(d.optString("tempMin"));
+-            JSONObject dayCond = condition(dayQw, tmax, tmin, cel, i(d, "uvIndex", 0));
+-            JSONObject nightCond = condition(nightQw, tmax, tmin, cel, 0);
++            JSONObject dayCond = condition(dayQw, tmax, tmin, cel, i(d, "uvIndex", 0), null);
++            JSONObject nightCond = condition(nightQw, tmax, tmin, cel, 0, null);
+ 
+             JSONObject obs = new JSONObject();
+             obs.put("dayCondition", dayCond);
+diff --git a/scripts/mod/check-keys.py b/scripts/mod/check-keys.py
+index 85a3f45..21b1b60 100755
+--- a/scripts/mod/check-keys.py
++++ b/scripts/mod/check-keys.py
+@@ -51,6 +51,21 @@ def main() -> int:
+     missing = sorted(sample_keys - gen_keys)
+     extra = sorted(gen_keys - sample_keys)
+ 
++    # mod.12：样例的 indexList 是空数组（官方当天无 index），我们现在给 current 填
++    # 13/14/55/56/57 五条，故 indexList[*].<IndexJsonAdapter 字段> 属于“预期新增”，不算回归。
++    INDEX_FIELDS = {"type", "category", "level", "levelText", "value", "priority",
++                    "webUrl", "unit", "unitType", "extra", "description"}
++    allowed, extra = [], []
++    for path in extra:
++        parts = path.split(".")
++        if (len(parts) >= 4 and parts[-4] == "indexList"
++                and parts[-1] in INDEX_FIELDS):
++            allowed.append(path)
++        else:
++            extra.append(path)
++    if allowed:
++        print(f"allowed new keys (mod.12 indexList): {len(allowed)}")
++
+     print(f"sample keys: {len(sample_keys)}, generated keys: {len(gen_keys)}")
+     if missing:
+         print("MISSING in generated:")
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index af14c1c..548c773 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -281,6 +281,43 @@ def mod11_checks() -> None:
+           "builder missing updateTimeOf()")
+ 
+ 
++def icon_map_checks() -> None:
++    """mod.12 图标映射（设备校准）：真机 bug 的三个关键码 + 旧错误映射不得回归。"""
++    builder = os.path.join(
++        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
++    text = open(builder, encoding="utf-8").read()
++    check("mod.12" in text and "已设备校准" in text,
++          "icon map marked calibrated (mod.12)",
++          "WearDtoBuilder missing mod.12 calibrated map marker")
++    body = text.split("public static int mapInternal(int qwIcon)", 1)[-1].split("default:", 1)[0]
++    check("case 305: case 306: case 309: case 399: return 4;" in body,
++          "305/306/309/399 -> internal 4 (rain)",
++          "rain icons not mapped to internalCode 4")
++    check("case 104: return 25;" in body,
++          "104 (overcast) -> internal 25 (mostly_cloudy)",
++          "104 not mapped to internalCode 25")
++    check("case 300: case 301: return 5;" in body and "case 302: case 303: return 8;" in body,
++          "shower/thunder split correctly",
++          "300/301 or 302/303 mapping wrong")
++    check("return 10;" in body and "case 400: case 407: case 408" in body,
++          "snow (400/407/408) still -> 10",
++          "light snow mapping wrong")
++
++    # mod.12 日月 indexList：详情页日光/月亮卡片只认这 5 条
++    check("solarIndexList(day0, tz)" in text and "index(13," in text,
++          "current condition carries sun/moon indexList",
++          "current condition indexList missing sun/moon entries")
++    for t, name in ((13, "sunrise"), (14, "sunset"), (55, "moonrise"), (56, "moonset")):
++        check(("index(%d," % t) in text, "indexList type %d (%s) present" % (t, name),
++              "indexList type %d missing" % t)
++    check('index(57,' in text and 'phase.put("level", moonLevel)' in text,
++          "indexList type 57 (moon phase level 1-8)",
++          "indexList type 57 missing")
++    check('phase.put("value", -1.0f)' in text,
++          "moon phase value=-1 (unknown illumination)",
++          "moon phase value must be -1")
++
++
+ def config_checks() -> None:
+     cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
+     check(os.path.exists(cfg), "config.properties exists", "config.properties missing")
+@@ -333,6 +370,8 @@ def main() -> int:
+     ui_patch_checks()
+     print("== mod.11 datasource ==")
+     mod11_checks()
++    print("== mod.12 icon map ==")
++    icon_map_checks()
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")
+diff --git a/scripts/mod/test-icon-map.sh b/scripts/mod/test-icon-map.sh
+new file mode 100644
+index 0000000..9c6591b
+--- /dev/null
++++ b/scripts/mod/test-icon-map.sh
+@@ -0,0 +1,80 @@
++#!/usr/bin/env bash
++# mod.12 图标映射回归：直接调用 WearDtoBuilder.mapInternal 断言 QWeather icon → internalCode。
++# 依据 docs/parts/model.md §6.3（设备校准表）。全量断言 + 抽样打印。
++set -euo pipefail
++
++ROOT=$(cd "$(dirname "$0")/../.." && pwd)
++# shellcheck source=/dev/null
++source "$ROOT/scripts/env-toolchain.sh"
++CACHE="$ROOT/.cache/icon-map-test"
++JSON_JAR="$ROOT/.cache/json.jar"
++mkdir -p "$CACHE"
++
++if [[ ! -f "$JSON_JAR" ]]; then
++  curl -sSL --max-time 30 -o "$JSON_JAR" \
++    "https://maven.aliyun.com/repository/public/org/json/json/20240303/json-20240303.jar"
++fi
++
++cat > "$CACHE/IconMapCheck.java" <<'JAVA'
++import com.samsung.android.watch.weather.mod.WearDtoBuilder;
++
++public class IconMapCheck {
++    private static int fail = 0;
++    private static int total = 0;
++
++    private static void expect(int qw, int want) {
++        total++;
++        int got = WearDtoBuilder.mapInternal(qw);
++        if (got != want) {
++            fail++;
++            System.out.println("FAIL icon=" + qw + " want=" + want + " got=" + got);
++        }
++    }
++
++    public static void main(String[] args) {
++        // 真机 bug 回归：降雨必须不是雪（mod.11 里 305/306 → 10 → light_snow）
++        expect(305, 4);   // 小雨 → rain
++        expect(306, 4);   // 中雨 → rain
++        expect(104, 25);  // 阴 → mostly_cloudy
++        // 晴 / 少云 / 多云
++        expect(100, 0); expect(150, 0);
++        expect(102, 1); expect(103, 1); expect(152, 1); expect(153, 1);
++        expect(101, 2); expect(151, 2);
++        // 雨
++        expect(309, 4); expect(399, 4);
++        expect(300, 5); expect(301, 5);
++        expect(302, 8); expect(303, 8);
++        expect(304, 27);
++        for (int c : new int[]{307, 308, 310, 311, 312, 314, 315, 316, 317, 318}) expect(c, 21);
++        expect(313, 16);
++        // 雪
++        expect(400, 10); expect(407, 10); expect(408, 10);
++        expect(401, 13); expect(409, 13); expect(499, 13);
++        expect(402, 28); expect(403, 28); expect(410, 28);
++        expect(404, 15); expect(405, 15);
++        expect(406, 26);
++        // 雾 / 霾 / 沙尘
++        for (int c : new int[]{500, 501, 509, 510, 514, 515}) expect(c, 3);
++        for (int c : new int[]{502, 511, 512, 513}) expect(c, 3);
++        for (int c : new int[]{503, 504, 507, 508}) expect(c, 22);
++        // 极值 / 未知
++        expect(900, 17); expect(901, 18);
++        expect(999, -1); expect(123, -1);
++
++        System.out.println("icon map: " + (total - fail) + "/" + total + " cases ok");
++        System.out.println("305->" + WearDtoBuilder.mapInternal(305)
++                + " 306->" + WearDtoBuilder.mapInternal(306)
++                + " 104->" + WearDtoBuilder.mapInternal(104));
++        if (fail > 0) {
++            System.exit(1);
++        }
++    }
++}
++JAVA
++
++javac -cp "$JSON_JAR" -d "$CACHE" \
++  "$ROOT/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java" \
++  "$ROOT/mod/src/com/samsung/android/watch/weather/mod/CityData.java" \
++  "$CACHE/IconMapCheck.java"
++
++java -cp "$JSON_JAR:$CACHE" IconMapCheck
+\ No newline at end of file

@@ -46,23 +46,52 @@ public final class WearDtoBuilder {
         }
     }
 
-    // ---- 图标兜底映射（model.md §6.3，未经设备图标核对） ----
-    private static int mapInternal(int qwIcon) {
-        if (qwIcon == 100) return 0;
-        if (qwIcon == 101 || qwIcon == 102 || qwIcon == 103 || qwIcon == 150
-                || qwIcon == 151 || qwIcon == 152 || qwIcon == 153) return 2;
-        if (qwIcon == 104) return 4;
-        if (qwIcon == 300 || qwIcon == 301 || qwIcon == 305 || qwIcon == 306
-                || qwIcon == 309 || qwIcon == 399) return 10;
-        if (qwIcon == 302 || qwIcon == 303 || qwIcon == 304) return 12;
-        if (qwIcon == 307 || qwIcon == 308 || qwIcon == 310 || qwIcon == 311
-                || qwIcon == 312 || qwIcon == 313 || qwIcon == 314 || qwIcon == 315
-                || qwIcon == 316 || qwIcon == 317 || qwIcon == 318) return 11;
-        if (qwIcon == 400 || qwIcon == 401 || qwIcon == 499) return 15;
-        if (qwIcon == 402 || qwIcon == 403) return 16;
-        if (qwIcon == 404 || qwIcon == 405 || qwIcon == 406 || qwIcon == 407) return 17;
-        if (qwIcon >= 500 && qwIcon <= 515) return 20;
-        return -1;
+    // ---- [MOD] mod.12：QWeather icon → 官方 internalCode（已设备校准） ----
+    //
+    // 依据（反向推导，不是猜）：
+    //   WeatherIconConverter.table: internalCode → 图标索引（reverse/jadx/.../domain/resource/WeatherIconConverter.java:23）
+    //   AnimIconProvider.animation_white: 图标索引 → 动画资源（.../ui/common/resource/impl/AnimIconProvider.java:53）
+    //   索引语义：0 sunny / 1 clear / 2 partly_cloud / 3 partly_cloud_night / 4 cloudy /
+    //   5 fog / 6 rain / 7 shower / 8 partly_sunny_with_shower / 9 thunderstorm /
+    //   10 partly_sunny_with_thunder / 11 light_snow / 12 partly_sunny_with_flurries /
+    //   13 snow / 14 rain_and_snow / 15 ice / 16 hot / 17 cold / 18 wind /
+    //   19 rain_and_thunder / 20 heavy_rain / 21 sand_storm / 22 hurricane /
+    //   23 mostly_sunny / 24 mostly_clear / 25 mostly_cloudy / 26 mostly_cloudy_night /
+    //   27 heavy_snow / 28 rain_and_sleet / 29 hail
+    //
+    // 真机反例（mod.11）：305/306 走 internalCode 10 → 索引 11 = white/light_snow.json，
+    // 于是中雨显示雪花。mod.12 改为 4 → 索引 6 = white/rain.json。
+    public static int mapInternal(int qwIcon) {
+        switch (qwIcon) {
+            // 晴 / 少云 / 多云 / 阴
+            case 100: case 150: return 0;                       // sunny
+            case 102: case 103: case 152: case 153: return 1;    // partly_cloud
+            case 101: case 151: return 2;                        // cloudy
+            case 104: return 25;                                 // mostly_cloudy（阴）
+            // 雨
+            case 305: case 306: case 309: case 399: return 4;    // rain（小雨/中雨/毛毛雨）
+            case 300: case 301: return 5;                        // shower（阵雨）
+            case 302: case 303: return 8;                        // thunderstorm（雷阵雨）
+            case 304: return 27;                                 // hail（雷阵雨伴冰雹）
+            case 307: case 308: case 310: case 311: case 312:
+            case 314: case 315: case 316: case 317: case 318: return 21; // heavy_rain（大雨/暴雨）
+            case 313: return 16;                                 // ice（冻雨）
+            // 雪
+            case 400: case 407: case 408: return 10;             // light_snow（小雪/阵雪/小到中雪）
+            case 401: case 409: case 499: return 13;             // snow（中雪/中到大雪/雪）
+            case 402: case 403: case 410: return 28;             // heavy_snow（大雪/暴雪/大到暴雪）
+            case 404: case 405: return 15;                       // rain_and_snow（雨夹雪）
+            case 406: return 26;                                 // rain_and_sleet（阵雨夹雪）
+            // 雾 / 霾 / 沙尘
+            case 500: case 501: case 509: case 510:
+            case 514: case 515: return 3;                        // fog（雾/浓雾/大雾）
+            case 502: case 511: case 512: case 513: return 3;    // 霾无独立图标，取雾
+            case 503: case 504: case 507: case 508: return 22;   // sand_storm（扬沙/浮尘/沙尘暴）
+            // 极值
+            case 900: return 17;                                 // hot
+            case 901: return 18;                                 // cold
+            default: return -1;
+        }
     }
 
     /**
@@ -249,8 +278,62 @@ public final class WearDtoBuilder {
         return celestial;
     }
 
+    /**
+     * [MOD] mod.12：实时观测的 indexList（官方 DB → UI 的日月卡片只认这 5 条）。
+     *
+     * 依据：ConvertStorageToDisplay → DbToCelestialInfo.invoke（reverse/jadx/.../data/source/local/converter/sub/DbToCelestialInfo.java:50/62/149/161/172）
+     * 只在 condition.indexList 里找到 type=13 才 setSunIndex、type=14 setSunset、55/56/57 才 setMoonIndex；
+     * 找不到时 SunIndex 保持默认（epoch=0），详情页「24 小时日光」卡片判定 WHITE_NIGHT 后只画弧线。
+     * 官方写法：new Index(13, 2, 0, "06:59", epochMs(float), 0, "", null, 0, 0, null)（ConvertCurrentSunIndex）。
+     * 显示文案取 Index.levelText，所以日出/日落必须填 QWeather 原文 HH:mm。
+     */
+    private static JSONArray solarIndexList(JSONObject day0, String tz) throws Exception {
+        JSONArray list = new JSONArray();
+        if (day0 == null) {
+            return list;
+        }
+        String fxDate = s(day0, "fxDate");
+        list.put(index(13, s(day0, "sunrise"), msOfDate(fxDate, s(day0, "sunrise"), tz)));
+        list.put(index(14, s(day0, "sunset"), msOfDate(fxDate, s(day0, "sunset"), tz)));
+        list.put(index(55, s(day0, "moonrise"), msOfDate(fxDate, s(day0, "moonrise"), tz)));
+        list.put(index(56, s(day0, "moonset"), msOfDate(fxDate, s(day0, "moonset"), tz)));
+        int moonLevel = 8;
+        try {
+            int raw = Integer.parseInt(s(day0, "moonPhaseIcon"));
+            int mapped = raw - 799;
+            if (mapped >= 1 && mapped <= 8) {
+                moonLevel = mapped;
+            }
+        } catch (NumberFormatException ignored) {
+            // 800-807 之外的码值按满月后的残月兜底（与官方默认一致）
+        }
+        JSONObject phase = index(57, s(day0, "moonPhase"), -1L);
+        phase.put("level", moonLevel);
+        phase.put("value", -1.0f);   // 月光率未知：官方 getPhaseProgress 走码值兜底
+        list.put(phase);
+        return list;
+    }
+
+    /** Index JSON：字段名对齐 IndexJsonAdapter（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。 */
+    private static JSONObject index(int type, String levelText, long epochMs) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("type", type);
+        o.put("category", 2);
+        o.put("level", 0);
+        o.put("levelText", levelText == null ? "" : levelText);
+        o.put("value", epochMs <= 0 ? 0.0f : (float) epochMs);
+        o.put("priority", 0);
+        o.put("webUrl", "");
+        o.put("unit", JSONObject.NULL);
+        o.put("unitType", 0);
+        o.put("extra", 0);
+        o.put("description", JSONObject.NULL);
+        return o;
+    }
+
     private static JSONObject condition(JSONObject qw, Float tmax, Float tmin,
-                                        JSONObject celestial, int uvIndex) throws Exception {
+                                        JSONObject celestial, int uvIndex,
+                                        JSONArray indexList) throws Exception {
         int icon = qw == null ? 0 : i(qw, "icon", i(qw, "iconDay", 0));
         JSONObject o = new JSONObject();
         o.put("externalCode", icon);
@@ -265,7 +348,7 @@ public final class WearDtoBuilder {
         o.put("yesterdayMinTemp", 999.0f);
         o.put("weatherText", s(qw, "text"));
         o.put("narrative", "");
-        o.put("indexList", new JSONArray());
+        o.put("indexList", indexList == null ? new JSONArray() : indexList);
         o.put("lifeIndex", lifeIndex(qw, uvIndex));
         o.put("celestialInfo", celestial == null ? celestial(null, "Asia/Shanghai") : celestial);
         JSONObject air = new JSONObject();
@@ -323,7 +406,7 @@ public final class WearDtoBuilder {
         JSONObject currentCond = condition(now,
                 Float.parseFloat(day0.optString("tempMax")),
                 Float.parseFloat(day0.optString("tempMin")),
-                celestial(day0, tz), i(day0, "uvIndex", 0));
+                celestial(day0, tz), i(day0, "uvIndex", 0), solarIndexList(day0, tz));
         JSONObject current = new JSONObject();
         current.put("condition", currentCond);
         current.put("time", forecastTime(ms(now.optString("obsTime", "")), day0, nowMs, tz));
@@ -333,7 +416,7 @@ public final class WearDtoBuilder {
         JSONArray hourlyObs = new JSONArray();
         for (int k = 0; k < hourly.length(); k++) {
             JSONObject h = hourly.getJSONObject(k);
-            JSONObject cond = condition(h, null, null, null, 0);
+            JSONObject cond = condition(h, null, null, null, 0, null);
             JSONObject obs = new JSONObject();
             obs.put("condition", cond);
             obs.put("time", forecastTime(ms(h.optString("fxTime", "")), null, nowMs, tz));
@@ -370,8 +453,8 @@ public final class WearDtoBuilder {
             JSONObject cel = celestial(d, tz);
             float tmax = Float.parseFloat(d.optString("tempMax"));
             float tmin = Float.parseFloat(d.optString("tempMin"));
-            JSONObject dayCond = condition(dayQw, tmax, tmin, cel, i(d, "uvIndex", 0));
-            JSONObject nightCond = condition(nightQw, tmax, tmin, cel, 0);
+            JSONObject dayCond = condition(dayQw, tmax, tmin, cel, i(d, "uvIndex", 0), null);
+            JSONObject nightCond = condition(nightQw, tmax, tmin, cel, 0, null);
 
             JSONObject obs = new JSONObject();
             obs.put("dayCondition", dayCond);

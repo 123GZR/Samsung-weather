@@ -198,7 +198,7 @@
 | `maxTemp` / `minTemp` | float | 最高 / 最低温（℃）；缺省 `999.0` |
 | `yesterdayMaxTemp` / `yesterdayMinTemp` | float | 昨日最高 / 最低温；缺省 `999.0` |
 | `weatherText` / `narrative` | String | 天气现象文案 / 描述长文案 |
-| `indexList` | `List<Index>` | 附加指数列表（空数组） |
+| `indexList` | `List<Index>` | 附加指数列表。**mod.12 起 current 必须含 5 条：13 日出 / 14 日落 / 55 月升 / 56 月落 / 57 月相**（否则详情页日光/月亮卡片空白，见 §4.6）；hourly / daily 仍为空数组 |
 | `lifeIndex` | `LifeIndex` | 风/湿度/气压/UV/能见度/露点/降水（§4.5） |
 | `celestialInfo` | `CelestialInfo` | 日出日落 / 月出月落 / 月相（§4.6） |
 | `airPollution` | `AirPollution` | AQI / PM10 / PM2.5（§4.7） |
@@ -240,6 +240,10 @@
 - `sunIndex: SunIndex`：`sunrise: Sunrise`、`sunset: Sunset`、`civilDawn/Dusk`、`nauticalDawn/Dusk`、`astronomicalDawn/Dusk`（long 毫秒）。`Sunrise/Sunset`：`epochTime` long、`title/phrase/url` String、`arcticType: ArcticType`（`SunIndex.java:17-24`、`Sunrise.java:17-21`）。
 - `moonIndex: MoonIndex`：`moonrise: Moonrise`、`moonset: Moonset`、`phase: MoonPhase`。`MoonPhase`：`code` int、`moonProgress` float、`phrase/url` String（`MoonIndex.java:15-17`、`MoonPhase.java:16-19`）。
 
+
+> **mod.12 注意（真机 bug）**：DTO 里的 `celestialInfo` 在 DB→UI 会被 `DbToCelestialInfo` 覆盖——它遍历 `condition.indexList`，只有找到 `type=13/14` 才 `setSunIndex/setSunset`，`55/56/57` 才 `setMoonIndex`，并用 `ForecastTime` 的 `sunRiseTime/sunSetTime/moonRiseTime/moonSetTime` 作时间。因此 `celestialInfo` 只是「兜底占位」，**真正生效的是 indexList + ForecastTime**；缺 indexList 时 `SunIndex` 保持默认（epoch=0），详情页「24 小时日光」卡片判定 `WHITE_NIGHT` 只画弧线。
+>
+> 当前实现（`WearDtoBuilder.solarIndexList`）：日/月升落 `levelText` 填 QWeather 原文 `HH:mm`、`value` 填 epoch 毫秒的 float；月相 `57` 的 `level = moonPhaseIcon - 799`（钳到 1~8，异常回 8）、`levelText = moonPhase`、`value = -1`（月光率未知，官方 `getPhaseProgress` 走码值兜底）。
 ### 4.7 `AirPollution` / `AQI`
 
 证据：`AirPollution.java:14-16`；适配器 L25。`aqi/pm10/pm25` 均为 `AQI`：`value` float、`maxValue/level/levelRange` int、`category/levelText/valueText/phrase/title/url` String、`icon` int（`AQI.java:20-29`；`AQIJsonAdapter.java:27`）。
@@ -294,23 +298,42 @@
 - 本 APK 是手表端服务/展示层，原始 CP 报文 → `internalCode/externalCode` 的解析在手机端适配层，**不在本仓库**；code `0~28` 各自对应的天气现象在本 APK 内**未确认**，需反查手机端天气库或设备对照图标资源。
 - 图标资源名→索引的最终绑定在 `WeatherIconProvider` 实现类（接口 `ui/common/resource/WeatherIconProvider.java:8`）；jadx 只见接口与动画实现 `impl/AnimIconProvider.java`，完整 drawable 绑定表**未确认**。
 
-### 6.3 QWeather icon → 内部 code 临时兜底分组（占位，需设备校准）
+### 6.3 QWeather icon → 内部 code（mod.12 已设备校准）
 
-> 把 QWeather `icon` 归并到少量内部 code；`internalCode` 填本表值，`externalCode` 保留原始 icon 便于追溯。**映射未经设备图标核对，标记未确认。**
+> 真机回归（2026-12-14）发现的 bug：`305/306`（小雨/中雨）被映射到 `internalCode 10`，而官方 `WeatherIconConverter.table` 把 `10` 映射到图标索引 `11`、`AnimIconProvider.animation_white[11] = white/light_snow.json`，于是**降雨显示成雪花**（用户照片：周三 17°/13°、周四 20°/13°、周五 20°/14°、周六 15°/8° 全是雪花）。
+>
+> 校准方法（反推，不是猜）：
+> 1. `WeatherIconConverter.table`：`internalCode → 图标索引`（`reverse/jadx/.../domain/resource/WeatherIconConverter.java:23`）；
+> 2. `AnimIconProvider.animation_white`：`图标索引 → 动画资源`（`.../ui/common/resource/impl/AnimIconProvider.java:53`）；
+> 3. 按索引语义（`0 sunny / 2 partly_cloud / 4 cloudy / 5 fog / 6 rain / 7 shower / 8 partly_sunny_with_shower / 9 thunderstorm / 11 light_snow / 13 snow / 15 ice / 16 hot / 17 cold / 19 rain_and_thunder / 20 heavy_rain / 21 sand_storm / 25 mostly_cloudy / 26 mostly_cloudy_night / 27 heavy_snow / 28 rain_and_sleet / 29 hail`）给每个 QWeather icon 选最贴近的动画，再反查 `internalCode`。
+>
+> 断言脚本：`bash scripts/mod/test-icon-map.sh`（59 条全量用例，含 `305→4`、`306→4`、`104→25`）。
 
-| QWeather icon 段 | 现象 | 临时内部 code | 备注 |
-| --- | --- | --- | --- |
-| `100` | 晴 | `0` | 昼/夜由 `ForecastTime.isDayOrNight` 决定 |
-| `101,102,103,150,151,152,153` | 多云/少云/晴间多云 | `2` | `15x` 为夜间多云类 |
-| `104` | 阴 | `4` | — |
-| `300,301,305,306,309,399` | 小雨/阵雨/毛毛雨 | `10` | — |
-| `302,303,304` | 雷阵雨/雷暴/冰雹 | `12` | — |
-| `307,308,310~318` | 大雨/暴雨/强降雨 | `11` | — |
-| `400,401,499` | 小雪/中雪 | `15` | — |
-| `402,403` | 大雪/暴雪 | `16` | — |
-| `404~407` | 雨夹雪/冻雨等 | `17` | — |
-| `500~515` | 雾/霾/沙尘/扬沙 | `20` | — |
-| 其它 | 未匹配 | `-1` | 未知图标兜底 |
+| QWeather icon | 天气 | internalCode | 渲染动画 | 备注 |
+| --- | --- | --- | --- | --- |
+| `100, 150` | 晴 | `0` | `sunny` | 夜间由 `ForecastTime.isDayOrNight` 转 `clear` |
+| `102, 103, 152, 153` | 少云 / 晴间多云 | `1` | `partly_cloud` | — |
+| `101, 151` | 多云 | `2` | `cloudy` | — |
+| `104` | 阴 | `25` | `mostly_cloudy` | mod.11 曾错用 `4`（→ 索引 6 rain） |
+| `305, 306, 309, 399` | 小雨 / 中雨 / 毛毛雨 / 雨 | `4` | `rain` | **本次真机 bug 修复点**（原 `10` → 小雪） |
+| `300, 301` | 阵雨 | `5` | `shower` | — |
+| `302, 303` | 雷阵雨 | `8` | `thunderstorm` | 原 `12`（→ 索引 12 阵雪） |
+| `304` | 雷阵雨伴冰雹 | `27` | `hail` | 原 `12` |
+| `307, 308, 310~312, 314~318` | 大雨 / 暴雨级 | `21` | `heavy_rain` | 原 `11`（→ 小雪） |
+| `313` | 冻雨 | `16` | `ice` | 原 `11` |
+| `400, 407, 408` | 小雪 / 阵雪 / 小到中雪 | `10` | `light_snow` | — |
+| `401, 409, 499` | 中雪 / 中到大雪 / 雪 | `13` | `snow` | 原 `15`（→ 雨夹雪） |
+| `402, 403, 410` | 大雪 / 暴雪 / 大到暴雪 | `28` | `heavy_snow` | 原 `16`（→ 冻雨） |
+| `404, 405` | 雨夹雪 / 雨雪 | `15` | `rain_and_snow` | 原 `17`（→ hot） |
+| `406` | 阵雨夹雪 | `26` | `rain_and_sleet` | 原 `17` |
+| `500, 501, 509, 510, 514, 515` | 雾 / 浓雾 / 大雾 | `3` | `fog` | — |
+| `502, 511, 512, 513` | 霾（各强度） | `3` | `fog` | 官方无独立霾图标，取雾 |
+| `503, 504, 507, 508` | 扬沙 / 浮尘 / 沙尘暴 / 强沙尘暴 | `22` | `sand_storm` | 原 `20`（→ 雷雨） |
+| `900` | 热 | `17` | `hot` | 原未覆盖 |
+| `901` | 冷 | `18` | `cold` | 原未覆盖 |
+| 其它 | 未知 | `-1` | 默认 | 官方 `table` 里 `-1 → 0`（晴） |
+
+> `externalCode` 始终保留 QWeather 原始 `icon`，便于回溯；`iconNum` 仍为 `-1`，由官方按 `internalCode` 查表。
 
 ## 7. QWeather → WearDto/WearWeatherDto 字段映射
 

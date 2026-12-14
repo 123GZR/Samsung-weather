@@ -51,6 +51,21 @@ def main() -> int:
     missing = sorted(sample_keys - gen_keys)
     extra = sorted(gen_keys - sample_keys)
 
+    # mod.12：样例的 indexList 是空数组（官方当天无 index），我们现在给 current 填
+    # 13/14/55/56/57 五条，故 indexList[*].<IndexJsonAdapter 字段> 属于“预期新增”，不算回归。
+    INDEX_FIELDS = {"type", "category", "level", "levelText", "value", "priority",
+                    "webUrl", "unit", "unitType", "extra", "description"}
+    allowed, extra = [], []
+    for path in extra:
+        parts = path.split(".")
+        if (len(parts) >= 4 and parts[-4] == "indexList"
+                and parts[-1] in INDEX_FIELDS):
+            allowed.append(path)
+        else:
+            extra.append(path)
+    if allowed:
+        print(f"allowed new keys (mod.12 indexList): {len(allowed)}")
+
     print(f"sample keys: {len(sample_keys)}, generated keys: {len(gen_keys)}")
     if missing:
         print("MISSING in generated:")

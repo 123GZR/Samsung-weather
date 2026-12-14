@@ -281,6 +281,43 @@ def mod11_checks() -> None:
           "builder missing updateTimeOf()")
 
 
+def icon_map_checks() -> None:
+    """mod.12 图标映射（设备校准）：真机 bug 的三个关键码 + 旧错误映射不得回归。"""
+    builder = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
+    text = open(builder, encoding="utf-8").read()
+    check("mod.12" in text and "已设备校准" in text,
+          "icon map marked calibrated (mod.12)",
+          "WearDtoBuilder missing mod.12 calibrated map marker")
+    body = text.split("public static int mapInternal(int qwIcon)", 1)[-1].split("default:", 1)[0]
+    check("case 305: case 306: case 309: case 399: return 4;" in body,
+          "305/306/309/399 -> internal 4 (rain)",
+          "rain icons not mapped to internalCode 4")
+    check("case 104: return 25;" in body,
+          "104 (overcast) -> internal 25 (mostly_cloudy)",
+          "104 not mapped to internalCode 25")
+    check("case 300: case 301: return 5;" in body and "case 302: case 303: return 8;" in body,
+          "shower/thunder split correctly",
+          "300/301 or 302/303 mapping wrong")
+    check("return 10;" in body and "case 400: case 407: case 408" in body,
+          "snow (400/407/408) still -> 10",
+          "light snow mapping wrong")
+
+    # mod.12 日月 indexList：详情页日光/月亮卡片只认这 5 条
+    check("solarIndexList(day0, tz)" in text and "index(13," in text,
+          "current condition carries sun/moon indexList",
+          "current condition indexList missing sun/moon entries")
+    for t, name in ((13, "sunrise"), (14, "sunset"), (55, "moonrise"), (56, "moonset")):
+        check(("index(%d," % t) in text, "indexList type %d (%s) present" % (t, name),
+              "indexList type %d missing" % t)
+    check('index(57,' in text and 'phase.put("level", moonLevel)' in text,
+          "indexList type 57 (moon phase level 1-8)",
+          "indexList type 57 missing")
+    check('phase.put("value", -1.0f)' in text,
+          "moon phase value=-1 (unknown illumination)",
+          "moon phase value must be -1")
+
+
 def config_checks() -> None:
     cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
     check(os.path.exists(cfg), "config.properties exists", "config.properties missing")
@@ -333,6 +370,8 @@ def main() -> int:
     ui_patch_checks()
     print("== mod.11 datasource ==")
     mod11_checks()
+    print("== mod.12 icon map ==")
+    icon_map_checks()
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

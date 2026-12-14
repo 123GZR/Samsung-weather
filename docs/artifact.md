@@ -523,3 +523,30 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.11.apk reverse/apk-
 android-sdk/build-tools/36.1.0/aapt dump --values resources build/Weather-1.1.30.60-mod.11.apk | grep 和风天气
 unzip -p build/Weather-1.1.30.60-mod.11.apk classes2.dex > /tmp/c2.dex && strings /tmp/c2.dex | grep "mod.11 dropped phone weather_data"
 ```
+
+## 20. mod.12（2026-12-14/15，图标映射设备校准 + 详情页日月卡片）
+
+| 项 | 值 |
+| --- | --- |
+| 产物 | `build/Weather-1.1.30.60-mod.12.apk` |
+| 体积 / SHA-256 | 29,017,931 B / `c095a38c714c0ff9b01e4708dd130df017e0b625ad5058ad8eeba2d634af53db` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（覆盖安装） |
+| 签名 | 自签 keystore（CN=Samsung Weather Mod，证书 `0ad7b890…`），apksigner v3 通过 |
+
+### 20.1 改动面
+
+- `mod/.../WearDtoBuilder.mapInternal`：按 `WeatherIconConverter.table` + `AnimIconProvider.animation_white` 反推重写全表（`private` → `public static` 便于断言）；小雨/中雨 `305/306 → 4`（rain），阴 `104 → 25`（mostly_cloudy），雷阵雨 `302/303 → 8`，冰雹 `304 → 27`，大雨/暴雨 `307/308/310-312/314-318 → 21`，雪 `400/407/408 → 10`、`401/409/499 → 13`、`402/403/410 → 28`，雨夹雪 `404/405 → 15`、`406 → 26`，雾/霾 `→ 3`，沙尘 `→ 22`，热/冷 `900/901 → 17/18`。
+- `WearDtoBuilder.condition(...)` 增加 `indexList` 参数；新增 `solarIndexList()` / `index()`：current 观测填 13 日出、14 日落、55 月升、56 月落、57 月相（`level=moonPhaseIcon-799` 钳 1-8、`levelText=moonPhase`、`value=-1`），hourly/daily 仍空。
+- `scripts/mod/test-icon-map.sh`（新）：59 条图标用例，含 `305→4`、`306→4`、`104→25`。
+- `scripts/mod/check-keys.py`：把 `indexList[*].<11 个 Index 字段>` 列为预期新增键。
+- `selfcheck.py`：追加 12 条断言（图标 5 条 + 日月 7 条）。
+- 补丁存档：`patches/mod12-icon-and-solar.patch`。
+- 文档：`docs/parts/model.md` §6.3 改「已设备校准」并给依据；§4.3/§4.6 说明 indexList 与 `DbToCelestialInfo`。
+
+### 20.2 复核命令
+
+```bash
+bash scripts/mod/test-icon-map.sh            # 59/59，打印 305->4 306->4 104->25
+bash scripts/mod/gen-payload-jvm.sh && python3 scripts/mod/check-keys.py
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.12.apk
+```

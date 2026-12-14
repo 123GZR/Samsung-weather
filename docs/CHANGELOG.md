@@ -285,3 +285,43 @@
 ### 待办
 - 带城市清单复验 `guard:` 回读与一次真实和风重写（脚本 `scripts/mod/selfcheck.py` 已有静态断言，运行时行未拍到）。
 - 真机（配对 + 三星账号）验证官方手动刷新是否仍写库，以及回读自愈的覆盖时延。
+
+## 2026-12-14 · mod.12 · 图标映射设备校准（修真机「下雨画成雪花」）
+
+### 真机证据
+- 用户手表照片（佛山，2026-12-14）：周三 17°/13°、周四 20°/13°、周五 20°/14°、周六 15°/8° 全部雪花图标；周日 15°/7° 云图标。
+- 和风实拉（佛山 101280800，同日 22:xx）：12/16 `iconDay=306` 中雨、12/17 `305` 小雨、12/18 `305` 小雨、12/19 `306` 中雨、12/20 `101` 多云 —— 即**降雨日被画成雪**（温度差 1~2° 为刷新时点不同，忽略）。
+
+### 根因
+- `WearDtoBuilder.mapInternal`（mod.11 版）把 `305/306/300/301/309/399` 归到 `internalCode 10`；
+- 官方 `WeatherIconConverter.table`：`10 → 图标索引 11`；`AnimIconProvider.animation_white[11] = white/light_snow.json` → 小雪动画。
+- 同表还错：`104 阴 → 4`（索引 6 = rain）、`302/303/304 → 12`（索引 12 = partly_sunny_with_flurries）、`500~515 → 20`（索引 19 = rain_and_thunder）。
+
+### 改动（只动 `mapInternal`）
+- 依据 `WeatherIconConverter.table` + `AnimIconProvider.animation_white` 反推重写全表：晴 `0`、少云 `1`、多云 `2`、阴 `25`；小雨/中雨 `4`、阵雨 `5`、雷阵雨 `8`、冰雹 `27`、大雨/暴雨 `21`、冻雨 `16`；小雪 `10`、中雪 `13`、大雪 `28`、雨夹雪 `15`、阵雨夹雪 `26`；雾/霾 `3`、沙尘 `22`、热 `17`、冷 `18`、未知 `-1`。
+- `mapInternal` 由 private 改为 `public static` 以便 JVM 侧断言；新增 `scripts/mod/test-icon-map.sh`（59 条用例，含 `305→4`、`306→4`、`104→25`），`selfcheck.py` 追加 5 条静态断言。
+- `providerName`、数据链路、下发结构一律未动（本版只修图标）。
+
+### 产物与静态验证
+- `build/Weather-1.1.30.60-mod.12.apk`，29,017,931 B，SHA-256 `debe97fac52436470b4bf66721ed5893b539aa7d3e3b093b1d7ef879e73d534c`；`apksigner` v3 通过，`versionCode 113060000` 不变。
+- `bash scripts/mod/test-icon-map.sh` → `icon map: 59/59 cases ok`，打印 `305->4 306->4 104->25`。
+- `selfcheck.py` 全 PASS（含 mod.12 的 5 条断言、656 键 0 缺失/0 多余）。
+
+### 虚拟机验证
+- 见 `docs/verify.md` §9（下雨城市 101280801：逐日页 12/16、12/17 应为雨动画，不再是雪花）。
+
+### 追加修复（同一 mod.12）：详情页「24 小时日光」卡片无数据
+
+**真机证据**：用户照片，日光卡片只有弧线 +「24 小时日光」，无日出/日落时间；底部「已更新 23:32」说明刷新正常。
+
+**根因**：UI 不读 DTO 的 `celestialInfo`。`ConvertStorageToDisplay → DbToCelestialInfo` 只在 `condition.indexList` 里找到 `type=13`（日出）/`14`（日落）时才 `setSunIndex/setSunset`，`55/56/57` 才 `setMoonIndex`；我们一直填空数组 → `SunIndex` 保持默认（epoch=0）→ `DetailSunCardStateProvider` 判定 `WHITE_NIGHT` → 只画弧线。显示文案取 `Index.levelText`。
+
+**改动**（`WearDtoBuilder`）
+- `condition(...)` 增加 `indexList` 参数：current 传 `solarIndexList(day0, tz)`，hourly/daily 仍传 `null`（空数组）。
+- 新增 `solarIndexList()` / `index()`：13/14 用 QWeather `sunrise/sunset` 原文作 `levelText`、`value` 为 epoch 毫秒 float；55/56 同 `moonrise/moonset`；57 的 `level = moonPhaseIcon - 799`（钳 1~8，异常回 8）、`levelText = moonPhase`、`value = -1`。字段严格对齐 `IndexJsonAdapter`（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）与 `WeatherToDbExtKt.toIndexEntity` 的落库字段。
+- `check-keys.py`：样例 `indexList` 为空，故把 `indexList[*].<11 个 Index 字段>` 列入“预期新增键”，仍保持 0 缺失 / 0 多余。
+- `selfcheck.py` 追加 7 条断言（solarIndexList、13/14/55/56/57、level 1-8、value=-1）。
+
+**验证**：`gen-payload-jvm` 输出 `indexList` 5 条 —— `13 06:53`、`14 17:41`、`55 02:30`、`56 14:17`、`57 level=8 残月 value=-1`；hourly/daily 仍为 0 条；`bash scripts/mod/test-icon-map.sh` 59/59。
+
+**产物**：`build/Weather-1.1.30.60-mod.12.apk`（重建后 SHA-256 `c095a38c714c0ff9b01e4708dd130df017e0b625ad5058ad8eeba2d634af53db`，29,017,931 B），覆盖前一条同版本产物的 SHA。
