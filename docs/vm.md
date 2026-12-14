@@ -219,3 +219,13 @@ adb emu screenrecord screenshot /tmp/user/shots/shot.png   # 宿主帧缓冲直�
 | 2026-12-11 | 新增基线快照 `mod.7已验`；补充两条实战坑：官方 WorkManager 前台服务空通知 → `Invalid notification (no valid small icon)` 杀进程（mod.7 已修）；TCG 偶发 `hanging thread 'QEMU2 CPU1 thread'` 看门狗中止，直接用 `start-emu.sh` 重启即可（AVD 数据保留） |
 | 2026-12-13 | 新增 `mod.9已验`、`mod.9已验-探针后` 两个快照；新增实战坑：`adb root` 会重启 adbd 并连带 QEMU 退出（数据完好，用 `start-emu.sh` 重启即可，不要用 `adb root` 取 DataStore）；通用镜像 `isDetachMode()` 恒 true，`isStandAlone()` 运行时恒 true，remote 分支需用对照探针复现 |
 | 2026-12-06 | 首版规范：确立 TCG 运行方式、`/tmp/user` 运行 + 快照回填的持久化方案、四条铁律、判据与故障速查；实测容器重启清空 `/tmp/user`，恢复流程已验证 |
+## 9. 容器重启节律与单窗口工作法（2026-12-14 实测）
+
+- 现象：本容器约每 **8–10 分钟**重启一次，`/tmp` 全失（AVD 运行目录在 `/tmp/user/avd`，重启即丢）；QEMU 1.5 GB + apktool 构建并发时更早重启（有一次 4 分钟即断）。
+- 单窗口预算：恢复 AVD ≈ 4 min、冷启动 ≈ 4.5 min、`adb install -r` ≈ 1–3 min、交互/截屏 ≈ 1 min。
+- 因此**一个窗口只做一件重活**：
+  1. 构建窗口：只跑 `build-mod-apk.sh`，不起模拟器；
+  2. 恢复+启动窗口：只 `avd-restore.sh`；
+  3. 安装+验收窗口：先确认 `sys.boot_completed=1`，再 install → 截屏 → `dumpsys alarm` 取证。
+- 长脚本（`/home/user/vmdisk/mod11-verify.sh`）用 setsid+nohup 后台跑，日志写 `/home/user/vm11`（持久盘），中断后可读日志续做。
+- 已知坑：apktool `reverse/apk-mod/build/resources.zip` 被中断后残留会导致 `aapt2: I/O error`；处理：`rm -rf reverse/apk-mod/build` 后再构建。

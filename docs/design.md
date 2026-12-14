@@ -109,7 +109,7 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 | # | 风险 | 说明 / 缓解 |
 | --- | --- | --- |
 | 1 | `isStandAlone()` 真机取值未知 | 若为 true，官方落库链会被门禁跳过。缓解：若真机命中，改为直接调用 `ModBridge.handler.b` 并自行补 `SaveWeatherPreviewData`/`RestoreAutoRefresh`（已留出反射入口） |
-| 2 | 官方自动刷新可能用三星远端覆盖我们的数据 | 无手机/无账号时三星远端应失败并保留本地；需真机观察。缓解：`ModReceiver` 每轮重写一遍 |
+| 2 | 官方自动刷新可能用三星远端覆盖我们的数据 | **mod.11 已闭环（代码级）**：① 手机下行 `weather_data` 在 `A6/g` 的 case 4（`:pswitch_9`）直接丢弃，不再进 `B3/u` 落库链；② 每轮写入后回读 `WeatherDao.getByKey` 的 `ForecastEntity.updateTime`，与本轮 QWeather 响应 `updateTime` 比对，漂移即用本轮数据重写一次（`ModUpdater.verifyWrite`）。无三星账号时官方远端刷新在鉴权处失败，链路见 `docs/parts/datasource.md`。真机「有账号」下若官方仍写入，下一轮（≤60 min）或设置页「立即刷新」会以和风数据覆盖回来 |
 | 3 | 内部天气 code 0~28 的语义未在本包内闭环 | 图标可能不准（非阻断）。缓解：先按 `model.md` §6.3 兜底，真机截图后校准 |
 | 4 | `SPDE.build.signature` 与重签不匹配 | 包内无校验代码（`ui.md` §5.3），但系统侧未知；已在阶段 5/6 验证清单 |
 | 5 | Provider 写权限 `signature|privileged` | 我们作为同 UID 内部调用，权限自查通过；真机再确认 |
@@ -135,7 +135,7 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 | --- | --- | --- |
 | 1 | WearDto 的 `settings` / `profile` 置 `null` | 本轮定案（task A）；落库链中 settings/units 保存遇 null 跳过，profile 保存入参为 WearDto。 |
 | 2 | 保存方法反射名按 smali 实际取 `a`，`invoke` 为合成桥 | `X2.n`/`X2.l`/`X2.p` 真实保存方法名是 `a(WearSettingsDto/WearDto, Continuation)`；反射按 `invoke`→`a` 顺序尝试，避免依赖 jadx 重命名。 |
-| 3 | `providerName` 缺省 `"TWC"` | 与样例脚本的 `"QWeather"` 不同，按本轮定案；`hasIdx="1"`。 |
+| 3 | `providerName` 缺省 `"TWC"` | 与样例脚本的 `"QWeather"` 不同，按本轮定案；`hasIdx="1"`。**mod.11 定案保留**：`providerName` 是协议码不是品牌串——`GetStorageUnits`/`GetAQICategory` 等按 `"HUA"/"KOR"/"TWC"` 分支选单位与口径，未知值会落默认分支并可能改变单位换算；详情页「来源」文字也不读它（中国区固定取 `R.string.cma_logo`，见 `DetailUiController.toChinaUI`），所以改它无品牌收益、只有回归风险。品牌串改在资源侧完成：`cma_logo` → 「和风天气 QWeather」（`scripts/mod/patch-brand.py`）。 |
 | 4 | 风速公制直填 | `windSpeed` 按 km/h 直填 `Wind.speed`，未按 `SpeedUnits.MS(2)` 转 m/s；目标单位随手表设置，属 model.md §7.1 未确认项。 |
 | 5 | Provider `notifyChange` 路径为兜底枚举 | 三个 authority（主 / dangerous / system）轮询 `weatherinfo`、`weatherinfo_hour`、`weatherinfo_daily`、`settings`；URI 路径未在包内源码闭环确认，真机阶段需对照 Provider 匹配规则校准。 |
 | 6 | Complication 刷新走反射 `Companion.create(...).requestUpdateAll()` | 5 个服务类全名取自 manifest；整段 try/catch，失败只记日志。 |

@@ -290,3 +290,25 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 ### 7.4 待真机
 - 真机 remote（已配对手机）状态下点「设置」不再进官方页，理论上不应再闪退；仍需用户按 `docs/parts/standalone.md` §6.4 抓 `logcat -b crash` / `dropbox data_app_crash` 确认**没有**其它路径的崩溃。
 - 官方偏好项（单位/使用当前位置/自动刷新/隐私政策）在 mod.10 暂时不可达，是否恢复取决于真机堆栈能否窄修。
+
+## 8. mod.11 验收（2026-12-14，虚拟机 · 数据源主权）
+
+### 8.1 门禁表
+
+| # | 门禁 | 结果 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 覆盖安装成功、版本不变 | **PASS** | `install rc=0`、`lastUpdateTime=2026-12-14 23:10:41`、`versionName 1.1.30.60` |
+| 2 | 启动后主页/详情页正常（无崩溃） | **PASS** | `docs/evidence/mod11-01-main.png`（佛山 14°、体感 11°、16°/12°）、`mod11-03-detail-cards.png`、`mod11-02-detail-footer.png` |
+| 3 | 官方周期刷新已停用 | **PASS** | `docs/evidence/mod11-alarm.txt`：仅 `mod.ACTION_REFRESH`（3 次/548 ms），无 `AUTOREFRESH` |
+| 4 | mod 自有周期闹钟在跑 | **PASS** | 同上，`RTC_WAKEUP ... mod.ACTION_REFRESH`，下次 `1797261300147` |
+| 5 | 落库回读 `guard:` 行 | **未取证** | 本轮快照无城市清单（`weather_mod_cities.xml` 缺失），刷新走 `no user city, skip network round`；下轮注入城市后补拍 |
+| 6 | 品牌串可见位置 | **静态 PASS / 页面未出现** | `aapt dump` 含「和风天气 QWeather」；该 build 详情页底部只渲染「已更新 + 管理位置 + 设置」，来源文字以 mod 设置页「数据来源」呈现 |
+
+### 8.2 环境限制（本轮新增记录）
+
+- 容器约每 **10 分钟**重启一次（QEMU 1.5 GB + 构建并发时更早），单窗口无法容纳「恢复 4 min + 冷启动 4 min + 安装 3 min + 交互」。
+- 因此本轮采用**最小闭环**：安装 → 启动 → 截屏 → 闹钟取证；重活（恢复/构建）单窗口只做一件。
+- 结论：门禁 1–4 可判定；5–6 需下一窗口（已装好 mod.11 的 AVD 无法持久，需重装）。
+
+### 8.3 待真机
+- 配对手机 + 三星账号下：官方手动刷新是否仍写库、回读自愈的覆盖时延、手机改单位后手表是否仍保留本地单位。

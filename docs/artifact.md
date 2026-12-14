@@ -494,3 +494,32 @@ unzip -o -q build/Weather-1.1.30.60-mod.10.apk classes.dex && dexdump -d classes
 ### 18.3 验收
 
 见 `docs/verify.md` §7：虚拟机 11/11 PASS（进入自建页、官方设置 Fragment 启动 0 次、无天气 FATAL、4 个蓝牙关键字 0、刷新 toast 正常、管理城市跳转正常、主页无回归）；4 项非阻断文案/导航瑕疵，其中 2 项已在交付前修正（行标题「自动刷新」→「立即刷新」、城市摘要不再误报 0 城市）。真机崩溃堆栈仍需 `docs/parts/standalone.md` §6.4 的 logcat 命令闭环。
+
+## 19. mod.11（2026-12-14，数据源主权：品牌串 + 手机下行阻断 + 落库回读）
+
+| 项 | 值 |
+| --- | --- |
+| 产物 | `build/Weather-1.1.30.60-mod.11.apk` |
+| 体积 / SHA-256 | 29,017,931 B / `a69fa2d9279726e03a094657cc54dea2711c354d1da1de4306275ac8164bd589` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（与原版一致，覆盖安装即可） |
+| 签名 | 自签 keystore（CN=Samsung Weather Mod，证书 SHA-256 `0ad7b890…`）；`apksigner verify` v3 通过 |
+| 新增 dex | `classes4.dex`（含 `ModUpdater.verifyWrite`、`WearDtoBuilder.updateTimeOf`） |
+
+### 19.1 改动面
+
+- 资源 `res/values/strings.xml`：`cma_logo` = 「和风天气 QWeather」（中国区来源文字；本 build 详情页底部未渲染该行，见 `docs/verify.md` §8）。补丁 `scripts/mod/patch-brand.py`（幂等）。
+- `smali_classes2/A6/g.smali` 的 `:pswitch_9`（Wear 消息 case 4，手机下行天气）插入 6 行短路返回，日志 `[MOD] mod.11 dropped phone weather_data`。补丁 `scripts/mod/patch-downlink-block.py`（幂等）。
+- `smali_classes2/com/samsung/android/weather/sync/util/RefreshSchedulerImpl.smali` 的 `reschedule(...)` 入口返回 `Unit`，官方 `AUTOREFRESH` 周期闹钟不再注册。补丁 `scripts/mod/patch-refresh-scheduler.py`（幂等）。
+- `mod/.../ModUpdater.java`：落库后 `verifyWrite()` 回读 `WeatherDao.getByKey` 的 `ForecastEntity.updateTime`，与本轮 QWeather `updateTime` 比对，漂移即重写一次。
+- `mod/.../WearDtoBuilder.java`：新增 `public static long updateTimeOf(JSONObject)`。
+- `selfcheck.py` 追加 5 条断言（品牌串、smali 标记与短路位置、verifyWrite/getByKey、updateTimeOf）。
+- 补丁存档：`patches/mod11-datasource.patch`。
+
+### 19.2 复核命令
+
+```bash
+sha256sum build/Weather-1.1.30.60-mod.11.apk
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.11.apk reverse/apk-mod/AndroidManifest.xml
+android-sdk/build-tools/36.1.0/aapt dump --values resources build/Weather-1.1.30.60-mod.11.apk | grep 和风天气
+unzip -p build/Weather-1.1.30.60-mod.11.apk classes2.dex > /tmp/c2.dex && strings /tmp/c2.dex | grep "mod.11 dropped phone weather_data"
+```

@@ -251,3 +251,37 @@
 ### 待办
 - 真机 logcat/dropbox 堆栈（命令见 `docs/parts/standalone.md` §6.4）。
 - mod.10 虚拟机回归结论见 `docs/verify.md` §7。
+
+## 2026-12-14 · mod.11 · 数据源主权（品牌串 + 手机下行阻断 + 官方周期刷新停用 + 落库回读）
+
+### 背景
+- mod.10 已能独立联网取和风数据并落库，但 `docs/design.md` §6 风险 #2「官方自动刷新 / 手机下行覆盖我们的数据」未闭环；详情页来源文案仍是官方品牌串。
+- 逆向（两个并行只读分析，报告见 `docs/logs/reverse-autorefresh-20261214.md`、`docs/logs/reverse-downlink-20261214.md`）确认三条写入面：手机下行 `A6/g` case4→`B3/u`→`X2/s`→`WeatherDao.replace`；官方周期刷新 `RefreshSchedulerImpl.reschedule`→`AlarmManager AUTOREFRESH`→`BackgroundRefresh`→`UpdateWeather`；官方手动/前台刷新。`X2/s` 不能用——那也是我们自己的落库入口。
+
+### 改动
+- `scripts/mod/patch-brand.py`（幂等）：`res/values/strings.xml` 的 `cma_logo` → 「和风天气 QWeather」。
+- `scripts/mod/patch-downlink-block.py`（幂等）：`A6/g.smali` 的 `:pswitch_9`（Wear case 4）入口 6 行短路返回，丢弃手机下行天气报文，日志 `[MOD] mod.11 dropped phone weather_data`。副作用：整个 `B3/u` 协程不再执行——手机下发的 settings/units/profile/`RestoreAutoRefresh`/`DataSync` 一并不再同步。
+- `scripts/mod/patch-refresh-scheduler.py`（幂等）：`RefreshSchedulerImpl.reschedule(...)` 入口直接返回 `Unit`，官方周期闹钟不再注册。
+- `mod/.../ModUpdater.java`：落库 1 s 后 `verifyWrite()` 回读 `WeatherDao.getByKey` 的 `ForecastEntity.updateTime`，与本轮 QWeather `updateTime` 比对，漂移即用本轮数据重写一次（日志 `guard: ... -> OK/DRIFT`）。
+- `mod/.../WearDtoBuilder.java`：新增 `public static long updateTimeOf(JSONObject)`。
+- `selfcheck.py` 追加 7 条断言（品牌串、下行标记与短路位置、调度器标记与短路、verifyWrite/getByKey、updateTimeOf）。
+- 补丁存档 `patches/mod11-datasource.patch`；设计/验收文档：`docs/parts/datasource.md`、`docs/design.md` §6 风险 #2/#3 已更新。
+
+### 产物与静态验证
+- `build/Weather-1.1.30.60-mod.11.apk`，29,017,931 B，SHA-256 `a69fa2d9279726e03a094657cc54dea2711c354d1da1de4306275ac8164bd589`。
+- `apksigner verify` v3 通过（CN=Samsung Weather Mod，证书 `0ad7b890…`）；`versionCode 113060000` 与原版一致。
+- `selfcheck` 全 PASS（含品牌串、两条 smali 短路、verifyWrite、656 键 0 缺失/0 多余）。
+
+### 虚拟机验证（部分完成，环境受限）
+- 环境：QEMU TCG / Wear OS 3（Android 11）、无配对手机、蓝牙 OFF；本容器约每 10 分钟重启一次，单次窗口不足以走完「恢复 4 min + 冷启动 4 min + 安装 3 min」，故本轮按「安装→启动→闹钟取证」的最小闭环取证。
+- 已取证：`adb install -r` 成功（`install rc=0`，`lastUpdateTime=2026-12-14 23:10:41`）；启动后主页正常渲染既有数据（佛山 14°、体感 11°、16°/12°，`docs/evidence/mod11-01-main.png`）；详情页卡片与底部「已更新/管理位置/设置」正常（`mod11-03-detail-cards.png`、`mod11-02-detail-footer.png`）。
+- **闹钟取证（决定性）**：`dumpsys alarm` 只有 `*walarm*:com.samsung.android.watch.weather.mod.ACTION_REFRESH`（60 min 周期，已触发 3 次/548 ms），**无** `com.samsung.android.weather.intent.action.AUTOREFRESH` → 官方周期刷新确已停用（`docs/evidence/mod11-alarm.txt`）。
+- 未取证项（下轮补）：带城市清单的一轮刷新与 `guard:` 回读行；品牌串在详情页的可见位置（该 build 底部只渲染「已更新 + 两个按钮」，`cma_logo` 未在该页出现，来源可见说明以 mod 设置页「数据来源：和风天气」为准）。
+
+### 取舍
+- 手机下行整体丢弃（非仅天气）：配对手机用户的单位/设置不再同步；standalone 定位下可接受，回滚方式为重装 mod.10（`0153310a…`）。
+- `providerName` 保留 `"TWC"`：它是协议码不是品牌串，改它会影响 `GetStorageUnits`/`GetAQICategory` 的单位与口径分支（详见 `docs/design.md` §8.2 第 3 条）。
+
+### 待办
+- 带城市清单复验 `guard:` 回读与一次真实和风重写（脚本 `scripts/mod/selfcheck.py` 已有静态断言，运行时行未拍到）。
+- 真机（配对 + 三星账号）验证官方手动刷新是否仍写库，以及回读自愈的覆盖时延。

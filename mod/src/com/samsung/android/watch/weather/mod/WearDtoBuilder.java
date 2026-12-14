@@ -65,6 +65,17 @@ public final class WearDtoBuilder {
         return -1;
     }
 
+    /**
+     * [MOD] mod.11：取 QWeather 响应的 updateTime（epoch ms）。这是写入 Room 后
+     * ForecastEntity.updateTime 的期望值，用于落库回读校验（数据源主权）。
+     */
+    public static long updateTimeOf(JSONObject nowResp) {
+        if (nowResp == null) {
+            return 0L;
+        }
+        return ms(nowResp.optString("updateTime", ""));
+    }
+
     private static long ms(String iso) {
         if (iso == null || iso.isEmpty()) return 0;
         try {

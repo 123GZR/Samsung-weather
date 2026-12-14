@@ -1,0 +1,12 @@
+# mod.11 虚拟机：闹钟注册取证（2026-12-14 23:14，adb root）
+# 结论：只有 mod 自有 ACTION_REFRESH，未见官方 AUTOREFRESH（RefreshSchedulerImpl.reschedule 已短路）
+
+    RTC_WAKEUP #0: Alarm{d6e15e5 type 0 when 1797261300147 com.samsung.android.watch.weather}
+      tag=*walarm*:com.samsung.android.watch.weather.mod.ACTION_REFRESH
+      operation=PendingIntent{6a948ba: PendingIntentRecord{3d6046f com.samsung.android.watch.weather broadcastIntent}}
+    com.samsung.android.watch.weather, u0: -54s609ms, -1m23s738ms, -1m27s955ms,
+    +548ms running, 3 wakeups, 3 alarms: u0a67:com.samsung.android.watch.weather
+      *walarm*:com.samsung.android.watch.weather.mod.ACTION_REFRESH
+
+# 对照（官方 action 检索结果为空）：
+#   adb shell "dumpsys alarm | grep -i autorefresh"  → 无输出

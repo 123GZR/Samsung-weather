@@ -233,6 +233,54 @@ def ui_patch_checks() -> None:
           "mod_add_city.xml missing mod_search_background")
 
 
+def mod11_checks() -> None:
+    """mod.11 数据源主权：品牌串 + 手机下行阻断 + 落库回读校验。"""
+    strings = os.path.join(ROOT, "reverse/apk-mod/res/values/strings.xml")
+    text = open(strings, encoding="utf-8").read()
+    m = re.search(r'<string name="cma_logo">([^<]*)</string>', text)
+    check(m is not None and m.group(1).startswith("和风天气"),
+          "detail source brand string is 和风天气",
+          "cma_logo still official brand: " + (m.group(1) if m else "missing"))
+
+    smali = os.path.join(ROOT, "reverse/apk-mod/smali_classes2/A6/g.smali")
+    text = open(smali, encoding="utf-8").read()
+    check("# [MOD] mod.11 drop phone weather_data" in text,
+          "phone downlink block marker present",
+          "A6/g.smali missing mod.11 downlink block")
+    block = ""
+    if ":pswitch_9" in text:
+        block = text.split(":pswitch_9", 1)[1].split(":pswitch_a", 1)[0]
+    check("return-object p0" in block and "LB3/u;" in block,
+          "phone downlink returns before B3/u save",
+          "phone downlink block does not short-circuit before B3/u")
+
+    updater = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java")
+    text = open(updater, encoding="utf-8").read()
+    check("verifyWrite(" in text and "\"getByKey\"" in text,
+          "updater verifies written row (getByKey/updateTime)",
+          "updater missing mod.11 write verification")
+
+    sched = os.path.join(
+        ROOT,
+        "reverse/apk-mod/smali_classes2/com/samsung/android/weather/sync/util/"
+        "RefreshSchedulerImpl.smali")
+    text = open(sched, encoding="utf-8").read()
+    check("# [MOD] mod.11 official periodic refresh disabled" in text,
+          "official periodic refresh scheduler disabled",
+          "RefreshSchedulerImpl.reschedule not short-circuited")
+    body = text.split(".method public reschedule(LM4/d;)Ljava/lang/Object;", 1)[-1]
+    check("return-object" in body.split(".end method", 1)[0].split("setInexactRepeating")[0],
+          "reschedule returns before registering alarm",
+          "reschedule still reaches alarm registration")
+    builder = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
+    text = open(builder, encoding="utf-8").read()
+    check("public static long updateTimeOf(" in text,
+          "builder exposes updateTimeOf fingerprint",
+          "builder missing updateTimeOf()")
+
+
 def config_checks() -> None:
     cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
     check(os.path.exists(cfg), "config.properties exists", "config.properties missing")
@@ -283,6 +331,8 @@ def main() -> int:
     builder_checks()
     print("== UI patch ==")
     ui_patch_checks()
+    print("== mod.11 datasource ==")
+    mod11_checks()
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

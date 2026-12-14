@@ -185,11 +185,27 @@ public final class ModUpdater {
             saveToRepository(wearDto, weathers);
             setFavorite(appCtx, favorite);
 
+            final Object savedDto = wearDto;
+            final List<?> savedWeathers = weathers;
             final int weatherCount = weathers.size();
             final String firstKey = items.get(0).city.key;
+            final List<String> verifyKeys = new ArrayList<>();
+            final List<Long> verifyTimes = new ArrayList<>();
+            for (WearDtoBuilder.CityWeather item : items) {
+                verifyKeys.add(item.city.key);
+                verifyTimes.add(WearDtoBuilder.updateTimeOf(item.now));
+            }
             Thread refresh = new Thread(() -> {
                 sleep(1000L);
                 diagnoseRepository(weatherCount, firstKey);
+                if (!verifyWrite(verifyKeys, verifyTimes)) {
+                    // [MOD] mod.11 数据源主权：DB 的 updateTime 不是本轮和风写入值时，
+                    // 说明被其它写入方（官方刷新 / 手机下行）覆盖，立即用本轮数据重写一次。
+                    Log.d(TAG, "guard: db drift detected, rewrite once");
+                    saveToRepository(savedDto, savedWeathers);
+                    sleep(1500L);
+                    verifyWrite(verifyKeys, verifyTimes);
+                }
                 refreshComplications(appCtx);
                 notifyProviders(appCtx);
             });
@@ -417,6 +433,81 @@ public final class ModUpdater {
         Log.d(TAG, "saved key=" + locationKey
                 + " weathers=" + weatherCount
                 + " firstExist=" + exist + " daoCount=" + count);
+    }
+
+    // ---- [MOD] mod.11 数据源主权：落库回读校验 ----
+
+    /**
+     * 读 WeatherDao.getByKey(key) → WeatherEntity.forecastEntity 的 updateTime / providerName，
+     * 与本轮 QWeather 响应的 updateTime 比对。不一致说明 DB 已被其它写入方覆盖。
+     *
+     * @return true 全部一致（或被读侧限制跳过）；false 存在漂移
+     */
+    private static boolean verifyWrite(List<String> keys, List<Long> expected) {
+        Object dao = dao();
+        if (dao == null) {
+            Log.d(TAG, "guard: dao not ready, verify skipped");
+            return true;
+        }
+        boolean ok = true;
+        for (int i = 0; i < keys.size(); i++) {
+            String key = keys.get(i);
+            long want = expected.get(i);
+            Object entity;
+            try {
+                ModCont cont = new ModCont();
+                Object direct = invokeDao(dao, "getByKey", key, cont);
+                entity = unwrapSuspend(direct, cont, 2500L);
+            } catch (Throwable t) {
+                Log.d(TAG, "guard: read failed key=" + key + " " + describe(t));
+                ok = false;
+                continue;
+            }
+            if (entity == null) {
+                Log.d(TAG, "guard: row missing key=" + key);
+                ok = false;
+                continue;
+            }
+            long got = 0L;
+            Object provider = null;
+            try {
+                got = readLong(entity, "updateTime", "getUpdateTime");
+                provider = readObject(entity, "providerName", "getProviderName");
+            } catch (Throwable t) {
+                Log.d(TAG, "guard: entity read failed key=" + key + " " + describe(t));
+                ok = false;
+                continue;
+            }
+            boolean same = want <= 0L || got == want;
+            if (!same) {
+                ok = false;
+            }
+            Log.d(TAG, "guard: key=" + key + " want=" + want + " dbUpdateTime=" + got
+                    + " provider=" + provider + " -> " + (same ? "OK" : "DRIFT"));
+        }
+        return ok;
+    }
+
+    private static long readLong(Object weatherEntity, String fieldName, String getter)
+            throws Exception {
+        Object v = readObject(weatherEntity, fieldName, getter);
+        return v instanceof Number ? ((Number) v).longValue() : 0L;
+    }
+
+    /** 从 WeatherEntity → forecastEntity 取字段（先 getter，再 public 字段）。 */
+    private static Object readObject(Object weatherEntity, String fieldName, String getter)
+            throws Exception {
+        Object forecast = field(weatherEntity, "forecastEntity");
+        if (forecast == null) {
+            return null;
+        }
+        try {
+            Method m = forecast.getClass().getMethod(getter);
+            return m.invoke(forecast);
+        } catch (NoSuchMethodException ignored) {
+            Field f = forecast.getClass().getField(fieldName);
+            return f.get(forecast);
+        }
     }
 
     private static Object unwrapSuspend(Object directReturn, ModCont cont, long timeoutMs) {

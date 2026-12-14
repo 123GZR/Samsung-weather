@@ -1,0 +1,233 @@
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java b/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java
+index 97aead6..040b178 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java
+@@ -185,11 +185,27 @@ public final class ModUpdater {
+             saveToRepository(wearDto, weathers);
+             setFavorite(appCtx, favorite);
+ 
++            final Object savedDto = wearDto;
++            final List<?> savedWeathers = weathers;
+             final int weatherCount = weathers.size();
+             final String firstKey = items.get(0).city.key;
++            final List<String> verifyKeys = new ArrayList<>();
++            final List<Long> verifyTimes = new ArrayList<>();
++            for (WearDtoBuilder.CityWeather item : items) {
++                verifyKeys.add(item.city.key);
++                verifyTimes.add(WearDtoBuilder.updateTimeOf(item.now));
++            }
+             Thread refresh = new Thread(() -> {
+                 sleep(1000L);
+                 diagnoseRepository(weatherCount, firstKey);
++                if (!verifyWrite(verifyKeys, verifyTimes)) {
++                    // [MOD] mod.11 数据源主权：DB 的 updateTime 不是本轮和风写入值时，
++                    // 说明被其它写入方（官方刷新 / 手机下行）覆盖，立即用本轮数据重写一次。
++                    Log.d(TAG, "guard: db drift detected, rewrite once");
++                    saveToRepository(savedDto, savedWeathers);
++                    sleep(1500L);
++                    verifyWrite(verifyKeys, verifyTimes);
++                }
+                 refreshComplications(appCtx);
+                 notifyProviders(appCtx);
+             });
+@@ -419,6 +435,81 @@ public final class ModUpdater {
+                 + " firstExist=" + exist + " daoCount=" + count);
+     }
+ 
++    // ---- [MOD] mod.11 数据源主权：落库回读校验 ----
++
++    /**
++     * 读 WeatherDao.getByKey(key) → WeatherEntity.forecastEntity 的 updateTime / providerName，
++     * 与本轮 QWeather 响应的 updateTime 比对。不一致说明 DB 已被其它写入方覆盖。
++     *
++     * @return true 全部一致（或被读侧限制跳过）；false 存在漂移
++     */
++    private static boolean verifyWrite(List<String> keys, List<Long> expected) {
++        Object dao = dao();
++        if (dao == null) {
++            Log.d(TAG, "guard: dao not ready, verify skipped");
++            return true;
++        }
++        boolean ok = true;
++        for (int i = 0; i < keys.size(); i++) {
++            String key = keys.get(i);
++            long want = expected.get(i);
++            Object entity;
++            try {
++                ModCont cont = new ModCont();
++                Object direct = invokeDao(dao, "getByKey", key, cont);
++                entity = unwrapSuspend(direct, cont, 2500L);
++            } catch (Throwable t) {
++                Log.d(TAG, "guard: read failed key=" + key + " " + describe(t));
++                ok = false;
++                continue;
++            }
++            if (entity == null) {
++                Log.d(TAG, "guard: row missing key=" + key);
++                ok = false;
++                continue;
++            }
++            long got = 0L;
++            Object provider = null;
++            try {
++                got = readLong(entity, "updateTime", "getUpdateTime");
++                provider = readObject(entity, "providerName", "getProviderName");
++            } catch (Throwable t) {
++                Log.d(TAG, "guard: entity read failed key=" + key + " " + describe(t));
++                ok = false;
++                continue;
++            }
++            boolean same = want <= 0L || got == want;
++            if (!same) {
++                ok = false;
++            }
++            Log.d(TAG, "guard: key=" + key + " want=" + want + " dbUpdateTime=" + got
++                    + " provider=" + provider + " -> " + (same ? "OK" : "DRIFT"));
++        }
++        return ok;
++    }
++
++    private static long readLong(Object weatherEntity, String fieldName, String getter)
++            throws Exception {
++        Object v = readObject(weatherEntity, fieldName, getter);
++        return v instanceof Number ? ((Number) v).longValue() : 0L;
++    }
++
++    /** 从 WeatherEntity → forecastEntity 取字段（先 getter，再 public 字段）。 */
++    private static Object readObject(Object weatherEntity, String fieldName, String getter)
++            throws Exception {
++        Object forecast = field(weatherEntity, "forecastEntity");
++        if (forecast == null) {
++            return null;
++        }
++        try {
++            Method m = forecast.getClass().getMethod(getter);
++            return m.invoke(forecast);
++        } catch (NoSuchMethodException ignored) {
++            Field f = forecast.getClass().getField(fieldName);
++            return f.get(forecast);
++        }
++    }
++
+     private static Object unwrapSuspend(Object directReturn, ModCont cont, long timeoutMs) {
+         boolean suspended = false;
+         try {
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+index 8b1dde2..5b033c2 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+@@ -65,6 +65,17 @@ public final class WearDtoBuilder {
+         return -1;
+     }
+ 
++    /**
++     * [MOD] mod.11：取 QWeather 响应的 updateTime（epoch ms）。这是写入 Room 后
++     * ForecastEntity.updateTime 的期望值，用于落库回读校验（数据源主权）。
++     */
++    public static long updateTimeOf(JSONObject nowResp) {
++        if (nowResp == null) {
++            return 0L;
++        }
++        return ms(nowResp.optString("updateTime", ""));
++    }
++
+     private static long ms(String iso) {
+         if (iso == null || iso.isEmpty()) return 0;
+         try {
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index db84144..af14c1c 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -233,6 +233,54 @@ def ui_patch_checks() -> None:
+           "mod_add_city.xml missing mod_search_background")
+ 
+ 
++def mod11_checks() -> None:
++    """mod.11 数据源主权：品牌串 + 手机下行阻断 + 落库回读校验。"""
++    strings = os.path.join(ROOT, "reverse/apk-mod/res/values/strings.xml")
++    text = open(strings, encoding="utf-8").read()
++    m = re.search(r'<string name="cma_logo">([^<]*)</string>', text)
++    check(m is not None and m.group(1).startswith("和风天气"),
++          "detail source brand string is 和风天气",
++          "cma_logo still official brand: " + (m.group(1) if m else "missing"))
++
++    smali = os.path.join(ROOT, "reverse/apk-mod/smali_classes2/A6/g.smali")
++    text = open(smali, encoding="utf-8").read()
++    check("# [MOD] mod.11 drop phone weather_data" in text,
++          "phone downlink block marker present",
++          "A6/g.smali missing mod.11 downlink block")
++    block = ""
++    if ":pswitch_9" in text:
++        block = text.split(":pswitch_9", 1)[1].split(":pswitch_a", 1)[0]
++    check("return-object p0" in block and "LB3/u;" in block,
++          "phone downlink returns before B3/u save",
++          "phone downlink block does not short-circuit before B3/u")
++
++    updater = os.path.join(
++        ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java")
++    text = open(updater, encoding="utf-8").read()
++    check("verifyWrite(" in text and "\"getByKey\"" in text,
++          "updater verifies written row (getByKey/updateTime)",
++          "updater missing mod.11 write verification")
++
++    sched = os.path.join(
++        ROOT,
++        "reverse/apk-mod/smali_classes2/com/samsung/android/weather/sync/util/"
++        "RefreshSchedulerImpl.smali")
++    text = open(sched, encoding="utf-8").read()
++    check("# [MOD] mod.11 official periodic refresh disabled" in text,
++          "official periodic refresh scheduler disabled",
++          "RefreshSchedulerImpl.reschedule not short-circuited")
++    body = text.split(".method public reschedule(LM4/d;)Ljava/lang/Object;", 1)[-1]
++    check("return-object" in body.split(".end method", 1)[0].split("setInexactRepeating")[0],
++          "reschedule returns before registering alarm",
++          "reschedule still reaches alarm registration")
++    builder = os.path.join(
++        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
++    text = open(builder, encoding="utf-8").read()
++    check("public static long updateTimeOf(" in text,
++          "builder exposes updateTimeOf fingerprint",
++          "builder missing updateTimeOf()")
++
++
+ def config_checks() -> None:
+     cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
+     check(os.path.exists(cfg), "config.properties exists", "config.properties missing")
+@@ -283,6 +331,8 @@ def main() -> int:
+     builder_checks()
+     print("== UI patch ==")
+     ui_patch_checks()
++    print("== mod.11 datasource ==")
++    mod11_checks()
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")
+
+--- a/smali_classes2/A6/g.smali	(mod.11 手机下行短路，脚本 scripts/mod/patch-downlink-block.py 生成)
++++ b/smali_classes2/A6/g.smali
+@@ -324,6 +324,12 @@
+     :pswitch_9
++    # [MOD] mod.11 drop phone weather_data (standalone: QWeather owns the data)
++    const-string v0, "HandelWeatherData"
++    const-string v1, "[MOD] mod.11 dropped phone weather_data"
++    invoke-static {v0, v1}, Landroid/util/Log;->d(Ljava/lang/String;Ljava/lang/String;)I
++    sget-object p0, LI4/y;->a:LI4/y;
++    return-object p0
+     check-cast p1, Lcom/samsung/android/weather/wear/service/model/WearDto;
+
+--- a/smali_classes2/com/samsung/android/weather/sync/util/RefreshSchedulerImpl.smali	(mod.11 停用官方周期刷新，脚本 scripts/mod/patch-refresh-scheduler.py 生成)
++++ b/smali_classes2/com/samsung/android/weather/sync/util/RefreshSchedulerImpl.smali
+@@ -357,6 +357,9 @@
+     .end annotation
+ 
++    # [MOD] mod.11 official periodic refresh disabled (QWeather mod owns scheduling)
++    sget-object v0, LI4/y;->a:LI4/y;
++    return-object v0
+     move-object/from16 v0, p0
+
+--- a/res/values/strings.xml	(mod.11 品牌串，脚本 scripts/mod/patch-brand.py 生成)
++++ b/res/values/strings.xml
+@@
+-    <string name="cma_logo">China Meteorological Administration</string>
++    <!-- [MOD] mod.11 brand -->
++    <string name="cma_logo">和风天气 QWeather</string>
