@@ -353,6 +353,44 @@ def keys_check() -> None:
         failures.append("WearDto JSON key set mismatch")
 
 
+def mod13_checks() -> None:
+    """mod.13 前台手动刷新：StartForegroundRefreshImpl 注入 + requestRefresh 实现。"""
+    smali = os.path.join(
+        ROOT,
+        "reverse/apk-mod/smali_classes2/com/samsung/android/weather/sync/usecase/"
+        "StartForegroundRefreshImpl.smali")
+    text = open(smali, encoding="utf-8").read()
+    check("# [MOD] mod.13 foreground refresh -> QWeather" in text,
+          "foreground refresh hook marker present",
+          "StartForegroundRefreshImpl missing mod.13 hook")
+    body = text.split(".method public invoke(", 1)[-1].split(".end method", 1)[0]
+    check("Lcom/samsung/android/watch/weather/mod/ModUpdater;->requestRefresh(" in body,
+          "invoke() calls ModUpdater.requestRefresh",
+          "invoke() does not call ModUpdater.requestRefresh")
+    check("ForegroundRefreshWorker" in body and "foreground_refresh" in body,
+          "official foreground worker flow preserved",
+          "official foreground worker enqueue missing after hook")
+    check(body.index("requestRefresh(") < body.index("new-instance v0, Landroidx/room/r;"),
+          "hook runs before official enqueue path",
+          "hook placed after official enqueue path")
+
+    updater = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java")
+    src = open(updater, encoding="utf-8").read()
+    check("public static void requestRefresh(Context context, String source)" in src,
+          "ModUpdater.requestRefresh(Context,String) implemented",
+          "ModUpdater.requestRefresh(Context,String) missing")
+    check("AtomicBoolean" in src and "REFRESH_MIN_GAP_MS" in src,
+          "requestRefresh has reentry guard and throttle",
+          "requestRefresh missing AtomicBoolean throttle")
+    check("\"mod refresh: source=\"" in src,
+          "requestRefresh logs mod refresh: source=",
+          "requestRefresh log line missing")
+    check("new Thread(" in src and "setDaemon(true)" in src,
+          "requestRefresh runs on background thread",
+          "requestRefresh not offloaded to a thread")
+
+
 def main() -> int:
     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
@@ -372,6 +410,8 @@ def main() -> int:
     mod11_checks()
     print("== mod.12 icon map ==")
     icon_map_checks()
+    print("== mod.13 foreground refresh ==")
+    mod13_checks()
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

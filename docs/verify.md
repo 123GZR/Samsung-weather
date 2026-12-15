@@ -347,3 +347,27 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 3. 逐日（Daily）页：小雨/中雨日期应显示**雨滴动画**（`white/rain.json`），不再出现雪花（`light_snow`）。
 4. 详情页上滑到「24 小时日光」：应出现 `06:5x` / `17:4x` 日出日落时间与弧线高亮；月亮卡片应出现月升/月落时间与月相名（残月）。
 5. 若仍无数据：`adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_INDEX_TYPE,COL_INDEX_LEVEL_TEXT,COL_INDEX_LEVEL,COL_INDEX_VALUE from TABLE_INDEX_INFO;"`，确认存在 13/14/55/56/57 五行。
+
+## 10. mod.13 验收（2026-12-15，虚拟机 · 前台手动刷新接和风）
+
+### 10.1 刷新路径验收项
+
+| # | 验收项 | 期望 | 取证方式 |
+| --- | --- | --- | --- |
+| 1 | 详情页点「已更新 HH:mm ⟳」触发和风取数 | `logcat` 出现 `mod refresh: source=foreground start` / `done in Nms` | `adb logcat -d \| grep "mod refresh"` |
+| 2 | 落库时间推进 | `TABLE_WEATHER_INFO.COL_WEATHER_TIME` 与详情页「已更新」时间变化 | `sqlite3 WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` |
+| 3 | 官方 spinner 收尾 | 详情页刷新图标转圈后在数秒内停止 | 连拍两张截图 |
+| 4 | 连点节流 | 30 s 内二次点击出现 `throttled`，不产生并发取数 | 连点两次 + logcat |
+| 5 | 官方 worker 未被破坏 | `dumpsys jobscheduler` 仍能看到 `ForegroundRefreshWorker` 入队 | `adb shell dumpsys jobscheduler \| grep -i foreground` |
+
+### 10.2 静态/离线验证（已完成）
+
+| 门禁 | 命令 | 结果 |
+| --- | --- | --- |
+| 钩子在位 | `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.13.apk` | 8 条 mod.13 断言全 PASS，总体 `SELFCHECK PASSED` |
+| dex 调用 | `dexdump -d classes2.dex \| grep requestRefresh` | `invoke-static {v0, v1}, .../ModUpdater;.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` |
+| dex 实现 | `dexdump -d classes4.dex \| grep requestRefresh` | `ModUpdater.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` |
+| 回归 | `bash scripts/mod/test-icon-map.sh` / `check-keys.py` | 59/59、667 键 0 缺失 0 多余 |
+
+### 10.3 待真机/待补拍
+- VM 侧交互取证受容器重启窗口限制（同 §9.3，单轮固定开销 ≈9 min，安装后交互余量不足），运行期 `mod refresh:` 行与时间推进以真机为准：手表上点一次刷新图标，抓 `adb logcat -s WeatherMod`（TAG 见 `ModConfig.TAG`）与 `adb shell sqlite3` 时间字段。

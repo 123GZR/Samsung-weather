@@ -325,3 +325,29 @@
 **验证**：`gen-payload-jvm` 输出 `indexList` 5 条 —— `13 06:53`、`14 17:41`、`55 02:30`、`56 14:17`、`57 level=8 残月 value=-1`；hourly/daily 仍为 0 条；`bash scripts/mod/test-icon-map.sh` 59/59。
 
 **产物**：`build/Weather-1.1.30.60-mod.12.apk`（重建后 SHA-256 `c095a38c714c0ff9b01e4708dd130df017e0b625ad5058ad8eeba2d634af53db`，29,017,931 B），覆盖前一条同版本产物的 SHA。
+
+## 2026-12-15 · mod.13 · 前台手动刷新接和风（修「点刷新按钮不刷新，删城市重加才更新」）
+
+### 真机证据
+- 用户反馈：详情页点「已更新 23:32 ⟳」的刷新按钮后时间与数据都不变；只有删除城市再重新添加才会更新。
+- 判断依据（已核代码）：按钮链路 `IndicatorViewHolder._init_$lambda$0 → DetailIntent.refreshWeather(true,0) → DetailSideEffect.RefreshWeather → DetailFragment.startRefreshScenario(reason)`（526 行 `new RefreshParam(0, reason, 0, 0, 12, null)`）→ `StartForegroundRefreshImpl.invoke`，官方实现只 `enqueue ForegroundRefreshWorker`（`ForegroundRefresh` → `RefreshWeather` / `FetchWeather`，三星远端），全程不碰 `ModUpdater`。
+
+### 根因
+- 和风取数只挂在三处：`ACTION_REFRESH` 60 min 闹钟、开机/包替换、`addCity`。前台手动刷新完全没有和风取数入口，所以按钮对本地缓存无影响；删城市重加走 `addCity` 才拉新数据。
+
+### 改动
+- `ModUpdater.requestRefresh(Context, String source)`：后台线程执行 `ModUpdater.run(appCtx)`；`AtomicBoolean` 防重入、最近一次请求 30 s 节流；日志 `mod refresh: source=foreground start|done|throttled|skipped|failed`；不阻塞调用线程（`setDaemon(true)` + `MIN_PRIORITY`）。
+- `scripts/mod/patch-foreground-refresh.py`（幂等）：在 `StartForegroundRefreshImpl.invoke(RefreshParam)` 方法体首条指令（`new-instance v0, Landroidx/room/r;`）前插入
+  `getApplication()` → `ModUpdater.requestRefresh(app, "foreground")`，**官方 worker 流程完全不改**，`StatusRepo` 的 REFRESH 状态 1/2/3/4 仍正常收尾、详情页 spinner 能结束。
+- `providerName`、DTO/数据链路、图标与日月逻辑一律未动；mod.11 的 `verifyWrite()` 落库回读守卫继续兜底官方 worker 可能写入的三星数据。
+- `selfcheck.py` 新增 mod.13 断言 8 条（smali 钩子标记、调用 `requestRefresh`、官方 worker 流程保留、钩子在 enqueue 之前、Java 方法签名/防重入+节流/日志前缀/后台线程）。
+
+### 产物与静态验证
+- `build/Weather-1.1.30.60-mod.13.apk`，29,022,027 B，SHA-256 `c433df3c88cb218933a27b4706a816bdedec869312d06bc7baee12f438ae5a45`；`versionCode 113060000`、`versionName 1.1.30.60` 不变，`apksigner` v3 通过。
+- `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.13.apk` → **SELFCHECK PASSED**（含 mod.12 的 59/59 图标用例与 667 键 0 缺失/0 多余）。
+- dex 级取证：`classes2.dex` 内 `StartForegroundRefreshImpl.invoke` 首段含
+  `invoke-static {v0, v1}, Lcom/samsung/android/watch/weather/mod/ModUpdater;.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V`（`dexdump -d` 偏移 000b）；
+  `classes4.dex` 提供 `ModUpdater.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` 实现。
+
+### 虚拟机验证
+- 见 `docs/verify.md` §10（点刷新图标 → `mod refresh: source=foreground` + `updateTime` 变化）。

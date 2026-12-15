@@ -550,3 +550,35 @@ bash scripts/mod/test-icon-map.sh            # 59/59，打印 305->4 306->4 104-
 bash scripts/mod/gen-payload-jvm.sh && python3 scripts/mod/check-keys.py
 python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.12.apk
 ```
+
+## 21. mod.13（2026-12-15，前台手动刷新接和风）
+
+| 项 | 值 |
+| --- | --- |
+| 产物 | `build/Weather-1.1.30.60-mod.13.apk` |
+| 体积 / SHA-256 | 29,022,027 B / `c433df3c88cb218933a27b4706a816bdedec869312d06bc7baee12f438ae5a45` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（覆盖安装） |
+| 签名 | 自签 keystore（CN=Samsung Weather Mod），apksigner v3 通过 |
+
+### 21.1 改动面
+
+- `mod/.../ModUpdater.java`：新增 `requestRefresh(Context, String source)` —— 后台线程跑 `ModUpdater.run(appCtx)`，`AtomicBoolean` 防重入 + 30 s 节流，日志 `mod refresh: source=<src> start|done|throttled|skipped|failed`。
+- 新补丁 `scripts/mod/patch-foreground-refresh.py`（幂等）：`StartForegroundRefreshImpl.invoke(RefreshParam)` 首条指令前插入 `getApplication()` + `ModUpdater.requestRefresh(app,"foreground")`；官方 `ForegroundRefreshWorker` 流程与 `StatusRepo` REFRESH 状态机不动。
+- `scripts/mod/selfcheck.py`：新增 `mod13_checks()` 8 条断言。
+- 文档：`docs/parts/datalink.md` §9.1.1「前台手动刷新入口」、`docs/verify.md` §10、`docs/CHANGELOG.md` mod.13 条。
+
+### 21.2 复核命令
+
+```bash
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.13.apk     # SELFCHECK PASSED
+unzip -p build/Weather-1.1.30.60-mod.13.apk classes2.dex > /tmp/c2.dex
+android-sdk/build-tools/36.1.0/dexdump -d /tmp/c2.dex | grep -n "ModUpdater;.requestRefresh"
+```
+
+### 21.3 真机复核
+
+1. 装 `Weather-1.1.30.60-mod.13.apk`，进详情页滑到底部；
+2. 点「已更新 HH:mm ⟳」的刷新图标；
+3. `adb logcat -s WeatherMod | grep "mod refresh"` 应出现 `source=foreground start` → `done in ...ms`；
+4. `adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进；
+5. 30 s 内再点一次应出现 `throttled`。

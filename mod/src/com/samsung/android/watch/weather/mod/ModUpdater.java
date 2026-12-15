@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPOutputStream;
 
 /**
@@ -55,6 +56,69 @@ public final class ModUpdater {
     };
 
     private ModUpdater() {
+    }
+
+    /** [MOD] mod.13：前台手动刷新的重入闸门与节流戳。 */
+    private static final AtomicBoolean sRefreshBusy = new AtomicBoolean(false);
+    private static volatile long sLastRefreshRequestAt = 0L;
+    private static final long REFRESH_MIN_GAP_MS = 30_000L;
+
+    /**
+     * [MOD] mod.13：前台手动刷新入口。
+     *
+     * 详情页「已更新 HH:mm ⟳」按钮走 {@code DetailFragment.startRefreshScenario} →
+     * {@code StartForegroundRefreshImpl.invoke(RefreshParam)} → 官方 ForegroundRefreshWorker，
+     * 整条链只向三星远端取数，永远不碰 ModUpdater，所以点了按钮和风数据不会更新
+     * （必须删城市重加走 addCity 才拉新数据）。smali 侧
+     * （scripts/mod/patch-foreground-refresh.py）在该 invoke 入口调用本方法补一次和风取数，
+     * 官方 worker 流程保持不动，详情页 spinner 仍由 StatusRepo 的 REFRESH 状态收尾。
+     *
+     * 约束：不阻塞调用线程；{@link AtomicBoolean} 防重入 + 30s 节流，避免连点导致多轮并发取数。
+     */
+    public static void requestRefresh(Context context, String source) {
+        if (context == null) {
+            return;
+        }
+        final Context appCtx = context.getApplicationContext() != null
+                ? context.getApplicationContext() : context;
+        final String src = (source == null || source.isEmpty()) ? "unknown" : source;
+        final long now = System.currentTimeMillis();
+        synchronized (ModUpdater.class) {
+            if (now - sLastRefreshRequestAt < REFRESH_MIN_GAP_MS) {
+                Log.d(TAG, "mod refresh: source=" + src + " throttled ("
+                        + (now - sLastRefreshRequestAt) + "ms < " + REFRESH_MIN_GAP_MS + "ms)");
+                return;
+            }
+            sLastRefreshRequestAt = now;
+        }
+        if (!sRefreshBusy.compareAndSet(false, true)) {
+            Log.d(TAG, "mod refresh: source=" + src + " skipped (previous round still running)");
+            return;
+        }
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                long start = System.currentTimeMillis();
+                Log.d(TAG, "mod refresh: source=" + src + " start");
+                try {
+                    ModUpdater.run(appCtx);
+                } catch (Throwable t) {
+                    Log.d(TAG, "mod refresh: source=" + src + " failed: " + describe(t));
+                } finally {
+                    sRefreshBusy.set(false);
+                    Log.d(TAG, "mod refresh: source=" + src + " done in "
+                            + (System.currentTimeMillis() - start) + "ms");
+                }
+            }
+        }, "mod-refresh-" + src);
+        worker.setDaemon(true);
+        worker.setPriority(Thread.MIN_PRIORITY);
+        try {
+            worker.start();
+        } catch (Throwable t) {
+            sRefreshBusy.set(false);
+            Log.d(TAG, "mod refresh: source=" + src + " spawn failed: " + describe(t));
+        }
     }
 
     public static void run(Context context) {

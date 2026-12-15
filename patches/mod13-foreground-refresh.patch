@@ -1,0 +1,389 @@
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index d6a0c57..59d9366 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -325,3 +325,29 @@
+ **验证**：`gen-payload-jvm` 输出 `indexList` 5 条 —— `13 06:53`、`14 17:41`、`55 02:30`、`56 14:17`、`57 level=8 残月 value=-1`；hourly/daily 仍为 0 条；`bash scripts/mod/test-icon-map.sh` 59/59。
+ 
+ **产物**：`build/Weather-1.1.30.60-mod.12.apk`（重建后 SHA-256 `c095a38c714c0ff9b01e4708dd130df017e0b625ad5058ad8eeba2d634af53db`，29,017,931 B），覆盖前一条同版本产物的 SHA。
++
++## 2026-12-15 · mod.13 · 前台手动刷新接和风（修「点刷新按钮不刷新，删城市重加才更新」）
++
++### 真机证据
++- 用户反馈：详情页点「已更新 23:32 ⟳」的刷新按钮后时间与数据都不变；只有删除城市再重新添加才会更新。
++- 判断依据（已核代码）：按钮链路 `IndicatorViewHolder._init_$lambda$0 → DetailIntent.refreshWeather(true,0) → DetailSideEffect.RefreshWeather → DetailFragment.startRefreshScenario(reason)`（526 行 `new RefreshParam(0, reason, 0, 0, 12, null)`）→ `StartForegroundRefreshImpl.invoke`，官方实现只 `enqueue ForegroundRefreshWorker`（`ForegroundRefresh` → `RefreshWeather` / `FetchWeather`，三星远端），全程不碰 `ModUpdater`。
++
++### 根因
++- 和风取数只挂在三处：`ACTION_REFRESH` 60 min 闹钟、开机/包替换、`addCity`。前台手动刷新完全没有和风取数入口，所以按钮对本地缓存无影响；删城市重加走 `addCity` 才拉新数据。
++
++### 改动
++- `ModUpdater.requestRefresh(Context, String source)`：后台线程执行 `ModUpdater.run(appCtx)`；`AtomicBoolean` 防重入、最近一次请求 30 s 节流；日志 `mod refresh: source=foreground start|done|throttled|skipped|failed`；不阻塞调用线程（`setDaemon(true)` + `MIN_PRIORITY`）。
++- `scripts/mod/patch-foreground-refresh.py`（幂等）：在 `StartForegroundRefreshImpl.invoke(RefreshParam)` 方法体首条指令（`new-instance v0, Landroidx/room/r;`）前插入
++  `getApplication()` → `ModUpdater.requestRefresh(app, "foreground")`，**官方 worker 流程完全不改**，`StatusRepo` 的 REFRESH 状态 1/2/3/4 仍正常收尾、详情页 spinner 能结束。
++- `providerName`、DTO/数据链路、图标与日月逻辑一律未动；mod.11 的 `verifyWrite()` 落库回读守卫继续兜底官方 worker 可能写入的三星数据。
++- `selfcheck.py` 新增 mod.13 断言 8 条（smali 钩子标记、调用 `requestRefresh`、官方 worker 流程保留、钩子在 enqueue 之前、Java 方法签名/防重入+节流/日志前缀/后台线程）。
++
++### 产物与静态验证
++- `build/Weather-1.1.30.60-mod.13.apk`，29,022,027 B，SHA-256 `c433df3c88cb218933a27b4706a816bdedec869312d06bc7baee12f438ae5a45`；`versionCode 113060000`、`versionName 1.1.30.60` 不变，`apksigner` v3 通过。
++- `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.13.apk` → **SELFCHECK PASSED**（含 mod.12 的 59/59 图标用例与 667 键 0 缺失/0 多余）。
++- dex 级取证：`classes2.dex` 内 `StartForegroundRefreshImpl.invoke` 首段含
++  `invoke-static {v0, v1}, Lcom/samsung/android/watch/weather/mod/ModUpdater;.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V`（`dexdump -d` 偏移 000b）；
++  `classes4.dex` 提供 `ModUpdater.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` 实现。
++
++### 虚拟机验证
++- 见 `docs/verify.md` §10（点刷新图标 → `mod refresh: source=foreground` + `updateTime` 变化）。
+diff --git a/docs/artifact.md b/docs/artifact.md
+index a2e0cd7..b575b45 100644
+--- a/docs/artifact.md
++++ b/docs/artifact.md
+@@ -550,3 +550,35 @@ bash scripts/mod/test-icon-map.sh            # 59/59，打印 305->4 306->4 104-
+ bash scripts/mod/gen-payload-jvm.sh && python3 scripts/mod/check-keys.py
+ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.12.apk
+ ```
++
++## 21. mod.13（2026-12-15，前台手动刷新接和风）
++
++| 项 | 值 |
++| --- | --- |
++| 产物 | `build/Weather-1.1.30.60-mod.13.apk` |
++| 体积 / SHA-256 | 29,022,027 B / `c433df3c88cb218933a27b4706a816bdedec869312d06bc7baee12f438ae5a45` |
++| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（覆盖安装） |
++| 签名 | 自签 keystore（CN=Samsung Weather Mod），apksigner v3 通过 |
++
++### 21.1 改动面
++
++- `mod/.../ModUpdater.java`：新增 `requestRefresh(Context, String source)` —— 后台线程跑 `ModUpdater.run(appCtx)`，`AtomicBoolean` 防重入 + 30 s 节流，日志 `mod refresh: source=<src> start|done|throttled|skipped|failed`。
++- 新补丁 `scripts/mod/patch-foreground-refresh.py`（幂等）：`StartForegroundRefreshImpl.invoke(RefreshParam)` 首条指令前插入 `getApplication()` + `ModUpdater.requestRefresh(app,"foreground")`；官方 `ForegroundRefreshWorker` 流程与 `StatusRepo` REFRESH 状态机不动。
++- `scripts/mod/selfcheck.py`：新增 `mod13_checks()` 8 条断言。
++- 文档：`docs/parts/datalink.md` §9.1.1「前台手动刷新入口」、`docs/verify.md` §10、`docs/CHANGELOG.md` mod.13 条。
++
++### 21.2 复核命令
++
++```bash
++python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.13.apk     # SELFCHECK PASSED
++unzip -p build/Weather-1.1.30.60-mod.13.apk classes2.dex > /tmp/c2.dex
++android-sdk/build-tools/36.1.0/dexdump -d /tmp/c2.dex | grep -n "ModUpdater;.requestRefresh"
++```
++
++### 21.3 真机复核
++
++1. 装 `Weather-1.1.30.60-mod.13.apk`，进详情页滑到底部；
++2. 点「已更新 HH:mm ⟳」的刷新图标；
++3. `adb logcat -s WeatherMod | grep "mod refresh"` 应出现 `source=foreground start` → `done in ...ms`；
++4. `adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进；
++5. 30 s 内再点一次应出现 `throttled`。
+diff --git a/docs/parts/datalink.md b/docs/parts/datalink.md
+index 43f0692..2cdb5da 100644
+--- a/docs/parts/datalink.md
++++ b/docs/parts/datalink.md
+@@ -206,6 +206,30 @@ smali 行 133-325；jadx 98-137。
+ - 调度间隔/开关来自设置仓：`getAutoRefresh / getAutoRefreshInterval / getAutoRefreshNextTime`。
+ - `RestoreAutoRefresh` 在收到手机数据后恢复调度（§4.2）。
+ 
++### 9.1.1 前台手动刷新入口（[MOD] mod.13）
++
++详情页「已更新 23:32 ⟳」的刷新按钮原来只走三星远端，和风数据不会更新（必须删城市重加才变），
++mod.13 在该入口补一次和风取数：
++
++```
++IndicatorViewHolder._init_$lambda$0
++  → DetailIntent.refreshWeather(true, 0)                      // domain/usecase/DetailIntent.kt
++  → DetailSideEffect.RefreshWeather
++  → DetailFragment.startRefreshScenario(reason)               // 526 行 new RefreshParam(0, reason, 0, 0, 12, null)
++  → StartForegroundRefresh.invoke(param)
++  → StartForegroundRefreshImpl.invoke(RefreshParam):
++        [MOD] ModUpdater.requestRefresh(application, "foreground")   ← 新增（后台线程，30s 节流 + 防重入）
++        enqueue ForegroundRefreshWorker → ForegroundRefresh → RefreshWeather / FetchWeather（三星远端，原样保留）
++```
++
++要点：
++
++- 官方 worker 流程**不删不改**，`StatusRepo` 的 `REFRESH` 状态 1/2/3/4 仍正常流转，详情页 spinner 能正常收尾。
++- 和风取数与官方 worker 并行；落库后 mod.11 的 `verifyWrite()` 回读守卫继续兜底官方 worker 可能写入的三星数据（`docs/parts/datasource.md` §3）。
++- `ModUpdater.requestRefresh(Context, String)`：`AtomicBoolean` 防重入、最近一次请求 30s 节流、日志前缀 `mod refresh: source=foreground start|done|throttled|skipped`。
++- 其它和风取数入口不变：`ACTION_REFRESH` 60min 闹钟、开机/包替换、`addCity`。
++- 注入点：`scripts/mod/patch-foreground-refresh.py`（幂等），落在 `StartForegroundRefreshImpl.invoke` 方法体首条指令前。
++
+ ### 9.2 拿不到手机数据时的行为
+ 
+ 1. 刷新用例经 `P2.c` 向手机发 `REQUEST`；若伴生断连/独立模式，消息无人应答。
+diff --git a/docs/verify.md b/docs/verify.md
+index f9f35e8..548e162 100644
+--- a/docs/verify.md
++++ b/docs/verify.md
+@@ -347,3 +347,27 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
+ 3. 逐日（Daily）页：小雨/中雨日期应显示**雨滴动画**（`white/rain.json`），不再出现雪花（`light_snow`）。
+ 4. 详情页上滑到「24 小时日光」：应出现 `06:5x` / `17:4x` 日出日落时间与弧线高亮；月亮卡片应出现月升/月落时间与月相名（残月）。
+ 5. 若仍无数据：`adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_INDEX_TYPE,COL_INDEX_LEVEL_TEXT,COL_INDEX_LEVEL,COL_INDEX_VALUE from TABLE_INDEX_INFO;"`，确认存在 13/14/55/56/57 五行。
++
++## 10. mod.13 验收（2026-12-15，虚拟机 · 前台手动刷新接和风）
++
++### 10.1 刷新路径验收项
++
++| # | 验收项 | 期望 | 取证方式 |
++| --- | --- | --- | --- |
++| 1 | 详情页点「已更新 HH:mm ⟳」触发和风取数 | `logcat` 出现 `mod refresh: source=foreground start` / `done in Nms` | `adb logcat -d \| grep "mod refresh"` |
++| 2 | 落库时间推进 | `TABLE_WEATHER_INFO.COL_WEATHER_TIME` 与详情页「已更新」时间变化 | `sqlite3 WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` |
++| 3 | 官方 spinner 收尾 | 详情页刷新图标转圈后在数秒内停止 | 连拍两张截图 |
++| 4 | 连点节流 | 30 s 内二次点击出现 `throttled`，不产生并发取数 | 连点两次 + logcat |
++| 5 | 官方 worker 未被破坏 | `dumpsys jobscheduler` 仍能看到 `ForegroundRefreshWorker` 入队 | `adb shell dumpsys jobscheduler \| grep -i foreground` |
++
++### 10.2 静态/离线验证（已完成）
++
++| 门禁 | 命令 | 结果 |
++| --- | --- | --- |
++| 钩子在位 | `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.13.apk` | 8 条 mod.13 断言全 PASS，总体 `SELFCHECK PASSED` |
++| dex 调用 | `dexdump -d classes2.dex \| grep requestRefresh` | `invoke-static {v0, v1}, .../ModUpdater;.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` |
++| dex 实现 | `dexdump -d classes4.dex \| grep requestRefresh` | `ModUpdater.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` |
++| 回归 | `bash scripts/mod/test-icon-map.sh` / `check-keys.py` | 59/59、667 键 0 缺失 0 多余 |
++
++### 10.3 待真机/待补拍
++- VM 侧交互取证受容器重启窗口限制（同 §9.3，单轮固定开销 ≈9 min，安装后交互余量不足），运行期 `mod refresh:` 行与时间推进以真机为准：手表上点一次刷新图标，抓 `adb logcat -s WeatherMod`（TAG 见 `ModConfig.TAG`）与 `adb shell sqlite3` 时间字段。
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java b/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java
+index 040b178..491d8b5 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java
+@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Map;
++import java.util.concurrent.atomic.AtomicBoolean;
+ import java.util.zip.GZIPOutputStream;
+ 
+ /**
+@@ -57,6 +58,69 @@ public final class ModUpdater {
+     private ModUpdater() {
+     }
+ 
++    /** [MOD] mod.13：前台手动刷新的重入闸门与节流戳。 */
++    private static final AtomicBoolean sRefreshBusy = new AtomicBoolean(false);
++    private static volatile long sLastRefreshRequestAt = 0L;
++    private static final long REFRESH_MIN_GAP_MS = 30_000L;
++
++    /**
++     * [MOD] mod.13：前台手动刷新入口。
++     *
++     * 详情页「已更新 HH:mm ⟳」按钮走 {@code DetailFragment.startRefreshScenario} →
++     * {@code StartForegroundRefreshImpl.invoke(RefreshParam)} → 官方 ForegroundRefreshWorker，
++     * 整条链只向三星远端取数，永远不碰 ModUpdater，所以点了按钮和风数据不会更新
++     * （必须删城市重加走 addCity 才拉新数据）。smali 侧
++     * （scripts/mod/patch-foreground-refresh.py）在该 invoke 入口调用本方法补一次和风取数，
++     * 官方 worker 流程保持不动，详情页 spinner 仍由 StatusRepo 的 REFRESH 状态收尾。
++     *
++     * 约束：不阻塞调用线程；{@link AtomicBoolean} 防重入 + 30s 节流，避免连点导致多轮并发取数。
++     */
++    public static void requestRefresh(Context context, String source) {
++        if (context == null) {
++            return;
++        }
++        final Context appCtx = context.getApplicationContext() != null
++                ? context.getApplicationContext() : context;
++        final String src = (source == null || source.isEmpty()) ? "unknown" : source;
++        final long now = System.currentTimeMillis();
++        synchronized (ModUpdater.class) {
++            if (now - sLastRefreshRequestAt < REFRESH_MIN_GAP_MS) {
++                Log.d(TAG, "mod refresh: source=" + src + " throttled ("
++                        + (now - sLastRefreshRequestAt) + "ms < " + REFRESH_MIN_GAP_MS + "ms)");
++                return;
++            }
++            sLastRefreshRequestAt = now;
++        }
++        if (!sRefreshBusy.compareAndSet(false, true)) {
++            Log.d(TAG, "mod refresh: source=" + src + " skipped (previous round still running)");
++            return;
++        }
++        Thread worker = new Thread(new Runnable() {
++            @Override
++            public void run() {
++                long start = System.currentTimeMillis();
++                Log.d(TAG, "mod refresh: source=" + src + " start");
++                try {
++                    ModUpdater.run(appCtx);
++                } catch (Throwable t) {
++                    Log.d(TAG, "mod refresh: source=" + src + " failed: " + describe(t));
++                } finally {
++                    sRefreshBusy.set(false);
++                    Log.d(TAG, "mod refresh: source=" + src + " done in "
++                            + (System.currentTimeMillis() - start) + "ms");
++                }
++            }
++        }, "mod-refresh-" + src);
++        worker.setDaemon(true);
++        worker.setPriority(Thread.MIN_PRIORITY);
++        try {
++            worker.start();
++        } catch (Throwable t) {
++            sRefreshBusy.set(false);
++            Log.d(TAG, "mod refresh: source=" + src + " spawn failed: " + describe(t));
++        }
++    }
++
+     public static void run(Context context) {
+         Context appCtx = context.getApplicationContext();
+         try {
+diff --git a/scripts/mod/patch-foreground-refresh.py b/scripts/mod/patch-foreground-refresh.py
+new file mode 100644
+index 0000000..88477cc
+--- /dev/null
++++ b/scripts/mod/patch-foreground-refresh.py
+@@ -0,0 +1,84 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++mod.13 前台手动刷新：详情页「已更新 HH:mm ⟳」按钮接和风取数（幂等）。
++
++用户链路（已核对代码）：
++  IndicatorViewHolder._init_$lambda$0
++    → DetailIntent.refreshWeather(true, 0)
++    → DetailSideEffect.RefreshWeather
++    → DetailFragment.startRefreshScenario(reason)      // 526 行
++    → startForegroundRefresh.invoke(new RefreshParam(0, reason, 0, 0, 12, null))
++    → com.samsung.android.weather.sync.usecase.StartForegroundRefreshImpl.invoke(RefreshParam)
++    → 只 enqueue ForegroundRefreshWorker → ForegroundRefresh/RefreshWeather/FetchWeather（三星远端）
++
++官方实现全程不碰 ModUpdater，故手动刷新对和风数据无效（只有 ACTION_REFRESH 闹钟、
++开机/包替换、addCity 会拉新数据）。本补丁在 invoke 入口插入
++`ModUpdater.requestRefresh(application, "foreground")`，其余流程原样保留，
++这样 StatusRepo 的 REFRESH 状态（1/2/3/4）仍能正常走完、详情页 spinner 能结束。
++
++注入点：方法体第一条指令 `new-instance v0, Landroidx/room/r;` 之前，
++      此时 v0/v1 尚未被占用，可安全用作临时寄存器。
++
++用法: python3 scripts/mod/patch-foreground-refresh.py
++"""
++import os
++import sys
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++SMALI = os.path.join(
++    ROOT,
++    "reverse/apk-mod/smali_classes2/com/samsung/android/weather/sync/usecase/"
++    "StartForegroundRefreshImpl.smali",
++)
++
++MARKER = "# [MOD] mod.13 foreground refresh -> QWeather"
++SIGNATURE = ".method public invoke(Lcom/samsung/android/weather/domain/type/RefreshParam;)V"
++ANCHOR = "    new-instance v0, Landroidx/room/r;"
++
++INJECT = """    # [MOD] mod.13 foreground refresh -> QWeather (official worker flow untouched)
++    invoke-virtual {p0}, Lcom/samsung/android/weather/sync/usecase/StartForegroundRefreshImpl;->getApplication()Landroid/app/Application;
++    move-result-object v0
++
++    const-string v1, "foreground"
++
++    invoke-static {v0, v1}, Lcom/samsung/android/watch/weather/mod/ModUpdater;->requestRefresh(Landroid/content/Context;Ljava/lang/String;)V
++
++"""
++
++
++def main() -> int:
++    if not os.path.exists(SMALI):
++        print("[ERROR] smali not found: " + SMALI, file=sys.stderr)
++        return 1
++    text = open(SMALI, encoding="utf-8").read()
++    if MARKER in text:
++        print("[SKIP] foreground refresh already patched")
++        return 0
++
++    lines = text.splitlines(keepends=True)
++    idx = next((i for i, l in enumerate(lines) if l.strip() == SIGNATURE.strip()), None)
++    if idx is None:
++        print("[ERROR] StartForegroundRefreshImpl.invoke() not found", file=sys.stderr)
++        return 1
++
++    # 跳过注解块，找到方法体第一条指令
++    j = idx + 1
++    while j < len(lines) and not lines[j].strip().startswith(".end annotation"):
++        j += 1
++    if j >= len(lines):
++        print("[ERROR] .end annotation not found in invoke()", file=sys.stderr)
++        return 1
++    body = next((k for k in range(j + 1, len(lines)) if lines[k].strip() == ANCHOR.strip()), None)
++    if body is None:
++        print("[ERROR] anchor instruction not found in invoke()", file=sys.stderr)
++        return 1
++
++    lines.insert(body, INJECT)
++    open(SMALI, "w", encoding="utf-8").write("".join(lines))
++    print("[OK] StartForegroundRefreshImpl.invoke() hooked at line %d" % (body + 1))
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index 548c773..b3b656d 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -353,6 +353,44 @@ def keys_check() -> None:
+         failures.append("WearDto JSON key set mismatch")
+ 
+ 
++def mod13_checks() -> None:
++    """mod.13 前台手动刷新：StartForegroundRefreshImpl 注入 + requestRefresh 实现。"""
++    smali = os.path.join(
++        ROOT,
++        "reverse/apk-mod/smali_classes2/com/samsung/android/weather/sync/usecase/"
++        "StartForegroundRefreshImpl.smali")
++    text = open(smali, encoding="utf-8").read()
++    check("# [MOD] mod.13 foreground refresh -> QWeather" in text,
++          "foreground refresh hook marker present",
++          "StartForegroundRefreshImpl missing mod.13 hook")
++    body = text.split(".method public invoke(", 1)[-1].split(".end method", 1)[0]
++    check("Lcom/samsung/android/watch/weather/mod/ModUpdater;->requestRefresh(" in body,
++          "invoke() calls ModUpdater.requestRefresh",
++          "invoke() does not call ModUpdater.requestRefresh")
++    check("ForegroundRefreshWorker" in body and "foreground_refresh" in body,
++          "official foreground worker flow preserved",
++          "official foreground worker enqueue missing after hook")
++    check(body.index("requestRefresh(") < body.index("new-instance v0, Landroidx/room/r;"),
++          "hook runs before official enqueue path",
++          "hook placed after official enqueue path")
++
++    updater = os.path.join(
++        ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java")
++    src = open(updater, encoding="utf-8").read()
++    check("public static void requestRefresh(Context context, String source)" in src,
++          "ModUpdater.requestRefresh(Context,String) implemented",
++          "ModUpdater.requestRefresh(Context,String) missing")
++    check("AtomicBoolean" in src and "REFRESH_MIN_GAP_MS" in src,
++          "requestRefresh has reentry guard and throttle",
++          "requestRefresh missing AtomicBoolean throttle")
++    check("\"mod refresh: source=\"" in src,
++          "requestRefresh logs mod refresh: source=",
++          "requestRefresh log line missing")
++    check("new Thread(" in src and "setDaemon(true)" in src,
++          "requestRefresh runs on background thread",
++          "requestRefresh not offloaded to a thread")
++
++
+ def main() -> int:
+     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
+     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
+@@ -372,6 +410,8 @@ def main() -> int:
+     mod11_checks()
+     print("== mod.12 icon map ==")
+     icon_map_checks()
++    print("== mod.13 foreground refresh ==")
++    mod13_checks()
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")
+
+--- a/smali_classes2/com/samsung/android/weather/sync/usecase/StartForegroundRefreshImpl.smali	(mod.13 前台刷新接和风，脚本 scripts/mod/patch-foreground-refresh.py 生成)
++++ b/smali_classes2/com/samsung/android/weather/sync/usecase/StartForegroundRefreshImpl.smali
+@@ -84,6 +84,12 @@
+     invoke-static {p1, v0}, Lkotlin/jvm/internal/l;->e(Ljava/lang/Object;Ljava/lang/String;)V
+ 
++    # [MOD] mod.13 foreground refresh -> QWeather (official worker flow untouched)
++    invoke-virtual {p0}, Lcom/samsung/android/weather/sync/usecase/StartForegroundRefreshImpl;->getApplication()Landroid/app/Application;
++    move-result-object v0
++
++    const-string v1, "foreground"
++
++    invoke-static {v0, v1}, Lcom/samsung/android/watch/weather/mod/ModUpdater;->requestRefresh(Landroid/content/Context;Ljava/lang/String;)V
++
+     new-instance v0, Landroidx/room/r;
+ 
+     const-class v1, Lcom/samsung/android/weather/sync/worker/ForegroundRefreshWorker;

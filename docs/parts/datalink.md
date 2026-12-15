@@ -206,6 +206,30 @@ smali 行 133-325；jadx 98-137。
 - 调度间隔/开关来自设置仓：`getAutoRefresh / getAutoRefreshInterval / getAutoRefreshNextTime`。
 - `RestoreAutoRefresh` 在收到手机数据后恢复调度（§4.2）。
 
+### 9.1.1 前台手动刷新入口（[MOD] mod.13）
+
+详情页「已更新 23:32 ⟳」的刷新按钮原来只走三星远端，和风数据不会更新（必须删城市重加才变），
+mod.13 在该入口补一次和风取数：
+
+```
+IndicatorViewHolder._init_$lambda$0
+  → DetailIntent.refreshWeather(true, 0)                      // domain/usecase/DetailIntent.kt
+  → DetailSideEffect.RefreshWeather
+  → DetailFragment.startRefreshScenario(reason)               // 526 行 new RefreshParam(0, reason, 0, 0, 12, null)
+  → StartForegroundRefresh.invoke(param)
+  → StartForegroundRefreshImpl.invoke(RefreshParam):
+        [MOD] ModUpdater.requestRefresh(application, "foreground")   ← 新增（后台线程，30s 节流 + 防重入）
+        enqueue ForegroundRefreshWorker → ForegroundRefresh → RefreshWeather / FetchWeather（三星远端，原样保留）
+```
+
+要点：
+
+- 官方 worker 流程**不删不改**，`StatusRepo` 的 `REFRESH` 状态 1/2/3/4 仍正常流转，详情页 spinner 能正常收尾。
+- 和风取数与官方 worker 并行；落库后 mod.11 的 `verifyWrite()` 回读守卫继续兜底官方 worker 可能写入的三星数据（`docs/parts/datasource.md` §3）。
+- `ModUpdater.requestRefresh(Context, String)`：`AtomicBoolean` 防重入、最近一次请求 30s 节流、日志前缀 `mod refresh: source=foreground start|done|throttled|skipped`。
+- 其它和风取数入口不变：`ACTION_REFRESH` 60min 闹钟、开机/包替换、`addCity`。
+- 注入点：`scripts/mod/patch-foreground-refresh.py`（幂等），落在 `StartForegroundRefreshImpl.invoke` 方法体首条指令前。
+
 ### 9.2 拿不到手机数据时的行为
 
 1. 刷新用例经 `P2.c` 向手机发 `REQUEST`；若伴生断连/独立模式，消息无人应答。
