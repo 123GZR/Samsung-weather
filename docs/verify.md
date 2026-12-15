@@ -369,5 +369,19 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 | dex 实现 | `dexdump -d classes4.dex \| grep requestRefresh` | `ModUpdater.requestRefresh:(Landroid/content/Context;Ljava/lang/String;)V` |
 | 回归 | `bash scripts/mod/test-icon-map.sh` / `check-keys.py` | 59/59、667 键 0 缺失 0 多余 |
 
-### 10.3 待真机/待补拍
-- VM 侧交互取证受容器重启窗口限制（同 §9.3，单轮固定开销 ≈9 min，安装后交互余量不足），运行期 `mod refresh:` 行与时间推进以真机为准：手表上点一次刷新图标，抓 `adb logcat -s WeatherMod`（TAG 见 `ModConfig.TAG`）与 `adb shell sqlite3` 时间字段。
+### 10.3 虚拟机运行期取证（本轮尝试与结论）
+
+| 尝试 | 内容 | 结果 |
+| --- | --- | --- |
+| run13 / run13b | 恢复 → 安装 → 城市注入 → 启动 → 横滑找详情 → 点 (208,104) | `install rc=0`（186s）、应用正常渲染主页与底部「已更新 12/11 上午12:28 ⟳」；**点击未产生 `mod refresh:` 日志**（触点可能未命中图标，随后容器被杀） |
+| run14 | 恢复 → 安装 → `pm grant` 定位 → 城市注入 → **深链触发**：`am start -a android.intent.action.VIEW -d "wear://vmtest/samsung_weather/data/weather_data" -n com.samsung.android.watch.weather/.WeatherActivity` | 安装 `rc=0`；`am start` 在 TCG 上未在窗口内完成，容器于 13 min 处被杀，未见日志 |
+
+- 容器窗口：本轮实测 emulator 存活 **13 min**（22:52→23:17）与 **13 min**（23:18→23:31），固定开销「恢复 4 min + 冷启动 3.5 min + 安装 3 min ≈ 10.5 min」，剩余不足 3 min，且 TCG 下单条 `am start`/`screencap` 就吃 10–20 s。
+- **可复用的确定性触发点（下轮或真机直接用）**：`DeepLinkFragment.onViewCreated → startScenario() → StartForegroundRefresh.invoke(RefreshParam(0,0,0,0,12))` 与刷新按钮 **同一个 RefreshParam 路径**，因此
+  `adb shell am start -a android.intent.action.VIEW -d "wear://<host>/samsung_weather/data/weather_data" -n com.samsung.android.watch.weather/.WeatherActivity`
+  就会走到 mod.13 注入点并打 `mod refresh: source=foreground start`，无需点中那个 6 px 的 ⟳ 图标。
+
+### 10.4 待真机
+- 手表上点一次「已更新 HH:mm ⟳」，`adb logcat -s "[WEATHER-MOD]"`（`ModConfig.TAG`）应出现 `mod refresh: source=foreground start` → `done in …ms`；30 s 内再点出现 `throttled`。
+- 同一次操作后 `sqlite3 …/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进，详情页「已更新」时间随之变化。
+- 顺带复核 mod.12：VM 侧 23:15 的逐日页截图里「周三」仍是雪花，但当时 DB 时间是 **12/11**（旧 build 写入的历史行），刷新一次后再看才有判别意义。
