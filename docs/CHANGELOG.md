@@ -351,3 +351,27 @@
 
 ### 虚拟机验证
 - 见 `docs/verify.md` §10（点刷新图标 → `mod refresh: source=foreground` + `updateTime` 变化）。
+
+## 2026-12-15 · mod.14 · Index 非空字段（修「添加城市提示网络问题」= 解析期静默丢包）
+
+### 真机证据
+- 用户反馈：添加城市时弹「Couldn't add city. Connect to network and try again.」，但 Geo 搜索与网络都正常。
+
+### 根因（链路已闭环）
+- `WearDtoBuilder.index()` 把 `unit`、`description` 写成 `JSONObject.NULL`。
+- 官方 `IndexJsonAdapter` 这 11 个字段全用**非空**适配器（`levelText/webUrl/unit/description` 是无 `nullSafe()` 的 String adapter），遇 null 抛 `JsonDataException: unit cannot be null`。
+- `WearConverterKt.toWearDto` 吞掉所有异常并返回**空 weathers 的 WearDto**（不是 null）→ `ModUpdater.refreshCities` 走 `empty weathers, abort round` → 返回 false → `AddCityActivity` 统一映射成 `message_couldnt_add_cities`。
+- 同一根因导致 mod.12 之后**所有**刷新（后台/前台）都在解析阶段被丢弃，DB 停在 12/11，所以 mod.12 的日月卡片/图标与 mod.13 的前台刷新都"没生效"。
+
+### 改动
+- `WearDtoBuilder.index()`：`unit` / `description` 改为 `""`，并加注释说明 `IndexJsonAdapter` 的非空约束；11 个字段与 adapter 顺序/类型逐一核对（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。
+- 全仓核对 `JSONObject.NULL`：只剩 `settings` / `profile` 两处（官方 schema 可空），`indexList` 路径已无 null。
+- 新增 `scripts/mod/check-index-schema.py`：按 `IndexJsonAdapter` 规则校验 JVM payload，覆盖**单城市**与**双城市**，逐个 `indexList` 元素断言 11 键齐全、int/float 类型正确、字符串非 null，并要求 current 观测含 13/14/55/56/57。
+- `scripts/mod/gen-payload-jvm.sh` 增加双城市 payload 输出 `work/out/wear-dto-jvm-2c.json`。
+- `selfcheck.py` 新增 `mod14_checks()`：禁止 `index()` 内出现 `JSONObject.NULL`、11 字段齐全、`unit/description` 为空串、`JSONObject.NULL` 只允许在 `settings`/`profile`、并实跑 schema 门禁。
+
+### 产物与验证
+- `build/Weather-1.1.30.60-mod.14.apk`，`versionCode 113060000` / `versionName 1.1.30.60` 不变。
+- `python3 scripts/mod/check-index-schema.py` → `checked wear-dto-jvm.json: 1 weathers, 5 index elements` / `checked wear-dto-jvm-2c.json: 2 weathers, 10 index elements` / `index schema ok`。
+- 反向验证：把某条 index 的 `unit` 改为 null 后门禁立即报 `'unit' is null (adapter would throw JsonDataException)`（exit 1）。
+- `selfcheck.py build/Weather-1.1.30.60-mod.14.apk` → 全 PASS。

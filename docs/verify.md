@@ -385,3 +385,46 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 - 手表上点一次「已更新 HH:mm ⟳」，`adb logcat -s "[WEATHER-MOD]"`（`ModConfig.TAG`）应出现 `mod refresh: source=foreground start` → `done in …ms`；30 s 内再点出现 `throttled`。
 - 同一次操作后 `sqlite3 …/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进，详情页「已更新」时间随之变化。
 - 顺带复核 mod.12：VM 侧 23:15 的逐日页截图里「周三」仍是雪花，但当时 DB 时间是 **12/11**（旧 build 写入的历史行），刷新一次后再看才有判别意义。
+
+## 11. mod.14 验收（2026-12-15，虚拟机/离线 · Index 非空字段「添加城市提示网络问题」）
+
+### 11.1 回归项（这个 bug 的判定标准）
+
+| # | 验收项 | 期望 | 取证 |
+| --- | --- | --- | --- |
+| 1 | `indexList` 元素 11 字段非空 | `check-index-schema.py` 通过（单城市 + 双城市） | `python3 scripts/mod/check-index-schema.py` |
+| 2 | 源码/字节码无 null | `index()` 内无 `JSONObject.NULL`；classes4.dex 只剩 4 处（settings/profile×2） | `selfcheck.py`；`dexdump \| grep 'JSONObject;.NULL'` 计数=4 |
+| 3 | 解析链路不再丢包 | logcat 出现 `save weathers ok`，**不出现** `empty weathers, abort round` | `adb logcat \| grep -E "save weathers\|empty weathers"` |
+| 4 | 落库时间推进 | `TABLE_WEATHER_INFO.COL_WEATHER_TIME` 由 12/11 变为当天 | `sqlite3 WeatherClock` |
+| 5 | 添加城市不再报网络错误 | 城市页搜索 → 添加成功进入主页（无 `message_couldnt_add_cities`） | 截图 |
+
+### 11.2 离线门禁结果（PASS）
+
+- `check-index-schema.py`：`wear-dto-jvm.json` 1 weathers / 5 index elements、`wear-dto-jvm-2c.json` 2 weathers / 10 index elements，全部 11 字段非空、类型正确、current 含 13/14/55/56/57。
+- 反向验证：把 `unit` 手工改成 null 后门禁 exit 1 并报 `'unit' is null (adapter would throw JsonDataException)`。
+- `selfcheck.py build/Weather-1.1.30.60-mod.14.apk`：全 PASS（新增 `mod14_checks()` 17 条）。
+- `dexdump classes4.dex | grep 'JSONObject;.NULL'` → 4 处，均在 `WearDtoBuilder.buildWearDtoJson(...)` 的 `settings`/`profile` 写入点，`index()` 已无引用。
+
+### 11.3 运行期取证
+
+**运行期尝试记录（2026-12-15 23:50–00:12，VM，mod.14 已装）**
+
+| 步骤 | 结果 |
+| --- | --- |
+| `adb install -r -t -g --skip-verification` | `rc=0`（157s），版本不变 |
+| `pm grant` 定位权限 + 推送 `weather_mod_cities.xml` | 成功 |
+| 深链 `am start -a VIEW -d wear://vmtest/samsung_weather/data/weather_data` | 应用内 `ConditionManager] finish DeepLink, IDLE` 出现，但未走到 mod 日志 |
+| 冷启动后主页 | 显示「添加城市」空态（原 AVD 里没有城市行），界面正常 |
+| 进入「地点」页 → 搜索 `guangzhou` | **失败**：`[WEATHER-MOD]: city search failed: javax.net.ssl.SSLHandshakeException: ... Trust anchor for certification path not found` |
+
+**结论（环境限制，非代码问题）**：QWeather 自定义域名 `k76aq2e5g7.re.qweatherapi.com` 的证书链是 **volcengine `alb-outbound-gateway CA` 私有 CA**（`openssl s_client` 实测 2 级、根自签），Wear OS AVD 系统信任库不含该根，故 VM 内一切 QWeather HTTPS 请求（Geo 搜索、天气取数）都会 `Trust anchor not found`；换上 `devapi/api.qweather.com` 又会被 key 的 host 绑定拒掉（403 `Invalid Host`）。**因此 VM 无法验证任何联网/解析链路**，`save weathers ok` 与 DB 时间推进只能真机取证。
+
+另注：`ModReceiver` 未导出，`adb shell am broadcast` 会被 `Permission Denial ... not exported` 拦掉（自有 `PendingIntent` 闹钟不受影响），VM 侧不能靠广播触发刷新。
+
+### 11.4 真机复核（必做）
+
+1. 装 `Weather-1.1.30.60-mod.14.apk`（覆盖安装，数据保留）。
+2. 进「地点」→ 搜索并添加一个城市：应直接进入主页，不再弹「Couldn't add city…」。
+3. `adb logcat | grep "WEATHER-MOD"`：应出现 `save weathers ok`（不再有 `empty weathers, abort round`）。
+4. 查 `sqlite3 …/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME,COL_WEATHER_CURRENT_TEMP from TABLE_WEATHER_INFO;"`：时间应从 12/11 变为当天。
+5. 同一次刷新后回看：逐日页降雨日应为雨滴动画（mod.12）、详情页「24 小时日光」应出现日出/日落时间（mod.12）、点「已更新 ⟳」应打 `mod refresh: source=foreground`（mod.13）——**这三项此前都因 mod.14 这个 null 卡在解析阶段而没生效，装 mod.14 后应同时恢复**。

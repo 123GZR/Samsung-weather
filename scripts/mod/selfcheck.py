@@ -391,6 +391,44 @@ def mod13_checks() -> None:
           "requestRefresh not offloaded to a thread")
 
 
+def mod14_checks() -> None:
+    """mod.14 Index 非空字段：index() 禁止 JSONObject.NULL + payload schema 门禁。"""
+    path = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
+    src = open(path, encoding="utf-8").read()
+    marker = "private static JSONObject index("
+    check(marker in src, "index() present", "index() missing in WearDtoBuilder")
+    if marker in src:
+        body = src.split(marker, 1)[1].split("return o;", 1)[0]
+        check("JSONObject.NULL" not in body,
+              "index() writes no JSONObject.NULL (indexList fields non-null)",
+              "index() still puts JSONObject.NULL -> Moshi throws 'unit/description cannot be null'")
+        for name in ("type", "category", "level", "levelText", "value", "priority",
+                     "webUrl", "unit", "unitType", "extra", "description"):
+            check('o.put("%s"' % name in body,
+                  'index() writes field %s' % name,
+                  'index() missing field %s' % name)
+        check('o.put("unit", "")' in body and 'o.put("description", "")' in body,
+              'index() uses "" for unit/description',
+              'index() unit/description not empty string')
+
+    # 其它 JSONObject.NULL 只允许出现在可空的 settings/profile
+    nulls = [l.strip() for l in src.splitlines()
+             if "JSONObject.NULL" in l and ".put(" in l]
+    bad = [l for l in nulls if 'wearDto.put("settings"' not in l and 'wearDto.put("profile"' not in l]
+    check(not bad, "only settings/profile use JSONObject.NULL (nullable per schema)",
+          "unexpected JSONObject.NULL writes: %s" % bad[:3])
+
+    schema = os.path.join(ROOT, "scripts/mod/check-index-schema.py")
+    check(os.path.exists(schema), "index schema gate script exists",
+          "scripts/mod/check-index-schema.py missing")
+    if os.path.exists(schema):
+        p = subprocess.run([sys.executable, schema], capture_output=True, text=True)
+        ok = p.returncode == 0
+        check(ok, "indexList payload schema ok (11 fields non-null, 1+2 city)",
+              "index schema gate failed: " + (p.stdout.strip().splitlines()[-1] if p.stdout else ""))
+
+
 def main() -> int:
     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
@@ -412,6 +450,8 @@ def main() -> int:
     icon_map_checks()
     print("== mod.13 foreground refresh ==")
     mod13_checks()
+    print("== mod.14 index non-null ==")
+    mod14_checks()
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

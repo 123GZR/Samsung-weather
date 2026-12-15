@@ -1,0 +1,470 @@
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index 59d9366..31e9e46 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -351,3 +351,27 @@
+ 
+ ### 虚拟机验证
+ - 见 `docs/verify.md` §10（点刷新图标 → `mod refresh: source=foreground` + `updateTime` 变化）。
++
++## 2026-12-15 · mod.14 · Index 非空字段（修「添加城市提示网络问题」= 解析期静默丢包）
++
++### 真机证据
++- 用户反馈：添加城市时弹「Couldn't add city. Connect to network and try again.」，但 Geo 搜索与网络都正常。
++
++### 根因（链路已闭环）
++- `WearDtoBuilder.index()` 把 `unit`、`description` 写成 `JSONObject.NULL`。
++- 官方 `IndexJsonAdapter` 这 11 个字段全用**非空**适配器（`levelText/webUrl/unit/description` 是无 `nullSafe()` 的 String adapter），遇 null 抛 `JsonDataException: unit cannot be null`。
++- `WearConverterKt.toWearDto` 吞掉所有异常并返回**空 weathers 的 WearDto**（不是 null）→ `ModUpdater.refreshCities` 走 `empty weathers, abort round` → 返回 false → `AddCityActivity` 统一映射成 `message_couldnt_add_cities`。
++- 同一根因导致 mod.12 之后**所有**刷新（后台/前台）都在解析阶段被丢弃，DB 停在 12/11，所以 mod.12 的日月卡片/图标与 mod.13 的前台刷新都"没生效"。
++
++### 改动
++- `WearDtoBuilder.index()`：`unit` / `description` 改为 `""`，并加注释说明 `IndexJsonAdapter` 的非空约束；11 个字段与 adapter 顺序/类型逐一核对（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。
++- 全仓核对 `JSONObject.NULL`：只剩 `settings` / `profile` 两处（官方 schema 可空），`indexList` 路径已无 null。
++- 新增 `scripts/mod/check-index-schema.py`：按 `IndexJsonAdapter` 规则校验 JVM payload，覆盖**单城市**与**双城市**，逐个 `indexList` 元素断言 11 键齐全、int/float 类型正确、字符串非 null，并要求 current 观测含 13/14/55/56/57。
++- `scripts/mod/gen-payload-jvm.sh` 增加双城市 payload 输出 `work/out/wear-dto-jvm-2c.json`。
++- `selfcheck.py` 新增 `mod14_checks()`：禁止 `index()` 内出现 `JSONObject.NULL`、11 字段齐全、`unit/description` 为空串、`JSONObject.NULL` 只允许在 `settings`/`profile`、并实跑 schema 门禁。
++
++### 产物与验证
++- `build/Weather-1.1.30.60-mod.14.apk`，`versionCode 113060000` / `versionName 1.1.30.60` 不变。
++- `python3 scripts/mod/check-index-schema.py` → `checked wear-dto-jvm.json: 1 weathers, 5 index elements` / `checked wear-dto-jvm-2c.json: 2 weathers, 10 index elements` / `index schema ok`。
++- 反向验证：把某条 index 的 `unit` 改为 null 后门禁立即报 `'unit' is null (adapter would throw JsonDataException)`（exit 1）。
++- `selfcheck.py build/Weather-1.1.30.60-mod.14.apk` → 全 PASS。
+diff --git a/docs/artifact.md b/docs/artifact.md
+index b575b45..d587e0d 100644
+--- a/docs/artifact.md
++++ b/docs/artifact.md
+@@ -582,3 +582,29 @@ android-sdk/build-tools/36.1.0/dexdump -d /tmp/c2.dex | grep -n "ModUpdater;.req
+ 3. `adb logcat -s WeatherMod | grep "mod refresh"` 应出现 `source=foreground start` → `done in ...ms`；
+ 4. `adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进；
+ 5. 30 s 内再点一次应出现 `throttled`。
++
++## 22. mod.14（2026-12-15，Index 非空字段 / 添加城市「网络错误」）
++
++| 项 | 值 |
++| --- | --- |
++| 产物 | `build/Weather-1.1.30.60-mod.14.apk` |
++| 体积 / SHA-256 | 29,022,027 B / `2682e70e53345b18076fa7cb2152bb0a467cef83d6b028cbf4e0825f14094a34` |
++| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（覆盖安装） |
++| 签名 | 自签 keystore（CN=Samsung Weather Mod），apksigner v3 通过 |
++
++### 22.1 改动面
++
++- `mod/.../WearDtoBuilder.index()`：`unit`、`description` 由 `JSONObject.NULL` 改为 `""`（官方 `IndexJsonAdapter` 11 字段全非空，null 会抛 `JsonDataException` 并被 `WearConverterKt.toWearDto` 吞成空 `weathers`）。
++- 新增 `scripts/mod/check-index-schema.py`：单城市 + 双城市 payload 的每个 `indexList` 元素按 adapter 规则校验 11 键/类型/非空，并要求 current 含 13/14/55/56/57；另校验整包 null 只允许出现在 `settings`/`profile`。
++- `scripts/mod/gen-payload-jvm.sh`：增加双城市 payload 输出 `work/out/wear-dto-jvm-2c.json`。
++- `scripts/mod/selfcheck.py`：新增 `mod14_checks()`（index() 无 `JSONObject.NULL`、11 字段齐全、`unit/description` 空串、null 白名单、实跑 schema 门禁）。
++
++### 22.2 复核命令
++
++```bash
++bash scripts/mod/gen-payload-jvm.sh
++python3 scripts/mod/check-index-schema.py          # index schema ok
++python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.14.apk   # SELFCHECK PASSED
++unzip -p build/Weather-1.1.30.60-mod.14.apk classes4.dex > /tmp/c4.dex
++android-sdk/build-tools/36.1.0/dexdump -d /tmp/c4.dex | grep -c "JSONObject;.NULL"   # 4（仅 settings/profile）
++```
+diff --git a/docs/parts/model.md b/docs/parts/model.md
+index 850c823..bbfa338 100644
+--- a/docs/parts/model.md
++++ b/docs/parts/model.md
+@@ -205,6 +205,35 @@
+ 
+ > 无效温度哨兵 `999.0f`（`Condition.java:352-357`；常量 `ConditionKt.DEFAULT_TEMP=999`）。
+ 
++#### 4.3.1 `Index` 的 11 个字段**全部非空**（mod.14 真机 bug 的根因）
++
++证据：`domain/entity/weather/IndexJsonAdapter.java`（`fromJson` 分支 + `toJson`）+ `Index` 构造器 11 参全为非空类型。
++
++| 字段 | 适配器类型 | 可空 | JSON null 的后果 |
++| --- | --- | --- | --- |
++| `type` / `category` / `level` / `priority` / `unitType` / `extra` | int | 否 | `JsonDataException: <name> cannot be null` |
++| `levelText` / `webUrl` / `unit` / `description` | String（**无 `nullSafe()`**） | 否 | 同上 |
++| `value` | float | 否 | 同上 |
++
++失败链路（真机「添加城市提示网络问题」）：
++
++```
++indexList 里出现 unit=null / description=null
++  → IndexJsonAdapter.fromJson 抛 JsonDataException('unit cannot be null')
++  → WearConverterKt.toWearDto 捕获所有异常，返回「空 weathers」的 WearDto（不返回 null）
++  → ModUpdater.refreshCities: 'empty weathers, abort round' → 返回 false
++  → AddCityActivity.addCity 把 ADD_FAILED 统一映射成 message_couldnt_add_cities
++  → 手表显示「Couldn't add city. Connect to network and try again.」（其实网络正常）
++```
++
++连带影响：mod.12 上线 `indexList` 后，**所有**刷新（后台闹钟 / 前台手动）都在解析阶段被丢弃，DB 停在 12/11，于是 mod.12 的日月卡片、图标校准与 mod.13 的前台刷新全都"看起来没生效"。
++
++约束：**任何写给 `indexList` 的字段都不要用 `JSONObject.NULL`**，缺值一律给 `""`（字符串）或 `0`（数值）。整个 `WearDto` 里允许 null 的只有 `settings` / `profile`（两者在官方 schema 中可空）。
++
++门禁：
++- `scripts/mod/check-index-schema.py`：对 JVM 生成的单城市/双城市 payload 逐个 `indexList` 元素校验 11 键齐全、类型正确、字符串非 null，并要求 current 观测含 13/14/55/56/57。
++- `selfcheck.py` 的 `mod14_checks()`：禁止 `index()` 内出现 `JSONObject.NULL`，且只允许 `settings`/`profile` 两处 `put(..., JSONObject.NULL)`。
++
+ ### 4.4 `ForecastTime`（时间对象，epoch 毫秒）
+ 
+ 证据：`ForecastTime.java:24-35`；适配器 `ForecastTimeJsonAdapter.java:28`。
+diff --git a/docs/verify.md b/docs/verify.md
+index 382ebfa..611c822 100644
+--- a/docs/verify.md
++++ b/docs/verify.md
+@@ -385,3 +385,46 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
+ - 手表上点一次「已更新 HH:mm ⟳」，`adb logcat -s "[WEATHER-MOD]"`（`ModConfig.TAG`）应出现 `mod refresh: source=foreground start` → `done in …ms`；30 s 内再点出现 `throttled`。
+ - 同一次操作后 `sqlite3 …/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进，详情页「已更新」时间随之变化。
+ - 顺带复核 mod.12：VM 侧 23:15 的逐日页截图里「周三」仍是雪花，但当时 DB 时间是 **12/11**（旧 build 写入的历史行），刷新一次后再看才有判别意义。
++
++## 11. mod.14 验收（2026-12-15，虚拟机/离线 · Index 非空字段「添加城市提示网络问题」）
++
++### 11.1 回归项（这个 bug 的判定标准）
++
++| # | 验收项 | 期望 | 取证 |
++| --- | --- | --- | --- |
++| 1 | `indexList` 元素 11 字段非空 | `check-index-schema.py` 通过（单城市 + 双城市） | `python3 scripts/mod/check-index-schema.py` |
++| 2 | 源码/字节码无 null | `index()` 内无 `JSONObject.NULL`；classes4.dex 只剩 4 处（settings/profile×2） | `selfcheck.py`；`dexdump \| grep 'JSONObject;.NULL'` 计数=4 |
++| 3 | 解析链路不再丢包 | logcat 出现 `save weathers ok`，**不出现** `empty weathers, abort round` | `adb logcat \| grep -E "save weathers\|empty weathers"` |
++| 4 | 落库时间推进 | `TABLE_WEATHER_INFO.COL_WEATHER_TIME` 由 12/11 变为当天 | `sqlite3 WeatherClock` |
++| 5 | 添加城市不再报网络错误 | 城市页搜索 → 添加成功进入主页（无 `message_couldnt_add_cities`） | 截图 |
++
++### 11.2 离线门禁结果（PASS）
++
++- `check-index-schema.py`：`wear-dto-jvm.json` 1 weathers / 5 index elements、`wear-dto-jvm-2c.json` 2 weathers / 10 index elements，全部 11 字段非空、类型正确、current 含 13/14/55/56/57。
++- 反向验证：把 `unit` 手工改成 null 后门禁 exit 1 并报 `'unit' is null (adapter would throw JsonDataException)`。
++- `selfcheck.py build/Weather-1.1.30.60-mod.14.apk`：全 PASS（新增 `mod14_checks()` 17 条）。
++- `dexdump classes4.dex | grep 'JSONObject;.NULL'` → 4 处，均在 `WearDtoBuilder.buildWearDtoJson(...)` 的 `settings`/`profile` 写入点，`index()` 已无引用。
++
++### 11.3 运行期取证
++
++**运行期尝试记录（2026-12-15 23:50–00:12，VM，mod.14 已装）**
++
++| 步骤 | 结果 |
++| --- | --- |
++| `adb install -r -t -g --skip-verification` | `rc=0`（157s），版本不变 |
++| `pm grant` 定位权限 + 推送 `weather_mod_cities.xml` | 成功 |
++| 深链 `am start -a VIEW -d wear://vmtest/samsung_weather/data/weather_data` | 应用内 `ConditionManager] finish DeepLink, IDLE` 出现，但未走到 mod 日志 |
++| 冷启动后主页 | 显示「添加城市」空态（原 AVD 里没有城市行），界面正常 |
++| 进入「地点」页 → 搜索 `guangzhou` | **失败**：`[WEATHER-MOD]: city search failed: javax.net.ssl.SSLHandshakeException: ... Trust anchor for certification path not found` |
++
++**结论（环境限制，非代码问题）**：QWeather 自定义域名 `k76aq2e5g7.re.qweatherapi.com` 的证书链是 **volcengine `alb-outbound-gateway CA` 私有 CA**（`openssl s_client` 实测 2 级、根自签），Wear OS AVD 系统信任库不含该根，故 VM 内一切 QWeather HTTPS 请求（Geo 搜索、天气取数）都会 `Trust anchor not found`；换上 `devapi/api.qweather.com` 又会被 key 的 host 绑定拒掉（403 `Invalid Host`）。**因此 VM 无法验证任何联网/解析链路**，`save weathers ok` 与 DB 时间推进只能真机取证。
++
++另注：`ModReceiver` 未导出，`adb shell am broadcast` 会被 `Permission Denial ... not exported` 拦掉（自有 `PendingIntent` 闹钟不受影响），VM 侧不能靠广播触发刷新。
++
++### 11.4 真机复核（必做）
++
++1. 装 `Weather-1.1.30.60-mod.14.apk`（覆盖安装，数据保留）。
++2. 进「地点」→ 搜索并添加一个城市：应直接进入主页，不再弹「Couldn't add city…」。
++3. `adb logcat | grep "WEATHER-MOD"`：应出现 `save weathers ok`（不再有 `empty weathers, abort round`）。
++4. 查 `sqlite3 …/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME,COL_WEATHER_CURRENT_TEMP from TABLE_WEATHER_INFO;"`：时间应从 12/11 变为当天。
++5. 同一次刷新后回看：逐日页降雨日应为雨滴动画（mod.12）、详情页「24 小时日光」应出现日出/日落时间（mod.12）、点「已更新 ⟳」应打 `mod refresh: source=foreground`（mod.13）——**这三项此前都因 mod.14 这个 null 卡在解析阶段而没生效，装 mod.14 后应同时恢复**。
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+index a7bc45b..5ac8b21 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+@@ -314,7 +314,16 @@ public final class WearDtoBuilder {
+         return list;
+     }
+ 
+-    /** Index JSON：字段名对齐 IndexJsonAdapter（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。 */
++    /**
++     * Index JSON：字段名与取值类型严格对齐 IndexJsonAdapter
++     * （type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。
++     *
++     * [MOD] mod.14：官方 adapter 这 11 个字段**全部非空**——`levelText / webUrl / unit / description`
++     * 用不带 `nullSafe()` 的 String adapter，遇到 JSON null 会抛
++     * `JsonDataException: unit cannot be null`；`WearConverterKt.toWearDto` 会把异常吞掉并返回
++     * **空 weathers 的 WearDto**，于是 `ModUpdater.refreshCities` 走 `empty weathers, abort round`，
++     * AddCityActivity 再把它显示成「连不上网络」。所以这里绝不能用 JSONObject.NULL，缺值一律给 ""。
++     */
+     private static JSONObject index(int type, String levelText, long epochMs) throws Exception {
+         JSONObject o = new JSONObject();
+         o.put("type", type);
+@@ -324,10 +333,10 @@ public final class WearDtoBuilder {
+         o.put("value", epochMs <= 0 ? 0.0f : (float) epochMs);
+         o.put("priority", 0);
+         o.put("webUrl", "");
+-        o.put("unit", JSONObject.NULL);
++        o.put("unit", "");
+         o.put("unitType", 0);
+         o.put("extra", 0);
+-        o.put("description", JSONObject.NULL);
++        o.put("description", "");
+         return o;
+     }
+ 
+diff --git a/scripts/mod/check-index-schema.py b/scripts/mod/check-index-schema.py
+new file mode 100644
+index 0000000..bbdeae6
+--- /dev/null
++++ b/scripts/mod/check-index-schema.py
+@@ -0,0 +1,172 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++indexList 严格 schema 门禁（mod.14）。
++
++背景（真机 bug「添加城市提示网络问题」的真正根因）：
++  `IndexJsonAdapter.fromJson` 对 11 个字段全部用**非空**适配器：
++    type/category/level/priority/unitType/extra → int（非空）
++    levelText/webUrl/unit/description          → String（非空，无 nullSafe）
++    value                                      → float（非空）
++  只要某个字段是 JSON null，Moshi 抛 `JsonDataException: <field> cannot be null`；
++  `WearConverterKt.toWearDto` 把异常吞掉并返回**空 weathers 的 WearDto**，
++  上层就表现为「empty weathers → 添加城市失败 → 提示连不上网络」。
++
++本脚本按同一规则校验 JVM 侧生成的 payload：
++  work/out/wear-dto-jvm.json    （单城市）
++  work/out/wear-dto-jvm-2c.json （双城市）
++对每个 weather 的 condition.indexList 元素断言 11 键齐全、类型正确、字符串非 null。
++
++用法: python3 scripts/mod/check-index-schema.py [payload.json ...]
++退出码: 0 通过；1 有违规。
++"""
++import json
++import os
++import sys
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++DEFAULT_TARGETS = [
++    os.path.join(ROOT, "work/out/wear-dto-jvm.json"),
++    os.path.join(ROOT, "work/out/wear-dto-jvm-2c.json"),
++]
++
++# field -> (kind, nullable)
++SCHEMA = {
++    "type": ("int", False),
++    "category": ("int", False),
++    "level": ("int", False),
++    "levelText": ("str", False),
++    "value": ("float", False),
++    "priority": ("int", False),
++    "webUrl": ("str", False),
++    "unit": ("str", False),
++    "unitType": ("int", False),
++    "extra": ("int", False),
++    "description": ("str", False),
++}
++
++
++def is_int(v):
++    return isinstance(v, int) and not isinstance(v, bool)
++
++
++def is_float(v):
++    return isinstance(v, (int, float)) and not isinstance(v, bool)
++
++
++def check_index(idx, where, errors):
++    if not isinstance(idx, dict):
++        errors.append("%s: index element is %r, not object" % (where, type(idx).__name__))
++        return
++    for name, (kind, nullable) in SCHEMA.items():
++        if name not in idx:
++            errors.append("%s: missing key '%s'" % (where, name))
++            continue
++        v = idx[name]
++        if v is None:
++            if not nullable:
++                errors.append("%s: '%s' is null (adapter would throw JsonDataException)" % (where, name))
++            continue
++        if kind == "str" and not isinstance(v, str):
++            errors.append("%s: '%s' should be string, got %r" % (where, name, type(v).__name__))
++        elif kind == "int" and not is_int(v):
++            errors.append("%s: '%s' should be int, got %r" % (where, name, type(v).__name__))
++        elif kind == "float" and not is_float(v):
++            errors.append("%s: '%s' should be number, got %r" % (where, name, type(v).__name__))
++    extra = set(idx) - set(SCHEMA)
++    if extra:
++        errors.append("%s: unexpected keys %s" % (where, sorted(extra)))
++
++
++def iter_index_lists(node, path=""):
++    """递归找所有 indexList（currentObservation.condition / dailyObservations[*].dayCondition 等）。"""
++    if isinstance(node, dict):
++        for k, v in node.items():
++            p = path + "." + k if path else k
++            if k == "indexList":
++                yield p, v
++            else:
++                for item in iter_index_lists(v, p):
++                    yield item
++    elif isinstance(node, list):
++        for i, v in enumerate(node):
++            for item in iter_index_lists(v, "%s[%d]" % (path, i)):
++                yield item
++
++
++def iter_null_paths(node, path=""):
++    """列出 payload 中所有值为 JSON null 的路径。"""
++    if isinstance(node, dict):
++        for k, v in node.items():
++            p = path + "." + k if path else k
++            if v is None:
++                yield p
++            else:
++                for item in iter_null_paths(v, p):
++                    yield item
++    elif isinstance(node, list):
++        for i, v in enumerate(node):
++            for item in iter_null_paths(v, "%s[%d]" % (path, i)):
++                yield item
++
++
++def check_payload(path, errors):
++    with open(path, encoding="utf-8") as f:
++        doc = json.load(f)
++    weathers = doc.get("weathers") if isinstance(doc, dict) else None
++    if not weathers:
++        errors.append("%s: no weathers (empty payload would abort the round)" % os.path.basename(path))
++        return 0, 0
++    total = 0
++    base = os.path.basename(path)
++    for wi, w in enumerate(weathers):
++        loc = w.get("location") or {}
++        key = (loc.get("key") or loc.get("id") or "") if isinstance(loc, dict) else ""
++        for where, lst in iter_index_lists(w, "weathers[%d](%s)" % (wi, key)):
++            if not isinstance(lst, list):
++                errors.append("%s: %s not a list" % (base, where))
++                continue
++            for ii, idx in enumerate(lst):
++                total += 1
++                check_index(idx, "%s %s[%d]" % (base, where, ii), errors)
++        # mod.12：current 观测必须带 13/14/55/56/57
++        cur = w.get("currentObservation") or {}
++        cond = cur.get("condition") or {}
++        cl = cond.get("indexList")
++        if not isinstance(cl, list) or not cl:
++            errors.append("%s: weathers[%d](%s) currentObservation.condition.indexList empty" % (base, wi, key))
++            continue
++        types = {idx.get("type") for idx in cl if isinstance(idx, dict)}
++        for need in (13, 14, 55, 56, 57):
++            if need not in types:
++                errors.append("%s: weathers[%d](%s) current indexList missing type=%d" % (
++                    base, wi, key, need))
++    # 整包 null 白名单：官方 schema 只有 settings / profile 可空（WearDtoJsonAdapter）
++    allowed = ("settings", "profile")
++    for path in iter_null_paths(doc):
++        if path not in allowed:
++            errors.append("%s: JSON null at '%s' (only settings/profile may be null)" % (base, path))
++    return len(weathers), total
++
++
++def main() -> int:
++    targets = sys.argv[1:] or DEFAULT_TARGETS
++    errors = []
++    for path in targets:
++        if not os.path.exists(path):
++            errors.append("payload not found: %s (run scripts/mod/gen-payload-jvm.sh)" % path)
++            continue
++        wcount, icount = check_payload(path, errors)
++        print("checked %s: %d weathers, %d index elements" % (
++            os.path.basename(path), wcount, icount))
++    if errors:
++        print("INDEX SCHEMA FAILED: %d issue(s)" % len(errors))
++        for e in errors[:40]:
++            print("  - " + e)
++        return 1
++    print("index schema ok (11 fields non-null, types match IndexJsonAdapter)")
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/scripts/mod/gen-payload-jvm.sh b/scripts/mod/gen-payload-jvm.sh
+index 3e09111..0f19f16 100755
+--- a/scripts/mod/gen-payload-jvm.sh
++++ b/scripts/mod/gen-payload-jvm.sh
+@@ -23,6 +23,8 @@ import com.samsung.android.watch.weather.mod.CityData;
+ import org.json.JSONObject;
+ import java.nio.file.Files;
+ import java.nio.file.Paths;
++import java.util.ArrayList;
++import java.util.List;
+ 
+ public class Main {
+     public static void main(String[] args) throws Exception {
+@@ -35,6 +37,15 @@ public class Main {
+         String json = WearDtoBuilder.buildWearDtoJson(
+                 now, h24, d7, city.lat, city.lon, city.name, city.tz, city.key);
+         Files.write(Paths.get(args[1]), json.getBytes("UTF-8"));
++
++        // [MOD] mod.14：双城市 payload，供 index schema 门禁覆盖多 weathers 场景
++        CityData gz = new CityData("cityId:101280806", "101280806", "广州",
++                23.13, 113.26, "Asia/Shanghai", "广东省", "广州");
++        List<WearDtoBuilder.CityWeather> items = new ArrayList<>();
++        items.add(new WearDtoBuilder.CityWeather(city, now, h24, d7));
++        items.add(new WearDtoBuilder.CityWeather(gz, now, h24, d7));
++        String json2 = WearDtoBuilder.buildWearDtoJson(items, city.key);
++        Files.write(Paths.get(args[2]), json2.getBytes("UTF-8"));
+     }
+ 
+     static JSONObject read(String p) throws Exception {
+@@ -48,5 +59,6 @@ javac -cp "$JSON_JAR" -d "$CACHE/classes" \
+   "$ROOT/mod/src/com/samsung/android/watch/weather/mod/CityData.java" \
+   "$CACHE/Main.java"
+ 
+-java -cp "$JSON_JAR:$CACHE/classes" Main "$ROOT/work/qweather-samples" "$OUT"
++java -cp "$JSON_JAR:$CACHE/classes" Main "$ROOT/work/qweather-samples" "$OUT" "$ROOT/work/out/wear-dto-jvm-2c.json"
+ echo "JVM payload -> $OUT"
++echo "JVM payload (2 cities) -> $ROOT/work/out/wear-dto-jvm-2c.json"
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index b3b656d..ea89975 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -391,6 +391,44 @@ def mod13_checks() -> None:
+           "requestRefresh not offloaded to a thread")
+ 
+ 
++def mod14_checks() -> None:
++    """mod.14 Index 非空字段：index() 禁止 JSONObject.NULL + payload schema 门禁。"""
++    path = os.path.join(
++        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
++    src = open(path, encoding="utf-8").read()
++    marker = "private static JSONObject index("
++    check(marker in src, "index() present", "index() missing in WearDtoBuilder")
++    if marker in src:
++        body = src.split(marker, 1)[1].split("return o;", 1)[0]
++        check("JSONObject.NULL" not in body,
++              "index() writes no JSONObject.NULL (indexList fields non-null)",
++              "index() still puts JSONObject.NULL -> Moshi throws 'unit/description cannot be null'")
++        for name in ("type", "category", "level", "levelText", "value", "priority",
++                     "webUrl", "unit", "unitType", "extra", "description"):
++            check('o.put("%s"' % name in body,
++                  'index() writes field %s' % name,
++                  'index() missing field %s' % name)
++        check('o.put("unit", "")' in body and 'o.put("description", "")' in body,
++              'index() uses "" for unit/description',
++              'index() unit/description not empty string')
++
++    # 其它 JSONObject.NULL 只允许出现在可空的 settings/profile
++    nulls = [l.strip() for l in src.splitlines()
++             if "JSONObject.NULL" in l and ".put(" in l]
++    bad = [l for l in nulls if 'wearDto.put("settings"' not in l and 'wearDto.put("profile"' not in l]
++    check(not bad, "only settings/profile use JSONObject.NULL (nullable per schema)",
++          "unexpected JSONObject.NULL writes: %s" % bad[:3])
++
++    schema = os.path.join(ROOT, "scripts/mod/check-index-schema.py")
++    check(os.path.exists(schema), "index schema gate script exists",
++          "scripts/mod/check-index-schema.py missing")
++    if os.path.exists(schema):
++        p = subprocess.run([sys.executable, schema], capture_output=True, text=True)
++        ok = p.returncode == 0
++        check(ok, "indexList payload schema ok (11 fields non-null, 1+2 city)",
++              "index schema gate failed: " + (p.stdout.strip().splitlines()[-1] if p.stdout else ""))
++
++
+ def main() -> int:
+     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
+     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
+@@ -412,6 +450,8 @@ def main() -> int:
+     icon_map_checks()
+     print("== mod.13 foreground refresh ==")
+     mod13_checks()
++    print("== mod.14 index non-null ==")
++    mod14_checks()
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")
+
+--- 说明（mod.14 无 smali 改动）
+本版只改 mod 侧 Java（WearDtoBuilder.index() 的 unit/description）与门禁脚本，
+未触碰官方 smali、manifest、providerName、数据链路与落库链，故补丁仅含上面这些文件。

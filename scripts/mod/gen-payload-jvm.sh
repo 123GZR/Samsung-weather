@@ -23,6 +23,8 @@ import com.samsung.android.watch.weather.mod.CityData;
 import org.json.JSONObject;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -35,6 +37,15 @@ public class Main {
         String json = WearDtoBuilder.buildWearDtoJson(
                 now, h24, d7, city.lat, city.lon, city.name, city.tz, city.key);
         Files.write(Paths.get(args[1]), json.getBytes("UTF-8"));
+
+        // [MOD] mod.14：双城市 payload，供 index schema 门禁覆盖多 weathers 场景
+        CityData gz = new CityData("cityId:101280806", "101280806", "广州",
+                23.13, 113.26, "Asia/Shanghai", "广东省", "广州");
+        List<WearDtoBuilder.CityWeather> items = new ArrayList<>();
+        items.add(new WearDtoBuilder.CityWeather(city, now, h24, d7));
+        items.add(new WearDtoBuilder.CityWeather(gz, now, h24, d7));
+        String json2 = WearDtoBuilder.buildWearDtoJson(items, city.key);
+        Files.write(Paths.get(args[2]), json2.getBytes("UTF-8"));
     }
 
     static JSONObject read(String p) throws Exception {
@@ -48,5 +59,6 @@ javac -cp "$JSON_JAR" -d "$CACHE/classes" \
   "$ROOT/mod/src/com/samsung/android/watch/weather/mod/CityData.java" \
   "$CACHE/Main.java"
 
-java -cp "$JSON_JAR:$CACHE/classes" Main "$ROOT/work/qweather-samples" "$OUT"
+java -cp "$JSON_JAR:$CACHE/classes" Main "$ROOT/work/qweather-samples" "$OUT" "$ROOT/work/out/wear-dto-jvm-2c.json"
 echo "JVM payload -> $OUT"
+echo "JVM payload (2 cities) -> $ROOT/work/out/wear-dto-jvm-2c.json"

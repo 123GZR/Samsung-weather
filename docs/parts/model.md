@@ -205,6 +205,35 @@
 
 > 无效温度哨兵 `999.0f`（`Condition.java:352-357`；常量 `ConditionKt.DEFAULT_TEMP=999`）。
 
+#### 4.3.1 `Index` 的 11 个字段**全部非空**（mod.14 真机 bug 的根因）
+
+证据：`domain/entity/weather/IndexJsonAdapter.java`（`fromJson` 分支 + `toJson`）+ `Index` 构造器 11 参全为非空类型。
+
+| 字段 | 适配器类型 | 可空 | JSON null 的后果 |
+| --- | --- | --- | --- |
+| `type` / `category` / `level` / `priority` / `unitType` / `extra` | int | 否 | `JsonDataException: <name> cannot be null` |
+| `levelText` / `webUrl` / `unit` / `description` | String（**无 `nullSafe()`**） | 否 | 同上 |
+| `value` | float | 否 | 同上 |
+
+失败链路（真机「添加城市提示网络问题」）：
+
+```
+indexList 里出现 unit=null / description=null
+  → IndexJsonAdapter.fromJson 抛 JsonDataException('unit cannot be null')
+  → WearConverterKt.toWearDto 捕获所有异常，返回「空 weathers」的 WearDto（不返回 null）
+  → ModUpdater.refreshCities: 'empty weathers, abort round' → 返回 false
+  → AddCityActivity.addCity 把 ADD_FAILED 统一映射成 message_couldnt_add_cities
+  → 手表显示「Couldn't add city. Connect to network and try again.」（其实网络正常）
+```
+
+连带影响：mod.12 上线 `indexList` 后，**所有**刷新（后台闹钟 / 前台手动）都在解析阶段被丢弃，DB 停在 12/11，于是 mod.12 的日月卡片、图标校准与 mod.13 的前台刷新全都"看起来没生效"。
+
+约束：**任何写给 `indexList` 的字段都不要用 `JSONObject.NULL`**，缺值一律给 `""`（字符串）或 `0`（数值）。整个 `WearDto` 里允许 null 的只有 `settings` / `profile`（两者在官方 schema 中可空）。
+
+门禁：
+- `scripts/mod/check-index-schema.py`：对 JVM 生成的单城市/双城市 payload 逐个 `indexList` 元素校验 11 键齐全、类型正确、字符串非 null，并要求 current 观测含 13/14/55/56/57。
+- `selfcheck.py` 的 `mod14_checks()`：禁止 `index()` 内出现 `JSONObject.NULL`，且只允许 `settings`/`profile` 两处 `put(..., JSONObject.NULL)`。
+
 ### 4.4 `ForecastTime`（时间对象，epoch 毫秒）
 
 证据：`ForecastTime.java:24-35`；适配器 `ForecastTimeJsonAdapter.java:28`。

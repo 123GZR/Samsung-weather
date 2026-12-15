@@ -314,7 +314,16 @@ public final class WearDtoBuilder {
         return list;
     }
 
-    /** Index JSON：字段名对齐 IndexJsonAdapter（type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。 */
+    /**
+     * Index JSON：字段名与取值类型严格对齐 IndexJsonAdapter
+     * （type/category/level/levelText/value/priority/webUrl/unit/unitType/extra/description）。
+     *
+     * [MOD] mod.14：官方 adapter 这 11 个字段**全部非空**——`levelText / webUrl / unit / description`
+     * 用不带 `nullSafe()` 的 String adapter，遇到 JSON null 会抛
+     * `JsonDataException: unit cannot be null`；`WearConverterKt.toWearDto` 会把异常吞掉并返回
+     * **空 weathers 的 WearDto**，于是 `ModUpdater.refreshCities` 走 `empty weathers, abort round`，
+     * AddCityActivity 再把它显示成「连不上网络」。所以这里绝不能用 JSONObject.NULL，缺值一律给 ""。
+     */
     private static JSONObject index(int type, String levelText, long epochMs) throws Exception {
         JSONObject o = new JSONObject();
         o.put("type", type);
@@ -324,10 +333,10 @@ public final class WearDtoBuilder {
         o.put("value", epochMs <= 0 ? 0.0f : (float) epochMs);
         o.put("priority", 0);
         o.put("webUrl", "");
-        o.put("unit", JSONObject.NULL);
+        o.put("unit", "");
         o.put("unitType", 0);
         o.put("extra", 0);
-        o.put("description", JSONObject.NULL);
+        o.put("description", "");
         return o;
     }
 

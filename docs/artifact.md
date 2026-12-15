@@ -582,3 +582,29 @@ android-sdk/build-tools/36.1.0/dexdump -d /tmp/c2.dex | grep -n "ModUpdater;.req
 3. `adb logcat -s WeatherMod | grep "mod refresh"` 应出现 `source=foreground start` → `done in ...ms`；
 4. `adb shell sqlite3 /data/data/com.samsung.android.watch.weather/databases/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME from TABLE_WEATHER_INFO;"` 时间应推进；
 5. 30 s 内再点一次应出现 `throttled`。
+
+## 22. mod.14（2026-12-15，Index 非空字段 / 添加城市「网络错误」）
+
+| 项 | 值 |
+| --- | --- |
+| 产物 | `build/Weather-1.1.30.60-mod.14.apk` |
+| 体积 / SHA-256 | 29,022,027 B / `2682e70e53345b18076fa7cb2152bb0a467cef83d6b028cbf4e0825f14094a34` |
+| 包名 / versionCode | `com.samsung.android.watch.weather` / `113060000`（覆盖安装） |
+| 签名 | 自签 keystore（CN=Samsung Weather Mod），apksigner v3 通过 |
+
+### 22.1 改动面
+
+- `mod/.../WearDtoBuilder.index()`：`unit`、`description` 由 `JSONObject.NULL` 改为 `""`（官方 `IndexJsonAdapter` 11 字段全非空，null 会抛 `JsonDataException` 并被 `WearConverterKt.toWearDto` 吞成空 `weathers`）。
+- 新增 `scripts/mod/check-index-schema.py`：单城市 + 双城市 payload 的每个 `indexList` 元素按 adapter 规则校验 11 键/类型/非空，并要求 current 含 13/14/55/56/57；另校验整包 null 只允许出现在 `settings`/`profile`。
+- `scripts/mod/gen-payload-jvm.sh`：增加双城市 payload 输出 `work/out/wear-dto-jvm-2c.json`。
+- `scripts/mod/selfcheck.py`：新增 `mod14_checks()`（index() 无 `JSONObject.NULL`、11 字段齐全、`unit/description` 空串、null 白名单、实跑 schema 门禁）。
+
+### 22.2 复核命令
+
+```bash
+bash scripts/mod/gen-payload-jvm.sh
+python3 scripts/mod/check-index-schema.py          # index schema ok
+python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.14.apk   # SELFCHECK PASSED
+unzip -p build/Weather-1.1.30.60-mod.14.apk classes4.dex > /tmp/c4.dex
+android-sdk/build-tools/36.1.0/dexdump -d /tmp/c4.dex | grep -c "JSONObject;.NULL"   # 4（仅 settings/profile）
+```
