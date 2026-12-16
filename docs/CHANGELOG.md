@@ -375,3 +375,50 @@
 - `python3 scripts/mod/check-index-schema.py` → `checked wear-dto-jvm.json: 1 weathers, 5 index elements` / `checked wear-dto-jvm-2c.json: 2 weathers, 10 index elements` / `index schema ok`。
 - 反向验证：把某条 index 的 `unit` 改为 null 后门禁立即报 `'unit' is null (adapter would throw JsonDataException)`（exit 1）。
 - `selfcheck.py build/Weather-1.1.30.60-mod.14.apk` → 全 PASS。
+
+## 2026-12-16 · mod.15 · 详情页生活指数/空气/预警补全（indexList 六生活指数 + 空气三指数 + weatheralert v1）
+
+> 逆向线 2026-12-16、构建/测试/验收线 2026-12-17 完成；提交链 `e679f8d`（reverse）→ `67edb9e`（build）→ `ad81f3e`（test）→ `c5435e4`（verify）。详细证据见 `docs/logs/mod15-reverse.md`、`mod15-build.md`、`mod15-test.md`、`mod15-verify.md` 与 `docs/verify.md` §12。
+
+### 真机现象与根因
+
+- 详情页此前只显示每时/每日/日出日落（mod.12 的 13/14/55/56/57），生活指数卡片与空气卡片无数据。
+- 静态核验：`DbToLifeIndex` 遍历 `condition.indexList`，仅按 type 精确匹配并写入对应 setter——生活指数为 `1=UV`、`27=湿度`、`18=风`、`59=露点`、`58=气压`、`24=能见度`；`DbToAirPollution` 读取 `26=AQI`、`16=PM10`、`17=PM2.5`（三者共用 `GetAQI` 转换器）。未匹配 type 直接跳过。
+- mod.12 起写入的 `indexList` 只有 13/14/55/56/57，因此上述卡片在 DB 回读时保持默认空值/999 哨兵而被隐藏。
+
+### 接口评估（2026-12-16 只读实测，key 未打印/未落盘）
+
+- 旧 `/v7/air/now`、`/v7/warning/now` 均 **HTTP 403**，响应 `error.type` 指向 deprecated 文档、`title=Deprecated`；不再接入、不回退。
+- 新空气质量接口 `GET /airquality/v1/current/{lat}/{lon}?lang=zh`（lat/lon 为路径参数）**200**：`indexes[code=cn-mee]` 含 `aqi`（数值）、`level`（**字符串**，需 parseInt）、`category`（中文等级）、`health.effect`；`pollutants[]` 含 `code=pm2p5/pm10` 的 `concentration.value`（µg/m³）与 `subIndexes[code=cn-mee].aqi`（污染物分指数）。
+- 新预警接口 `GET /weatheralert/v1/current/{lat}/{lon}?lang=zh` **200**：`alerts[]` 字段含 `id/senderName/issuedTime/eventType{name,code}/severity/effectiveTime/expireTime/headline/description` 等；空结果为 `metadata.zeroResult=true` 且 `alerts=[]`（`zeroResult` 在 `metadata` 内）。
+- 鉴权沿用 `X-QW-Api-Key` 头与 `key` query 双方式；v1 响应无 `code` 字段，成功判定改为 HTTP 200 且必要数组存在。
+
+### 改动（`WearDtoBuilder` / `QWeatherClient` / `ModUpdater` + 门禁脚本）
+
+- `WearDtoBuilder`：新增 `lifeIndexList(now, day0)`、`airIndexList(air)`、`alertList(alerts)` 与通用 `indexValue(...)`；当前观测 `indexList` 顺序固定为 solar（13/14/55/56/57）→ life（1/27/24/58/59/18）→ air（26/16/17），共 14 条；mod.12 的 `solarIndexList/index` 逐字未改。`CityWeather` 增可空 `air/alert`（保留 4 参构造），`buildWearDtoJson` 增 10 参重载（保留 8 参），多城市按各自 `air/alert` 组装；`condition.airPollution` 既有空对象结构未动，`weather.alerts` 缺失/空写 `[]`。
+- 风（18）：`levelText` 输出罗盘码（`wind360` 优先，四舍五入 16 方位；风速 0 或「无风」→ `NO`；无角度时由中文 `windDir` 映射 8 方位；无法解析给 `""`），中文风向/风力放 `description`。注意官方 `GetWindDirectionIcon` 仅核验到 8 方位 + `NO`，NNE 等中间码图标可能回退默认（真机待验）。
+- UV（1）：取 7d `daily[0].uvIndex`（字符串数字）；`levelText` 给中文等级；**0 是有效等级予以保留**，缺失/解析失败/负值省略该条，不用 0 冒充缺失。
+- 空气（26/16/17）：AQI 取 `indexes[cn-mee].aqi`，`level` 由字符串 parseInt、`levelText=category`、`description=health.effect`；PM10/PM2.5 取 `pollutants[].concentration.value`（µg/m³），等级由对应 `subIndexes[cn-mee].aqi` 按 HJ 633-2012 阈值推导（50/100/150/200/300 → 1..6）并给中文等级；`unit="µg/m3"`（不入库，仅 DTO）。
+- 预警：每条 9 键齐全且无 JSON null——`detailKey`（原始 `id`，缺失回退 `eventType.code+issuedTime`）、`eventDescription`（`description`，空回退 `headline`）、`severityCode`（自定义 `unknown=0/minor=1/moderate=2/severe=3/extreme=4`，缺失按 `color.code` blue/yellow/orange/red=1/2/3/4 兜底）、`expireTime`（ISO8601 UTC → epoch ms，失败 0L）、`issueTime`（原始 `issuedTime`）、`issueTimeZone="UTC"`、`linkURL=""`（v1 无链接字段）、`phenomena=eventType.name`、`significance=severity` 原文。
+- `QWeatherClient`：新增 `fetchAir`/`fetchAlert`（v1 path 经纬度、gzip、200 判定；air 要求 `indexes` 非空否则抛错）；核心 `fetchAll` 三接口任一失败即抛的既有语义不变。
+- `ModUpdater.refreshCities`：核心取数成功后，air/alert 各自 try/catch 尽力拉取，失败仅 `Log.d`（`air fetch failed city=` / `alert fetch failed city=`）并传 null，不影响整轮与核心天气缓存。**air 失败或无 cn-mee 时 16/17/26 全部省略（不写 value=0 占位）**；alert 失败/空结果写 `[]`。
+- 门禁：`scripts/mod/check-index-schema.py` 扩展为校验 14 个 current type、11 字段非空与 alert 9 键；`selfcheck.py` 新增 `mod15_checks()`（type 常量、新方法、构造重载、air 空值/cn-mee 门控且无 `emptyAqi()` 零占位、PM 单位、预警映射、v1 路径、旧 v7 air/warning 禁止出现、尽力拉取日志等）。
+
+### 产物与校验（离线/静态）
+
+- APK：`build/Weather-1.1.30.60-mod.15.apk`，29,026,123 B，SHA-256 `a7a62dc1d47a462c45e6a0ee8747b3e9a8287f037b61e5f3ac2849074e946c0c`；`versionName/Code=1.1.30.60/113060000`；`apksigner verify` 通过，v3 only（与 mod.9~14 一致）。
+- 门禁：`selfcheck.py` 全 PASS（构建线 180/0；验收线复跑退出 0）；`check-index-schema.py` 单城市 14 条、双城市 28 条 index，alert 9 键；图标回归 59/59。
+- 独立验收（`docs/logs/mod15-verify.md`）：独立 DTO 契约 **1266 checks / 0 failures**；临时 JVM 边界 harness **79 checks / 0 failures**（air=null 仅 11 个 type 且无 0 占位、alert 缺字段/显式 null、风回退、UV 0/缺失/负值、PM 阈值 50/51/…/301）。
+- dex 取证（测试线）：相对 mod.14 仅 `classes4.dex` 变化（classes/2/3 哈希一致），新方法与 v1 路径齐备，旧 `/v7/air/now`、`/v7/warning/now` 字面量为 0。
+
+### 真机/虚拟机验证边界
+
+- 本轮**未启动 VM/adb、未连接真机**，未做真机视觉与交互取证；上述均为 JVM payload、schema、dex/签名与静态链路结论。
+- 真机部署、无线 ADB、刷新日志（tag 为 `[WEATHER-MOD]`）、逐项卡片检查与截图清单见 `docs/deploy.md`「mod.15」与 `docs/logs/mod15-test.md` §7–§8；验收矩阵与边界见 `docs/verify.md` §12。
+
+### 已知观察项与后续动作
+
+- **OBS-MOD15-01（非阻断，待真机/集成测试闭环）**：生成 JSON 的嵌套 `condition.airPollution` 仍是 mod.14 既有 `value=0` 空对象；Room 不持久化该嵌套对象，DB 回读主链路默认 AQI=999 会被隐藏，但若 `WearConverterKt.toWeather` 内存直转路径在落库前被详情页使用，可能出现假 0 空气项。若真机复现，升级 BUG 并退回构建线（候选修复：空气失败时把 `emptyAqi()` 置 999 或按 indexList 重建 AirPollution）。
+- **OBS-MOD15-02（官方区域策略）**：CN 策略 `supportPM10=false` 且 CN provider 只 `addAqi+addPm25`，故 PM10 数据已正确写入 indexList 但 CN 详情页不渲染；若产品要求 CN 展示 PM10，需另行确认改策略/provider。
+- **OBS-MOD15-03（mod.14 既有）**：epoch ms 经 float32 序列化存在秒级量化（误差约 65.5s 内），`levelText` 时间文案精确；若需毫秒级时间戳需改字段类型或改字符串时间。
+- 待真机确认：16 方位中间码图标、预警 `issueTime` 本地化渲染与 `phenomena/significance` DB 回读为空（两字段不进 `AlertEntity`，仅内存/DTO 保留）、PM 等级边界与官方 `levelLocalText` 口径、空气失败空态与表圈/布局。

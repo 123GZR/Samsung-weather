@@ -80,6 +80,8 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
   7) 本轮结束（无论成败）ModScheduler.ensure() 重排下一轮；finally → PendingResult.finish()
 ```
 
+> **mod.15 增补（2026-12-16/17）**：核心三接口（now/24h/7d）仍为「首败短路、失败不清库」；核心取数成功后，`QWeatherClient.fetchAir`（`/airquality/v1/current/{lat}/{lon}`）与 `fetchAlert`（`/weatheralert/v1/current/{lat}/{lon}`）作为**尽力拉取**并行/串行追加，各自 try/catch，失败仅记 `air fetch failed city=` / `alert fetch failed city=` 并传 null，不影响核心天气与缓存。旧 `/v7/air/now`、`/v7/warning/now` 已 403 deprecated，不再接入。indexList 由 mod.12 的 5 条日月扩展为 14 条（+六生活指数+三空气指数），预警 `weather.alerts` 由空数组改为 v1 映射；字段契约、单位口径与失败省略策略见 §12。
+
 关键约定（来自三条逆向线，改动前必须回归核对）：
 
 - 时间字段一律 **epoch 毫秒**；`updateTime` 用于过期判断（`docs/parts/model.md` §1）。
@@ -276,3 +278,74 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 8. 多城市 2–3 个：地点页全部显示、主页面可切换、周期刷新全部更新；断网时缓存仍在、不崩溃。
 9. 重启/冷启动后城市与天气仍存在；旧 mod.5/7 预置城市被一次性清理。
 10. 最终截图：空态、页面首屏、搜索结果、GPS 添加中、表圈滚动、删除确认、添加后详情、地点页多城市。
+
+---
+
+## 12. mod.15：详情页生活指数 / 空气 / 预警补全（2026-12-16 逆向，12-17 构建/验收）
+
+详细逆向证据（smali/jadx 行号、接口实测、风险 R1–R11）见 `docs/logs/mod15-reverse.md`；构建、测试、独立验收见 `docs/logs/mod15-{build,test,verify}.md` 与 `docs/verify.md` §12。本节只定案设计口径。
+
+### 12.1 问题与读取链路
+
+详情页生活指数/空气卡片由官方转换器遍历 `currentObservation.condition.indexList` 按 `type` 精确匹配填充：
+
+- 生活指数（`DbToLifeIndex`）：`1=UV`、`27=湿度`、`18=风`、`59=露点`、`58=气压`、`24=能见度`。
+- 空气（`DbToAirPollution`，三者共用 `GetAQI`）：`26=AQI`、`16=PM10`、`17=PM2.5`。
+- 未匹配 type 直接跳过；卡片实体仅在数值为哨兵 `999.0f`（风为 `speed==999`）时判空隐藏。mod.12 起 indexList 只有 13/14/55/56/57，故这些卡片无数据。
+
+### 12.2 indexList 14 个 type 总表（固定 providerName=TWC / 全球 metric）
+
+通用：`category=2`、`priority=0`、`webUrl=""`、`unit=""`、`extra=0`、`description=""`；字符串缺值一律 `""`，**禁止 JSON null**（`IndexJsonAdapter` 对 null 抛 `JsonDataException`，见 `parts/model.md` §4.3.1）。
+
+| 分组 | type | 含义 | value 来源 / 单位 | level / levelText 口径 |
+| --- | --- | --- | --- | --- |
+| 日月（mod.12，勿改） | 13/14 | 日出/日落 | 当日 epoch ms（float） | `level=0`；`levelText=HH:mm` |
+| 日月（mod.12） | 55/56 | 月出/月落 | epoch ms | `levelText=HH:mm` |
+| 日月（mod.12） | 57 | 月相 | `-1.0f`（未知月光率） | `level=moonPhaseIcon-799`（钳 1..8）；`levelText=月相文案` |
+| 生活 | 1 | UV | 7d `daily[0].uvIndex`（字符串数字），无量纲 | 转换器按 value 自算等级；`levelText` 给中文等级（0 为有效值；缺失/负值/解析失败**省略**） |
+| 生活 | 27 | 湿度 | `now.humidity`，% | 不读 level/levelText；缺省 `""`，缺失省略 |
+| 生活 | 18 | 风 | `now.windSpeed`，km/h | `levelText` 必须是罗盘码 `E/N/S/W/NE/NW/SE/SW/NO`（`wind360` 优先、四舍五入 16 方位；0/无风→`NO`；无角度时中文 `windDir` 映射 8 方位；无法映射 `""`）；中文风向/风力放 `description` |
+| 生活 | 59 | 露点 | `now.dew`，°C | 不读 level/levelText；缺失省略 |
+| 生活 | 58 | 气压 | `now.pressure`，hPa（与存储 mbar 数值相等） | 不读 level/levelText；缺失省略 |
+| 生活 | 24 | 能见度 | `now.vis`，km；≥16.1km 官方显示「无限制」 | 不读 level/levelText；缺失省略 |
+| 空气 | 26 | AQI | `airquality` `indexes[code=cn-mee].aqi` | `level` 由字符串 `"2"` parseInt（1..6）；`levelText=category`；`description=health.effect` |
+| 空气 | 16 | PM10 | `pollutants[code=pm10].concentration.value`，µg/m³ | 等级取 `subIndexes[code=cn-mee].aqi` 按 HJ 633-2012 阈值推导（50/100/150/200/300 → 1..6），`levelText` 中文等级；`unit="µg/m3"`（仅 DTO，不入库） |
+| 空气 | 17 | PM2.5 | `pollutants[code=pm2p5].concentration.value`，µg/m³ | 同 PM10 |
+
+单位口径：QWeather `now` 原生即 TWC 全球 metric（°C、km/h、km、hPa/mbar、%、µg/m³），写入不做换算；用户切英制时由读侧 `DbToIndex` 自动换算（24/58/59/18 等），写入侧不得按显示单位转换。`Index.unit`（字符串）与 `unitType` 不写入 `IndexEntity`（`unit` 列固定 null、无 unitType 列），`unitType` 由 `DbToIndex` 按当前单位重算；1/26/59 等不被改写（59 仅做温度换算）。详见 `parts/model.md` §4.3.2。
+
+### 12.3 空气失败省略策略与空态
+
+- `/airquality` 失败、无 `cn-mee` 索引或缺少 PM 浓度时，**省略 16/17/26 三个 type**（不追加，而不是写 `value=0/level=0`）：0 是合法 AQI/浓度，零占位会被渲染成「优/0」。
+- 持久化与 DB 回读主链路：`IndexEntity` 仅存 indexList 行，嵌套 `condition.airPollution` 不入库；DB 回读时 `airPollution` 传 null，`AirPollution` 默认构造的 AQI 值为 `999.0f`，`DbToAirPollution` 仅在找到 26/16/17 时覆盖，故省略时卡片被 `isNotEmpty()` 隐藏。
+- 残留观察 **OBS-MOD15-01**：`WearConverterKt.toWeather` 内存直转路径仍保留 mod.14 嵌套 `airPollution` 的 `value=0`；若真机/集成测试证明落库前 UI 直接消费该对象，需升级 BUG 并在转换层按 indexList 重建或把 `emptyAqi()` 置 999。
+- 区域策略 **OBS-MOD15-02**：CN 官方 `DetailAirIndexCardStateProvider` 只 `addAqi + addPm25`，且 `ChinaPolicy.supportPM10()=false`；PM10 数据正确落库但 CN 详情页不渲染。若产品要求展示 PM10，需另行确认改策略/provider，本版不改官方策略。
+- 预警空态：`alerts=[]`（或接口失败）时不生成预警卡片（`DetailAlertCardStateProvider` 要求 `supportAlert && !alerts.isEmpty()`），不构造占位 Alert。
+
+### 12.4 预警（weatheralert v1）映射
+
+域 `Alert` 9 字段、`AlertEntity` 仅 8 列；`phenomena`/`significance` **不入库**（DB 回读恒为 `""`，仅 DTO/内存保留）。映射：
+
+| Alert 字段 | 来源 / 规则 |
+| --- | --- |
+| `detailKey` | `id`；缺失回退 `eventType.code + issuedTime` |
+| `eventDescription` | `description`，空回退 `headline`；不可为 null |
+| `severityCode`（int） | 自定义字符串映射 `unknown=0/minor=1/moderate=2/severe=3/extreme=4`；severity 缺失时按 `color.code` blue/yellow/orange/red=1/2/3/4 兜底。app 内无官方字符串→int 映射（逆向 R5），真机需核对颜色/排序 |
+| `expireTime`（long ms） | `expireTime` ISO8601 UTC 解析；失败 0L |
+| `issueTime` / `issueTimeZone` | 原始 `issuedTime` 串 / 固定 `"UTC"`（官方 TWC 路径实际置空，本版保留原值） |
+| `linkURL` | v1 无链接字段，固定 `""`（不可 null） |
+| `phenomena` | `eventType.name`（如「大风」），回退 `headline`；不入库 |
+| `significance` | `severity` 原文（如 `minor`）；不入库 |
+
+`metadata.zeroResult=true` 或 `alerts=[]` 即空结果；`urgency/certainty` 实测可能为 null，不假设非空。
+
+### 12.5 接口替代与鉴权
+
+- 废弃：`/v7/air/now`、`/v7/warning/now` 实测 403（deprecated），代码与自检均禁止再出现。
+- 新增：`/airquality/v1/current/{lat}/{lon}?lang=zh`、`/weatheralert/v1/current/{lat}/{lon}?lang=zh`（lat/lon 路径参数，非 `location=lon,lat`）；成功判定为 HTTP 200 且 `indexes`/`alerts` 结构存在（v1 无 `code` 字段）。
+- 鉴权与 gzip 复用 `QWeatherClient` 既有骨架（`X-QW-Api-Key` 头 + `key` query、手动解压）。
+- 降级：air/alert 为尽力拉取，失败仅日志并省略对应数据；核心 now/24h/7d 失败仍走「本轮放弃、保留缓存」的既有语义。
+
+### 12.6 验证边界
+
+离线/静态 PASS：selfcheck 全 PASS、schema 1 城 14 条/2 城 28 条、图标 59/59、独立契约 1266 checks、JVM 边界 79 checks、dex 相对 mod.14 仅 `classes4.dex` 变化。**未启动 VM/adb、未连真机**；卡片实际渲染、16 方位中间码图标、预警时间本地化、PM 等级边界、空气失败空态与表圈交互待真机按 `docs/deploy.md` mod.15 节与 `docs/logs/mod15-test.md` §7–§8 取证。观察项 OBS-MOD15-01/02/03 见 `docs/verify.md` §12。
