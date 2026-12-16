@@ -4,7 +4,7 @@
 
 | 线 | 分支 | 状态 | 交付物 | 备注 |
 | --- | --- | --- | --- | --- |
-| 逆向线 | feat/reverse | in_progress | docs/logs/mod15-reverse.md | 确认 type 字段语义、Get* 字段读取、QWeather v1 接口可用性 |
+| 逆向线 | feat/mod9-detail-standalone | done | docs/logs/mod15-reverse.md；docs/reverse-notes.md（新建并追加 mod.15） | 已核验 14 个 type（9 新增+5 已有）的分发/Get*字段/单位/持久化；旧 air/warning 403、新 airquality/weatheralert 200 实测；checkpoint 提交信息 `checkpoint(reverse): mod.15 index 契约与接口可用性`，commit hash 见 `git log -1` 与任务回报；详见报告 §9 风险 R1-R11 |
 | 构建线 | feat/build | pending | mod/src 改动 + build/Weather-1.1.30.60-mod.15.apk + scripts/mod 门禁 | 依赖逆向交接 |
 | 测试线 | feat/test | pending | docs/logs/mod15-test.md + APK 校验/部署记录 | 无真机连接，记录真机部署/取证步骤 |
 | 验收线 | feat/verify | pending | docs/verify.md §mod.15 + docs/logs/mod15-verify.md | 独立复核 payload/门禁/能力边界 |
