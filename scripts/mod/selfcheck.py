@@ -10,6 +10,7 @@
 用法: python3 scripts/mod/selfcheck.py [apk] [manifest]
 退出码: 0 全部通过；1 存在失败项。
 """
+import json
 import os
 import re
 import subprocess
@@ -429,6 +430,223 @@ def mod14_checks() -> None:
               "index schema gate failed: " + (p.stdout.strip().splitlines()[-1] if p.stdout else ""))
 
 
+def mod15_checks() -> None:
+    """mod.15 详情页生活指数/空气/预警：源码契约 + JVM payload 实跑断言。"""
+    builder_path = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
+    client_path = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/QWeatherClient.java")
+    updater_path = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModUpdater.java")
+    builder = open(builder_path, encoding="utf-8").read()
+    client = open(client_path, encoding="utf-8").read()
+    updater = open(updater_path, encoding="utf-8").read()
+    norm_b = re.sub(r"\s+", " ", builder)
+
+    # ---- 源码：type 常量 ----
+    for name, val in (("TYPE_UV", 1), ("TYPE_HUMIDITY", 27), ("TYPE_WIND", 18),
+                      ("TYPE_DEW", 59), ("TYPE_PRESSURE", 58), ("TYPE_VISIBILITY", 24),
+                      ("TYPE_AQI", 26), ("TYPE_PM10", 16), ("TYPE_PM25", 17)):
+        check(("private static final int %s = %d;" % (name, val)) in builder,
+              "WearDtoBuilder type constant %s=%d" % (name, val),
+              "missing type constant %s" % name)
+
+    # ---- 源码：新增方法 ----
+    for method in ("lifeIndexList(", "airIndexList(", "alertList(", "compass16(",
+                   "windDirTo8(", "hjLevel(", "severityCode(", "parseAqiLevel("):
+        check(method in builder, "WearDtoBuilder method %s" % method,
+              "WearDtoBuilder missing method %s" % method)
+
+    # ---- 源码：CityWeather 4 参兼容 + 6 参 ----
+    check("public CityWeather(CityData city, JSONObject now, JSONObject h24, JSONObject d7)"
+          in norm_b,
+          "CityWeather 4-arg compatibility constructor",
+          "CityWeather 4-arg constructor missing")
+    check("public CityWeather(CityData city, JSONObject now, JSONObject h24, JSONObject d7, "
+          "JSONObject air, JSONObject alert)" in norm_b,
+          "CityWeather 6-arg air/alert constructor",
+          "CityWeather 6-arg constructor missing")
+
+    # ---- 源码：buildWearDtoJson 8 参兼容 + 10 参重载 ----
+    check("public static String buildWearDtoJson(JSONObject nowResp, JSONObject h24Resp, "
+          "JSONObject d7Resp, double lat, double lon, String name, String tz, "
+          "String locationKey)" in norm_b,
+          "buildWearDtoJson 8-arg signature preserved",
+          "buildWearDtoJson 8-arg signature changed")
+    check("String locationKey, JSONObject air, JSONObject alert)" in norm_b,
+          "buildWearDtoJson air/alert overload present",
+          "buildWearDtoJson air/alert overload missing")
+
+    # ---- 源码：air 失败/无 cn-mee 时省略，禁止 emptyAqi 零占位 ----
+    m = re.search(r"private static JSONArray airIndexList\(.*?\n    \}", builder, re.S)
+    air_body = m.group(0) if m else ""
+    check("if (air == null)" in air_body and '"cn-mee"' in air_body,
+          "airIndexList gates on null air and cn-mee index",
+          "airIndexList missing null/cn-mee gate")
+    check("emptyAqi" not in air_body,
+          "airIndexList does not use zero placeholder emptyAqi()",
+          "airIndexList still writes zero placeholder for 16/17/26")
+    check('"µg/m3"' in builder, "PM unit string is µg/m3 (U+00B5 + digit 3)",
+          "PM unit string wrong")
+
+    # ---- 源码：预警 9 键映射与 severity/color 兜底 ----
+    for key in ("detailKey", "eventDescription", "severityCode", "expireTime",
+                "issueTime", "issueTimeZone", "linkURL", "phenomena", "significance"):
+        check(('o.put("%s"' % key) in builder, "alert mapping writes %s" % key,
+              "alert mapping missing key %s" % key)
+    for sev in ('"unknown"', '"minor"', '"moderate"', '"severe"', '"extreme"'):
+        check(sev in builder, "severity mapping handles %s" % sev,
+              "severity mapping missing %s" % sev)
+    for col in ('"blue"', '"yellow"', '"orange"', '"red"'):
+        check(col in builder, "color fallback handles %s" % col,
+              "color fallback missing %s" % col)
+    check('o.put("issueTimeZone", "UTC")' in builder and 'o.put("linkURL", "")' in builder,
+          "alert timezone=UTC and linkURL empty",
+          "alert timezone/linkURL mapping wrong")
+    check("eventCode + issuedTime" in builder,
+          "detailKey fallback = eventType.code + issuedTime",
+          "detailKey fallback missing")
+
+    # ---- 源码：QWeather v1 路径；旧 v7 air/warning 禁止 ----
+    check("fetchAir(" in client and "fetchAlert(" in client,
+          "QWeatherClient.fetchAir/fetchAlert present",
+          "QWeatherClient missing fetchAir/fetchAlert")
+    check('"/airquality/v1/current/"' in client,
+          "air v1 path /airquality/v1/current/{lat}/{lon}",
+          "air v1 path missing")
+    check('"/weatheralert/v1/current/"' in client,
+          "alert v1 path /weatheralert/v1/current/{lat}/{lon}",
+          "alert v1 path missing")
+    check("indexes" in client and "airquality indexes empty" in client,
+          "fetchAir rejects empty indexes",
+          "fetchAir missing non-empty indexes check")
+
+    old_hits = []
+    mod_src = os.path.join(ROOT, "mod/src")
+    for dp, _, fns in os.walk(mod_src):
+        for fn in fns:
+            if not fn.endswith(".java"):
+                continue
+            txt = open(os.path.join(dp, fn), encoding="utf-8").read()
+            for bad in ("/v7/air/now", "/v7/warning/now"):
+                if bad in txt:
+                    old_hits.append("%s:%s" % (fn, bad))
+    check(not old_hits, "no deprecated /v7/air/now or /v7/warning/now endpoint",
+          "deprecated v7 air/warning referenced: %s" % old_hits)
+
+    # ---- 源码：ModUpdater 尽力拉取 + 6 参组装；核心三接口语义保留 ----
+    check('"air fetch failed city="' in updater and 'client.fetchAir(city)' in updater,
+          "ModUpdater best-effort air fetch with exact log",
+          "ModUpdater air fetch/log missing")
+    check('"alert fetch failed city="' in updater and 'client.fetchAlert(city)' in updater,
+          "ModUpdater best-effort alert fetch with exact log",
+          "ModUpdater alert fetch/log missing")
+    check("new WearDtoBuilder.CityWeather(city," in updater and "raw.get(\"7d\")" in updater,
+          "ModUpdater assembles CityWeather with air/alert",
+          "ModUpdater 6-arg CityWeather assembly missing")
+    check("client.fetchAll(city)" in updater,
+          "core fetchAll(now/24h/7d) failure semantics preserved",
+          "fetchAll call missing")
+
+    # ---- 实跑：必要时生成 JVM payload，再跑 schema 门禁 ----
+    payload1 = os.path.join(ROOT, "work/out/wear-dto-jvm.json")
+    payload2 = os.path.join(ROOT, "work/out/wear-dto-jvm-2c.json")
+    if not (os.path.exists(payload1) and os.path.exists(payload2)):
+        gen = os.path.join(ROOT, "scripts/mod/gen-payload-jvm.sh")
+        r = subprocess.run(["bash", gen], capture_output=True, text=True)
+        check(r.returncode == 0, "gen-payload-jvm.sh ran",
+              "gen-payload-jvm failed: " + r.stderr[-500:])
+
+    schema = os.path.join(ROOT, "scripts/mod/check-index-schema.py")
+    r = subprocess.run([sys.executable, schema], capture_output=True, text=True)
+    check(r.returncode == 0,
+          "check-index-schema.py passes (14 types + alert 9 keys)",
+          "index schema gate failed: " + (r.stdout[-800:] or r.stderr[-800:]))
+
+    # ---- 读取 payload 断言关键值（与 work/qweather-samples 实测一致） ----
+    air_sample = os.path.join(ROOT, "work/qweather-samples/air.json")
+    alert_sample = os.path.join(ROOT, "work/qweather-samples/alert.json")
+    if not (os.path.exists(payload1) and os.path.exists(payload2)):
+        check(False, "payload value assertions skipped (payload missing)",
+              "payload files missing after gen")
+        return
+    air_doc = json.load(open(air_sample, encoding="utf-8")) if os.path.exists(air_sample) else {}
+    alert_doc = json.load(open(alert_sample, encoding="utf-8")) if os.path.exists(alert_sample) else {}
+    expect_aqi = air_doc.get("indexes", [{}])[0].get("aqi")
+    expect_pm25 = next((p for p in air_doc.get("pollutants", [])
+                        if p.get("code") == "pm2p5"), {}).get("concentration", {}).get("value")
+    expect_pm10 = next((p for p in air_doc.get("pollutants", [])
+                         if p.get("code") == "pm10"), {}).get("concentration", {}).get("value")
+    expect_alerts = alert_doc.get("alerts", [])
+
+    required_types = {1, 13, 14, 16, 17, 18, 24, 26, 27, 55, 56, 57, 58, 59}
+    for path in (payload1, payload2):
+        doc = json.load(open(path, encoding="utf-8"))
+        weathers = doc.get("weathers", [])
+        check(len(weathers) >= 1, "%s has weather(s)" % os.path.basename(path),
+              "%s empty weathers" % os.path.basename(path))
+        for wi, w in enumerate(weathers):
+            cur = (w.get("currentObservation") or {}).get("condition") or {}
+            lst = cur.get("indexList") or []
+            by = {x.get("type"): x for x in lst if isinstance(x, dict)}
+            tag = "%s weather[%d]" % (os.path.basename(path), wi)
+            check(required_types <= set(by),
+                  "%s current indexList has all 14 types" % tag,
+                  "%s missing types: %s" % (tag, sorted(required_types - set(by))))
+
+            def val(t):
+                return by.get(t, {}).get("value")
+
+            check(by.get(26, {}).get("level") == 1
+                  and by.get(26, {}).get("levelText") == "优"
+                  and val(26) == expect_aqi,
+                  "%s AQI type26 value/level/levelText" % tag,
+                  "%s AQI mismatch: %r" % (tag, by.get(26)))
+            check(by.get(16, {}).get("level") == 1
+                  and by.get(16, {}).get("levelText") == "优"
+                  and val(16) == expect_pm10
+                  and by.get(16, {}).get("unit") == "µg/m3",
+                  "%s PM10 type16 value/level/unit" % tag,
+                  "%s PM10 mismatch: %r" % (tag, by.get(16)))
+            check(by.get(17, {}).get("level") == 1
+                  and by.get(17, {}).get("levelText") == "优"
+                  and val(17) == expect_pm25,
+                  "%s PM2.5 type17 value/level" % tag,
+                  "%s PM2.5 mismatch: %r" % (tag, by.get(17)))
+            check(val(1) == 4.0 and by.get(1, {}).get("level") == 0
+                  and by.get(1, {}).get("levelText") == "中等",
+                  "%s UV type1=4 levelText 中等" % tag,
+                  "%s UV mismatch: %r" % (tag, by.get(1)))
+            check(val(27) == 83.0 and val(24) == 21.0 and val(58) == 1013.0
+                  and val(59) == 8.0,
+                  "%s humidity/visibility/pressure/dew values" % tag,
+                  "%s life values mismatch: 27=%r 24=%r 58=%r 59=%r"
+                  % (tag, val(27), val(24), val(58), val(59)))
+            check(val(18) == 11.0 and by.get(18, {}).get("levelText") == "SE"
+                  and by.get(18, {}).get("description") == "东南风",
+                  "%s wind type18 compass SE + Chinese description" % tag,
+                  "%s wind mismatch: %r" % (tag, by.get(18)))
+
+            alerts = w.get("alerts") or []
+            check(len(alerts) == len(expect_alerts) and len(alerts) > 0,
+                  "%s alerts count=%d" % (tag, len(alerts)),
+                  "%s alerts count mismatch: %r" % (tag, alerts))
+            for ai, a in enumerate(alerts):
+                src_a = expect_alerts[ai] if ai < len(expect_alerts) else {}
+                ok = (a.get("detailKey") == src_a.get("id")
+                      and a.get("severityCode") == 1
+                      and isinstance(a.get("expireTime"), int) and a["expireTime"] > 0
+                      and a.get("issueTime") == src_a.get("issuedTime")
+                      and a.get("issueTimeZone") == "UTC"
+                      and a.get("linkURL") == ""
+                      and a.get("phenomena") == (src_a.get("eventType") or {}).get("name")
+                      and a.get("significance") == src_a.get("severity")
+                      and isinstance(a.get("eventDescription"), str)
+                      and a["eventDescription"])
+                check(ok, "%s alert[%d] 9-key mapping" % (tag, ai),
+                      "%s alert[%d] mapping mismatch: %r" % (tag, ai, a))
+
+
 def main() -> int:
     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
@@ -452,6 +670,8 @@ def main() -> int:
     mod13_checks()
     print("== mod.14 index non-null ==")
     mod14_checks()
+    print("== mod.15 life/air/alert ==")
+    mod15_checks()
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

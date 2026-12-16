@@ -1,0 +1,76 @@
+{
+  "metadata": {
+    "tag": "8e30535ee21caedacf0c7495254cba9b53241d5d2e3d77ecb3571aa2b7478d38",
+    "attributions": [
+      "国家预警信息发布中心",
+      "当前预警数据可能存在延迟或信息过时，以官方数据发布为准。"
+    ],
+    "zeroResult": false
+  },
+  "alerts": [
+    {
+      "id": "202612161710008602904291",
+      "senderName": "东城区气象台",
+      "issuedTime": "2026-12-16T09:10Z",
+      "messageType": {
+        "code": "alert",
+        "supersedes": []
+      },
+      "eventType": {
+        "name": "大风",
+        "code": "1006"
+      },
+      "urgency": null,
+      "severity": "minor",
+      "certainty": null,
+      "icon": "1006",
+      "color": {
+        "code": "blue",
+        "red": 30,
+        "green": 50,
+        "blue": 205,
+        "alpha": 1
+      },
+      "effectiveTime": "2026-12-16T09:10Z",
+      "onsetTime": "2026-12-16T09:10Z",
+      "expireTime": "2026-12-17T22:00Z",
+      "headline": "东城区气象台发布大风蓝色预警",
+      "description": "东城区气象台16日17时10分发布大风蓝色预警，预计17日白天至前半夜，东城区有3—4级偏北风，阵风6—7级，请注意防范。",
+      "criteria": "24小时可能受大风影响，平均风力可达6级以上，或者阵风7级以上；或者已经受大风影响，平均风力为6~7级，或者阵风7~8级并可能持续",
+      "responseTypes": [],
+      "instruction": "1. 加强户外活动的安全管理，暂停举办有组织的登山、徒步、骑行等户外运动。\n2. 加强室外动火引发火灾事故的防范。\n3. 注意出行安全，车辆、人员避免在高大建筑物、广告牌、临时搭建物或大树的下方停留。"
+    },
+    {
+      "id": "202612161617204654981699",
+      "senderName": "北京市气象局",
+      "issuedTime": "2026-12-16T08:17Z",
+      "messageType": {
+        "code": "alert",
+        "supersedes": []
+      },
+      "eventType": {
+        "name": "大风",
+        "code": "1006"
+      },
+      "urgency": null,
+      "severity": "minor",
+      "certainty": null,
+      "icon": "1006",
+      "color": {
+        "code": "blue",
+        "red": 30,
+        "green": 50,
+        "blue": 205,
+        "alpha": 1
+      },
+      "effectiveTime": "2026-12-16T08:05Z",
+      "onsetTime": "2026-12-16T08:17Z",
+      "expireTime": "2026-12-17T08:05Z",
+      "headline": "北京市气象台2026年12月16日16时05分发布大风蓝色预警信号",
+      "description": "市气象台2026年12月16日16时05分发布大风蓝色预警信号：预计17日白天至前半夜，我市有3、4级偏北风，阵风6、7级，山区阵风8级以上，请注意防范。",
+      "criteria": "24小时可能受大风影响，平均风力可达6级以上，或者阵风7级以上；或者已经受大风影响，平均风力为6~7级，或者阵风7~8级并可能持续",
+      "responseTypes": [],
+      "instruction": "1. 加强户外活动的安全管理，暂停举办有组织的登山、徒步、骑行等户外运动。\n2. 加强室外动火引发火灾事故的防范。\n3. 注意出行安全，车辆、人员避免在高大建筑物、广告牌、临时搭建物或大树的下方停留。"
+    }
+  ]
+}

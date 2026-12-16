@@ -214,8 +214,22 @@ public final class ModUpdater {
         for (CityData city : cities) {
             try {
                 Map<String, JSONObject> raw = client.fetchAll(city);
+                // [MOD] mod.15：空气/预警为尽力拉取，失败仅记日志并传 null，
+                // 不影响核心三接口成功的整轮落库（空气失败时 indexList 省略 16/17/26）。
+                JSONObject air = null;
+                JSONObject alert = null;
+                try {
+                    air = client.fetchAir(city);
+                } catch (Throwable t) {
+                    Log.d(TAG, "air fetch failed city=" + city.name + " " + t);
+                }
+                try {
+                    alert = client.fetchAlert(city);
+                } catch (Throwable t) {
+                    Log.d(TAG, "alert fetch failed city=" + city.name + " " + t);
+                }
                 items.add(new WearDtoBuilder.CityWeather(city,
-                        raw.get("now"), raw.get("24h"), raw.get("7d")));
+                        raw.get("now"), raw.get("24h"), raw.get("7d"), air, alert));
             } catch (Throwable t) {
                 Log.d(TAG, "fetch failed city=" + city.name + " " + t);
             }

@@ -1,0 +1,130 @@
+{
+  "metadata": {
+    "tag": "ea81f0eecee3fb710abe520c06e4135eed31095950ede5ac485e1cd132b1b8ac",
+    "attributions": [
+      "https://developer.qweather.com/attribution.html"
+    ]
+  },
+  "indexes": [
+    {
+      "code": "cn-mee",
+      "name": "AQI (CN)",
+      "aqi": 11,
+      "aqiDisplay": "11",
+      "level": "1",
+      "category": "优",
+      "color": {
+        "red": 0,
+        "green": 228,
+        "blue": 0,
+        "alpha": 1
+      },
+      "primaryPollutant": null,
+      "health": {
+        "effect": "空气质量令人满意，基本无空气污染。",
+        "advice": {
+          "generalPopulation": "各类人群可正常活动。",
+          "sensitivePopulation": "各类人群可正常活动。"
+        }
+      }
+    }
+  ],
+  "pollutants": [
+    {
+      "code": "pm2p5",
+      "name": "PM 2.5",
+      "fullName": "细颗粒物（PM2.5）",
+      "concentration": {
+        "value": 3.0,
+        "unit": "μg/m³"
+      },
+      "subIndexes": [
+        {
+          "code": "cn-mee",
+          "aqi": 5,
+          "aqiDisplay": "5"
+        }
+      ]
+    },
+    {
+      "code": "pm10",
+      "name": "PM 10",
+      "fullName": "可吸入颗粒物（PM10）",
+      "concentration": {
+        "value": 6.0,
+        "unit": "μg/m³"
+      },
+      "subIndexes": [
+        {
+          "code": "cn-mee",
+          "aqi": 6,
+          "aqiDisplay": "6"
+        }
+      ]
+    },
+    {
+      "code": "no2",
+      "name": "NO2",
+      "fullName": "二氧化氮",
+      "concentration": {
+        "value": 21.0,
+        "unit": "μg/m³"
+      },
+      "subIndexes": [
+        {
+          "code": "cn-mee",
+          "aqi": 11,
+          "aqiDisplay": "11"
+        }
+      ]
+    },
+    {
+      "code": "o3",
+      "name": "O3",
+      "fullName": "臭氧",
+      "concentration": {
+        "value": 2.0,
+        "unit": "μg/m³"
+      },
+      "subIndexes": [
+        {
+          "code": "cn-mee",
+          "aqi": 1,
+          "aqiDisplay": "1"
+        }
+      ]
+    },
+    {
+      "code": "so2",
+      "name": "SO2",
+      "fullName": "二氧化硫",
+      "concentration": {
+        "value": 1.0,
+        "unit": "μg/m³"
+      },
+      "subIndexes": [
+        {
+          "code": "cn-mee",
+          "aqi": 1,
+          "aqiDisplay": "1"
+        }
+      ]
+    },
+    {
+      "code": "co",
+      "name": "CO",
+      "fullName": "一氧化碳",
+      "concentration": {
+        "value": 0.8,
+        "unit": "mg/m³"
+      },
+      "subIndexes": [
+        {
+          "code": "cn-mee",
+          "aqi": 8,
+          "aqiDisplay": "8"
+        }
+      ]
+    }
+  ]
+}

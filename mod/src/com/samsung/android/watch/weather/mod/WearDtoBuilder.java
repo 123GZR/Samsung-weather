@@ -31,20 +31,44 @@ public final class WearDtoBuilder {
      */
     public static final String KEY_REPRESENT_LOCATION = "cityId:represent";
 
-    /** 一个城市的原始三接口响应；由 ModUpdater 在后台取数后传入。 */
+    /** 一个城市的原始接口响应；由 ModUpdater 在后台取数后传入。 */
     public static final class CityWeather {
         public final CityData city;
         public final JSONObject now;
         public final JSONObject h24;
         public final JSONObject d7;
+        /** [MOD] mod.15：v1 空气质量响应；拉取失败为 null（indexList 省略 16/17/26）。 */
+        public final JSONObject air;
+        /** [MOD] mod.15：v1 预警响应；拉取失败为 null（alerts 写空数组）。 */
+        public final JSONObject alert;
 
+        /** 兼容旧调用：无空气/预警数据。 */
         public CityWeather(CityData city, JSONObject now, JSONObject h24, JSONObject d7) {
+            this(city, now, h24, d7, null, null);
+        }
+
+        /** [MOD] mod.15：6 参构造，air/alert 可空。 */
+        public CityWeather(CityData city, JSONObject now, JSONObject h24, JSONObject d7,
+                           JSONObject air, JSONObject alert) {
             this.city = city;
             this.now = now;
             this.h24 = h24;
             this.d7 = d7;
+            this.air = air;
+            this.alert = alert;
         }
     }
+
+    // ---- [MOD] mod.15：详情页生活指数 / 空气 type（逆向 §6.1） ----
+    private static final int TYPE_UV = 1;
+    private static final int TYPE_HUMIDITY = 27;
+    private static final int TYPE_WIND = 18;
+    private static final int TYPE_DEW = 59;
+    private static final int TYPE_PRESSURE = 58;
+    private static final int TYPE_VISIBILITY = 24;
+    private static final int TYPE_AQI = 26;
+    private static final int TYPE_PM10 = 16;
+    private static final int TYPE_PM25 = 17;
 
     // ---- [MOD] mod.12：QWeather icon → 官方 internalCode（已设备校准） ----
     //
@@ -144,6 +168,24 @@ public final class WearDtoBuilder {
             return Integer.parseInt(v);
         } catch (NumberFormatException e) {
             return dflt;
+        }
+    }
+
+    /**
+     * [MOD] mod.15：解析字符串数字；字段缺失/空串/JSON null/解析失败均返回 null，
+     * 由调用方决定「省略该 index」而不是写 0（0 是合法观测值，不能冒充缺失）。
+     */
+    private static Float fOrNull(JSONObject o, String key) {
+        if (o == null) return null;
+        return parseFloatOrNull(o.optString(key, ""));
+    }
+
+    private static Float parseFloatOrNull(String v) {
+        if (v == null || v.isEmpty()) return null;
+        try {
+            return Float.parseFloat(v.trim());
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -340,6 +382,352 @@ public final class WearDtoBuilder {
         return o;
     }
 
+    /**
+     * [MOD] mod.15：生活指数/空气条目通用构造（与 mod.12 日月条目的 {@link #index(int, String, long)}
+     * 分开，避免改动既有 13/14/55/56/57 语义）。11 个字段全部显式给非空值，
+     * 字符串缺省 ""、数值给 0/0f，绝不用 JSONObject.NULL（见 IndexJsonAdapter）。
+     *
+     * @param value       观测值（float；UV/湿度/能见度/气压/露点/风速/AQI/浓度）
+     * @param level       整数等级（UV/湿度等不读 level 的条目传 0）
+     * @param levelText   等级文案或风罗盘码；null 归一为 ""
+     * @param description 辅助描述（如风中文风向、空气健康提示）；null 归一为 ""
+     * @param unit        单位字符串（PM 为 "µg/m3"，其余 ""）；null 归一为 ""
+     */
+    private static JSONObject indexValue(int type, float value, int level, String levelText,
+                                         String description, String unit) throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("type", type);
+        o.put("category", 2);
+        o.put("level", level);
+        o.put("levelText", levelText == null ? "" : levelText);
+        o.put("value", value);
+        o.put("priority", 0);
+        o.put("webUrl", "");
+        o.put("unit", unit == null ? "" : unit);
+        o.put("unitType", 0);
+        o.put("extra", 0);
+        o.put("description", description == null ? "" : description);
+        return o;
+    }
+
+    /** [MOD] mod.15：UV 中文等级（GetTwcUV 会按 value 自算 level，levelText 仅供 levelPhrase 展示）。 */
+    private static String uvLevelText(float uv) {
+        if (uv <= 2) return "弱";
+        if (uv <= 5) return "中等";
+        if (uv <= 7) return "强";
+        if (uv <= 10) return "很强";
+        return "极强";
+    }
+
+    /** [MOD] mod.15：角度四舍五入到 16 方位（N/NNE/.../NNW）。 */
+    private static String compass16(double deg) {
+        String[] names = {
+                "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+                "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"
+        };
+        double normalized = ((deg % 360) + 360) % 360;
+        int idx = (int) Math.round(normalized / 22.5) % 16;
+        return names[idx];
+    }
+
+    /** [MOD] mod.15：中文风向 → 8 方位罗盘码；无风/无法识别返回 ""（无风由调用方先判 NO）。 */
+    private static String windDirTo8(String dir) {
+        if (dir == null || dir.isEmpty()) {
+            return "";
+        }
+        // 两字方位必须先于单字判断，否则「东南」会被「东」抢先匹配。
+        String[][] twoChar = {
+                {"东北", "NE"}, {"东南", "SE"}, {"西北", "NW"}, {"西南", "SW"}
+        };
+        for (String[] pair : twoChar) {
+            if (dir.contains(pair[0])) {
+                return pair[1];
+            }
+        }
+        String[][] oneChar = {
+                {"北", "N"}, {"东", "E"}, {"南", "S"}, {"西", "W"}
+        };
+        for (String[] pair : oneChar) {
+            if (dir.contains(pair[0])) {
+                return pair[1];
+            }
+        }
+        return "";
+    }
+
+    /**
+     * [MOD] mod.15：风罗盘码。风速 0 或中文风向含「无风」→ NO；
+     * 否则优先 wind360 十六方位，缺失时用 windDir 映射八方位；都无法解析给 ""。
+     */
+    private static String windCode(Float speed, String wind360, String windDir) {
+        boolean calm = (speed != null && speed == 0f)
+                || (windDir != null && windDir.contains("无风"));
+        if (calm) {
+            return "NO";
+        }
+        Float deg = parseFloatOrNull(wind360);
+        if (deg != null) {
+            return compass16(deg);
+        }
+        return windDirTo8(windDir);
+    }
+
+    /** [MOD] mod.15：HJ 633-2012 空气质量分指数 → 1..6 等级。 */
+    private static int hjLevel(float aqi) {
+        if (aqi <= 50) return 1;
+        if (aqi <= 100) return 2;
+        if (aqi <= 150) return 3;
+        if (aqi <= 200) return 4;
+        if (aqi <= 300) return 5;
+        return 6;
+    }
+
+    /** [MOD] mod.15：HJ 633-2012 等级中文文案。 */
+    private static String hjCategory(int level) {
+        switch (level) {
+            case 1: return "优";
+            case 2: return "良";
+            case 3: return "轻度污染";
+            case 4: return "中度污染";
+            case 5: return "重度污染";
+            default: return "严重污染";
+        }
+    }
+
+    /** [MOD] mod.15：在 JSONArray 中按 code 找对象（indexes/pollutants/subIndexes 通用）。 */
+    private static JSONObject findByCode(JSONArray arr, String code) {
+        if (arr == null || code == null) {
+            return null;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o != null && code.equals(o.optString("code", ""))) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    /** [MOD] mod.15：cn-mee 健康提示；缺失/空给 ""。 */
+    private static String healthEffect(JSONObject mee) {
+        if (mee == null) {
+            return "";
+        }
+        JSONObject health = mee.optJSONObject("health");
+        return health == null ? "" : s(health, "effect");
+    }
+
+    /**
+     * [MOD] mod.15：当前观测生活指数列表（type 1/27/24/58/59/18）。
+     * 字段缺失/解析失败的条目直接省略（0 是合法值，不能当缺失占位）。
+     * UV 仅取 7d day0.uvIndex；now 无该字段。
+     */
+    private static JSONArray lifeIndexList(JSONObject now, JSONObject day0) throws Exception {
+        JSONArray list = new JSONArray();
+
+        Float uv = fOrNull(day0, "uvIndex");
+        if (uv != null && uv >= 0f) {
+            list.put(indexValue(TYPE_UV, uv, 0, uvLevelText(uv), "", ""));
+        }
+
+        Float humidity = fOrNull(now, "humidity");
+        if (humidity != null) {
+            list.put(indexValue(TYPE_HUMIDITY, humidity, 0, "", "", ""));
+        }
+
+        Float visibility = fOrNull(now, "vis");
+        if (visibility != null) {
+            list.put(indexValue(TYPE_VISIBILITY, visibility, 0, "", "", ""));
+        }
+
+        Float pressure = fOrNull(now, "pressure");
+        if (pressure != null) {
+            list.put(indexValue(TYPE_PRESSURE, pressure, 0, "", "", ""));
+        }
+
+        Float dew = fOrNull(now, "dew");
+        if (dew != null) {
+            list.put(indexValue(TYPE_DEW, dew, 0, "", "", ""));
+        }
+
+        Float windSpeed = fOrNull(now, "windSpeed");
+        if (windSpeed != null) {
+            String windDir = s(now, "windDir");
+            String code = windCode(windSpeed, s(now, "wind360"), windDir);
+            // description 放中文风向（如「东南风」），TWC 路径仅作辅助展示。
+            list.put(indexValue(TYPE_WIND, windSpeed, 0, code, windDir, ""));
+        }
+
+        return list;
+    }
+
+    /**
+     * [MOD] mod.15：空气指数列表（type 26 AQI / 16 PM10 / 17 PM2.5）。
+     * 仅当 air 非空且解析到 cn-mee 主指数时追加；否则三条全部省略，
+     * 禁止 value=0/level=0 占位（0 是合法 AQI/浓度）。
+     * PM 的等级由其 subIndexes[code=cn-mee].aqi 按 HJ 阈值推导。
+     */
+    private static JSONArray airIndexList(JSONObject air) throws Exception {
+        JSONArray list = new JSONArray();
+        if (air == null) {
+            return list;
+        }
+        JSONObject mee = findByCode(air.optJSONArray("indexes"), "cn-mee");
+        if (mee == null) {
+            return list;
+        }
+
+        Float aqi = fOrNull(mee, "aqi");
+        if (aqi != null) {
+            int level = parseAqiLevel(mee.optString("level", ""), aqi);
+            String category = s(mee, "category");
+            list.put(indexValue(TYPE_AQI, aqi, level, category, healthEffect(mee), ""));
+        }
+
+        appendPmIndex(list, air, "pm10", TYPE_PM10);
+        appendPmIndex(list, air, "pm2p5", TYPE_PM25);
+        return list;
+    }
+
+    /** AQI 等级：优先服务端字符串 level（1..6），非法/缺失时按 aqi 国标阈值推导。 */
+    private static int parseAqiLevel(String levelText, float aqi) {
+        if (levelText != null && !levelText.trim().isEmpty()) {
+            try {
+                int v = Integer.parseInt(levelText.trim());
+                if (v >= 1 && v <= 6) {
+                    return v;
+                }
+            } catch (NumberFormatException ignored) {
+                // 落到阈值推导
+            }
+        }
+        return hjLevel(aqi);
+    }
+
+    private static void appendPmIndex(JSONArray list, JSONObject air,
+                                       String pollutantCode, int type) throws Exception {
+        JSONObject pollutant = findByCode(air.optJSONArray("pollutants"), pollutantCode);
+        if (pollutant == null) {
+            return;
+        }
+        JSONObject concentration = pollutant.optJSONObject("concentration");
+        Float value = concentration == null ? null : fOrNull(concentration, "value");
+        if (value == null) {
+            return;
+        }
+        JSONObject sub = findByCode(pollutant.optJSONArray("subIndexes"), "cn-mee");
+        if (sub == null) {
+            return;
+        }
+        Float subAqi = fOrNull(sub, "aqi");
+        if (subAqi == null) {
+            return;
+        }
+        int level = hjLevel(subAqi);
+        list.put(indexValue(type, value, level, hjCategory(level), "", "µg/m3"));
+    }
+
+    /**
+     * [MOD] mod.15：weather.alerts 映射（逆向 §8.2）。
+     * warning 响应缺失/alerts 缺失/空数组均写 []；每条 9 键全非空、类型正确，
+     * 不写 JSONObject.NULL。
+     */
+    private static JSONArray alertList(JSONObject warning) throws Exception {
+        JSONArray out = new JSONArray();
+        if (warning == null) {
+            return out;
+        }
+        JSONArray alerts = warning.optJSONArray("alerts");
+        if (alerts == null) {
+            return out;
+        }
+        for (int i = 0; i < alerts.length(); i++) {
+            JSONObject a = alerts.optJSONObject(i);
+            if (a == null) {
+                continue;
+            }
+            JSONObject eventType = a.optJSONObject("eventType");
+            String eventCode = eventType == null ? "" : s(eventType, "code");
+            String eventName = eventType == null ? "" : s(eventType, "name");
+
+            String id = s(a, "id");
+            String issuedTime = s(a, "issuedTime");
+            // detailKey：id 缺失时用 eventType.code + issuedTime 兜底。
+            String detailKey = !id.isEmpty() ? id : (eventCode + issuedTime);
+
+            String description = s(a, "description");
+            if (description.isEmpty()) {
+                description = s(a, "headline");
+            }
+
+            long expireTime = ms(s(a, "expireTime"));
+            int severityCode = severityCode(a);
+
+            JSONObject o = new JSONObject();
+            o.put("detailKey", detailKey);
+            o.put("eventDescription", description);
+            o.put("severityCode", severityCode);
+            o.put("expireTime", expireTime);
+            o.put("issueTime", issuedTime);
+            o.put("issueTimeZone", "UTC");
+            o.put("linkURL", "");
+            o.put("phenomena", eventName);
+            o.put("significance", s(a, "severity"));
+            out.put(o);
+        }
+        return out;
+    }
+
+    /**
+     * severity 字符串映射：unknown=0/minor=1/moderate=2/severe=3/extreme=4；
+     * severity 缺失或无法识别时，按 color.code 兜底
+     * blue=1/yellow=2/orange=3/red=4；都没有给 0。
+     */
+    private static int severityCode(JSONObject a) {
+        String severity = s(a, "severity");
+        if (!severity.isEmpty()) {
+            switch (severity) {
+                case "unknown":
+                    return 0;
+                case "minor":
+                    return 1;
+                case "moderate":
+                    return 2;
+                case "severe":
+                    return 3;
+                case "extreme":
+                    return 4;
+                default:
+                    // 未识别的非空 severity：落到 color 兜底。
+                    break;
+            }
+        }
+        JSONObject color = a.optJSONObject("color");
+        String colorCode = color == null ? "" : s(color, "code");
+        switch (colorCode) {
+            case "blue":
+                return 1;
+            case "yellow":
+                return 2;
+            case "orange":
+                return 3;
+            case "red":
+                return 4;
+            default:
+                return 0;
+        }
+    }
+
+    /** 把 src 数组的全部元素追加到 dst（保持 solar→life→air 顺序）。 */
+    private static void appendAll(JSONArray dst, JSONArray src) throws Exception {
+        if (src == null) {
+            return;
+        }
+        for (int i = 0; i < src.length(); i++) {
+            dst.put(src.get(i));
+        }
+    }
+
     private static JSONObject condition(JSONObject qw, Float tmax, Float tmin,
                                         JSONObject celestial, int uvIndex,
                                         JSONArray indexList) throws Exception {
@@ -403,6 +791,21 @@ public final class WearDtoBuilder {
     public static String buildWearDtoJson(JSONObject nowResp, JSONObject h24Resp,
                                            JSONObject d7Resp, double lat, double lon,
                                            String name, String tz, String locationKey) throws Exception {
+        // [MOD] mod.15：旧 8 参签名保留，air/alert 缺省为 null（空气/预警条目省略或空数组）。
+        return buildWearDtoJson(nowResp, h24Resp, d7Resp, lat, lon, name, tz, locationKey,
+                null, null);
+    }
+
+    /**
+     * [MOD] mod.15：可传 v1 空气 / 预警响应的重载。
+     *
+     * @param air    /airquality/v1/current 响应；null 或无 cn-mee 时省略 16/17/26
+     * @param alert  /weatheralert/v1/current 响应；null/空时 alerts 写 []
+     */
+    public static String buildWearDtoJson(JSONObject nowResp, JSONObject h24Resp,
+                                           JSONObject d7Resp, double lat, double lon,
+                                           String name, String tz, String locationKey,
+                                           JSONObject air, JSONObject alert) throws Exception {
         JSONObject now = nowResp.getJSONObject("now");
         JSONArray hourly = h24Resp.getJSONArray("hourly");
         JSONArray daily = d7Resp.getJSONArray("daily");
@@ -411,11 +814,17 @@ public final class WearDtoBuilder {
         JSONObject day0 = daily.getJSONObject(0);
         String fxLink = nowResp.optString("fxLink", "");
 
+        // 当前观测 indexList = 既有日月 5 条（13/14/55/56/57）+ 生活指数 6 条 + 空气 3 条。
+        // 顺序固定：solar → life → air；13/14/55/56/57 语义与 mod.12 完全一致。
+        JSONArray currentIndexes = solarIndexList(day0, tz);
+        appendAll(currentIndexes, lifeIndexList(now, day0));
+        appendAll(currentIndexes, airIndexList(air));
+
         // 当前观测
         JSONObject currentCond = condition(now,
                 Float.parseFloat(day0.optString("tempMax")),
                 Float.parseFloat(day0.optString("tempMin")),
-                celestial(day0, tz), i(day0, "uvIndex", 0), solarIndexList(day0, tz));
+                celestial(day0, tz), i(day0, "uvIndex", 0), currentIndexes);
         JSONObject current = new JSONObject();
         current.put("condition", currentCond);
         current.put("time", forecastTime(ms(now.optString("obsTime", "")), day0, nowMs, tz));
@@ -503,7 +912,8 @@ public final class WearDtoBuilder {
         weather.put("hourlyObservations", hourlyObs);
         weather.put("dailyObservations", dailyObs);
         weather.put("insightContentDtos", new JSONArray());
-        weather.put("alerts", new JSONArray());
+        // [MOD] mod.15：预警来自 v1 weatheralert；缺失/空结果写 []，每条 9 键非空。
+        weather.put("alerts", alertList(alert));
         JSONObject forecastChange = new JSONObject();
         forecastChange.put("uuid", "");
         forecastChange.put("code", 0);
@@ -542,7 +952,8 @@ public final class WearDtoBuilder {
                 continue;
             }
             String one = buildWearDtoJson(item.now, item.h24, item.d7,
-                    item.city.lat, item.city.lon, item.city.name, item.city.tz, item.city.key);
+                    item.city.lat, item.city.lon, item.city.name, item.city.tz, item.city.key,
+                    item.air, item.alert);
             JSONObject oneDto = new JSONObject(one);
             timeStamp = Math.max(timeStamp, oneDto.optLong("timeStamp", 0L));
             JSONObject weather = oneDto.getJSONArray("weathers").getJSONObject(0);

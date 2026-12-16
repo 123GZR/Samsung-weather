@@ -94,6 +94,44 @@ def iter_index_lists(node, path=""):
                 yield item
 
 
+# [MOD] mod.15：weather.alerts 每条 9 键（AlertJsonAdapter），字符串不可为 null，
+# severityCode/expireTime 为整数（expireTime 是 epoch ms long）。
+ALERT_SCHEMA = {
+    "detailKey": "str",
+    "eventDescription": "str",
+    "severityCode": "int",
+    "expireTime": "int",
+    "issueTime": "str",
+    "issueTimeZone": "str",
+    "linkURL": "str",
+    "phenomena": "str",
+    "significance": "str",
+}
+
+
+def check_alert(alert, where, errors):
+    if not isinstance(alert, dict):
+        errors.append("%s: alert element is %r, not object" % (where, type(alert).__name__))
+        return
+    for name, kind in ALERT_SCHEMA.items():
+        if name not in alert:
+            errors.append("%s: alert missing key '%s'" % (where, name))
+            continue
+        v = alert[name]
+        if v is None:
+            errors.append("%s: alert '%s' is null (AlertJsonAdapter would throw)" % (where, name))
+            continue
+        if kind == "str" and not isinstance(v, str):
+            errors.append("%s: alert '%s' should be string, got %r"
+                          % (where, name, type(v).__name__))
+        elif kind == "int" and not is_int(v):
+            errors.append("%s: alert '%s' should be int, got %r"
+                          % (where, name, type(v).__name__))
+    extra = set(alert) - set(ALERT_SCHEMA)
+    if extra:
+        errors.append("%s: alert unexpected keys %s" % (where, sorted(extra)))
+
+
 def iter_null_paths(node, path=""):
     """列出 payload 中所有值为 JSON null 的路径。"""
     if isinstance(node, dict):
@@ -129,18 +167,29 @@ def check_payload(path, errors):
             for ii, idx in enumerate(lst):
                 total += 1
                 check_index(idx, "%s %s[%d]" % (base, where, ii), errors)
-        # mod.12：current 观测必须带 13/14/55/56/57
+        # mod.12：current 观测必须带 13/14/55/56/57；
+        # mod.15：再补生活指数 1/27/24/58/59/18 与空气 26/16/17，共 14 个 type。
         cur = w.get("currentObservation") or {}
         cond = cur.get("condition") or {}
         cl = cond.get("indexList")
         if not isinstance(cl, list) or not cl:
             errors.append("%s: weathers[%d](%s) currentObservation.condition.indexList empty" % (base, wi, key))
-            continue
-        types = {idx.get("type") for idx in cl if isinstance(idx, dict)}
-        for need in (13, 14, 55, 56, 57):
-            if need not in types:
-                errors.append("%s: weathers[%d](%s) current indexList missing type=%d" % (
-                    base, wi, key, need))
+        else:
+            types = {idx.get("type") for idx in cl if isinstance(idx, dict)}
+            for need in (1, 13, 14, 16, 17, 18, 24, 26, 27, 55, 56, 57, 58, 59):
+                if need not in types:
+                    errors.append("%s: weathers[%d](%s) current indexList missing type=%d" % (
+                        base, wi, key, need))
+
+        # mod.15：alerts 数组逐条 9 键非空/类型正确（空数组合法）。
+        alerts = w.get("alerts")
+        if alerts is None:
+            errors.append("%s: weathers[%d](%s) missing alerts array" % (base, wi, key))
+        elif not isinstance(alerts, list):
+            errors.append("%s: weathers[%d](%s) alerts not a list" % (base, wi, key))
+        else:
+            for ai, alert in enumerate(alerts):
+                check_alert(alert, "%s weathers[%d](%s).alerts[%d]" % (base, wi, key, ai), errors)
     # 整包 null 白名单：官方 schema 只有 settings / profile 可空（WearDtoJsonAdapter）
     allowed = ("settings", "profile")
     for path in iter_null_paths(doc):
@@ -164,7 +213,7 @@ def main() -> int:
         for e in errors[:40]:
             print("  - " + e)
         return 1
-    print("index schema ok (11 fields non-null, types match IndexJsonAdapter)")
+    print("index schema ok (11 fields non-null, 14 current types, alerts 9 keys)")
     return 0
 
 

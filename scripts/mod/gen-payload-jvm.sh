@@ -32,24 +32,34 @@ public class Main {
         JSONObject now = read(base + "/now.json");
         JSONObject h24 = read(base + "/24h.json");
         JSONObject d7 = read(base + "/7d.json");
+        // [MOD] mod.15：空气/预警样例缺失时传 null（模拟接口失败），不阻断 payload 生成。
+        JSONObject air = readOptional(base + "/air.json");
+        JSONObject alert = readOptional(base + "/alert.json");
         CityData city = new CityData("cityId:101280805", "101280805", "佛山",
                 23.02, 113.12, "Asia/Shanghai", "广东省", "佛山");
         String json = WearDtoBuilder.buildWearDtoJson(
-                now, h24, d7, city.lat, city.lon, city.name, city.tz, city.key);
+                now, h24, d7, city.lat, city.lon, city.name, city.tz, city.key, air, alert);
         Files.write(Paths.get(args[1]), json.getBytes("UTF-8"));
 
         // [MOD] mod.14：双城市 payload，供 index schema 门禁覆盖多 weathers 场景
         CityData gz = new CityData("cityId:101280806", "101280806", "广州",
                 23.13, 113.26, "Asia/Shanghai", "广东省", "广州");
         List<WearDtoBuilder.CityWeather> items = new ArrayList<>();
-        items.add(new WearDtoBuilder.CityWeather(city, now, h24, d7));
-        items.add(new WearDtoBuilder.CityWeather(gz, now, h24, d7));
+        items.add(new WearDtoBuilder.CityWeather(city, now, h24, d7, air, alert));
+        items.add(new WearDtoBuilder.CityWeather(gz, now, h24, d7, air, alert));
         String json2 = WearDtoBuilder.buildWearDtoJson(items, city.key);
         Files.write(Paths.get(args[2]), json2.getBytes("UTF-8"));
     }
 
     static JSONObject read(String p) throws Exception {
         return new JSONObject(new String(Files.readAllBytes(Paths.get(p)), "UTF-8"));
+    }
+
+    static JSONObject readOptional(String p) throws Exception {
+        if (!Files.exists(Paths.get(p))) {
+            return null;
+        }
+        return read(p);
     }
 }
 JAVA
