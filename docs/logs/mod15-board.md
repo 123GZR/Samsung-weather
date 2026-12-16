@@ -8,14 +8,15 @@
 | 构建线 | feat/mod9-detail-standalone（任务板原写 feat/build，实际在当前分支提交） | done | mod/src 三文件 + scripts/mod 三脚本 + work/qweather-samples/{air,alert}.json（本地，gitignore）+ build/Weather-1.1.30.60-mod.15.apk；详见 docs/logs/mod15-build.md | 提交 `checkpoint(build): mod.15 详情页生活指数/空气/预警补全`；APK SHA-256 `a7a62dc1d47a462c45e6a0ee8747b3e9a8287f037b61e5f3ac2849074e946c0c`（29026123B，v3 签名）；gen-payload→check-index-schema→build-mod-apk→selfcheck 全 PASS（180/0）；复现：`source scripts/env-toolchain.sh; bash scripts/mod/gen-payload-jvm.sh; python3 scripts/mod/check-index-schema.py; bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.15.apk; python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.15.apk`；未启虚拟机/adb，真机渲染待测试线 |
 | 测试线 | feat/mod9-detail-standalone（任务板原写 feat/test，实际在当前分支提交） | done | docs/logs/mod15-test.md；docs/deploy.md（新建 mod.15 部署小节） | 提交 `checkpoint(test): mod.15 APK 校验与部署取证记录`（hash 见 `git log -1`）；HEAD `67edb9e`；APK SHA-256 `a7a62dc1…e946c0c`、29026123B、v3 签名 Verifies；dex 取证：相对 mod.14 仅 classes4.dex 变化（classes/2/3 哈希一致），WearDtoBuilder/QWeatherClient/ModUpdater 新方法与 v1 路径齐备、旧 `/v7/air/now`、`/v7/warning/now` 为 0；回归 icon 59/59、schema 退出 0；air/alert 夹具无 key；无 adb 设备、无 qemu/emulator 进程，VM 空闲；未启 VM/未安装，真机部署与取证清单见 mod15-test.md §7（实际 logcat tag 为 `[WEATHER-MOD]`，非 `WeatherMod`）；已知未验证：16 方位中间码图标、issueTime 渲染、PM 等级边界 |
 | 验收线 | feat/mod9-detail-standalone（实际验收分支；任务板原写 feat/verify） | done（离线/静态 PASS，带 3 个观察项） | docs/verify.md §12 + docs/logs/mod15-verify.md | HEAD `ad81f3e`；复跑 selfcheck/schema/icon 全 0，独立契约 1266 checks/0 failures，JVM 边界 79 checks/0 failures；提交信息 `checkpoint(verify): mod.15 独立验收与边界复核`（最终 hash 见 `git log -1`）。未启 VM/adb/真机；OBS-MOD15-01 空气失败内存直读假 0 风险、OBS-MOD15-02 CN 不展示 PM10、OBS-MOD15-03 float32 时间戳量化待真机/产品闭环 |
-| 文档线 | feat/mod9-detail-standalone | done（归档提交后推送；commit/远端状态见文末「文档线归档记录」） | docs/CHANGELOG.md；docs/design.md（§3 增补 + §12 新增）；docs/parts/model.md（§4.3.2/§4.7/§4.8/§7.1/§7.5/§7.6）；README.md；本板 | 汇总 mod.15 逆向/构建/测试/验收证据与复现命令；提交信息 `docs(mod.15): 归档设计/变更日志与验证记录`；仅改上述 5 个文档，未动代码/脚本/APK/build 产物/其他文档；未启 VM/adb |
+| 文档线 | feat/mod9-detail-standalone | done（已提交并推送；hash/远端见文末「文档线归档记录」） | docs/CHANGELOG.md；docs/design.md（§3 增补 + §12 新增）；docs/parts/model.md（§4.3.2/§4.7/§4.8/§7.1/§7.5/§7.6）；README.md；本板 | 汇总 mod.15 逆向/构建/测试/验收证据与复现命令；归档提交 `6af77b7`（信息 `docs(mod.15): 归档设计/变更日志与验证记录`）；仅改上述 5 个文档，未动代码/脚本/APK/build 产物/其他文档；未启 VM/adb |
 
 虚拟机状态：空闲（未占用，无 adb 设备连接）。真机：未连接（用户侧复核项写入手册）。
 
 ## 文档线归档记录（2026-12-17 回填）
 
-- 归档主提交：`docs(mod.15): 归档设计/变更日志与验证记录`，hash 见 `git log --grep='docs(mod.15)' -1 --format=%H`（提交后由执行回报回填）。
-- 推送：`git push origin HEAD` 到 `feat/mod9-detail-standalone`；结果（成功远端分支/commit 或失败错误与重试命令）见执行回报；若推送失败，本地提交保留，不反复重试（≤2 次）。
+- 归档主提交：`6af77b75191e91d688889396cac9ff2c056747a3`（短 `6af77b7`），信息 `docs(mod.15): 归档设计/变更日志与验证记录`；同分支 mod.15 提交链 `e679f8d`（reverse）→ `67edb9e`（build）→ `ad81f3e`（test）→ `c5435e4`（verify）一并推送。
+- 推送：**成功**。`git push origin HEAD` 输出 `8bf7d8f..6af77b7  HEAD -> feat/mod9-detail-standalone`（fast-forward，未 force、未改 main）；远端分支 `origin/feat/mod9-detail-standalone`，远端 HEAD `6af77b7`。
+- 若后续回填本文件产生新提交，以 `git log -1` 为准；推送失败时保留本地提交并按任务要求重试（≤2 次），重试命令 `git push origin HEAD`。
 
 ## 最终交付摘要
 
