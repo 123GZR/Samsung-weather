@@ -428,3 +428,38 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 3. `adb logcat | grep "WEATHER-MOD"`：应出现 `save weathers ok`（不再有 `empty weathers, abort round`）。
 4. 查 `sqlite3 …/WeatherClock "select COL_WEATHER_KEY,COL_WEATHER_TIME,COL_WEATHER_CURRENT_TEMP from TABLE_WEATHER_INFO;"`：时间应从 12/11 变为当天。
 5. 同一次刷新后回看：逐日页降雨日应为雨滴动画（mod.12）、详情页「24 小时日光」应出现日出/日落时间（mod.12）、点「已更新 ⟳」应打 `mod refresh: source=foreground`（mod.13）——**这三项此前都因 mod.14 这个 null 卡在解析阶段而没生效，装 mod.14 后应同时恢复**。
+
+## 12. mod.15 验收（离线/静态 · 详情页生活指数/空气/预警补全）
+
+- 分支/HEAD：`feat/mod9-detail-standalone` / `ad81f3eebe544981904a66ef70cf49caf40931a1`
+- 产物：`build/Weather-1.1.30.60-mod.15.apk`（SHA-256 `a7a62dc1d47a462c45e6a0ee8747b3e9a8287f037b61e5f3ac2849074e946c0c`）
+- 详细命令、输出、源码行号与风险：`docs/logs/mod15-verify.md`
+- 边界：未启动 VM/adb、未连接真机；以下为离线门禁、独立 JSON 断言、临时 JVM 边界测试和 jadx/smali 静态链路结论。
+
+| 验收项 | 结果 | 证据 |
+| --- | --- | --- |
+| APK 自检 | PASS | `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.15.apk` 退出 0，`SELFCHECK PASSED` |
+| index schema | PASS | `check-index-schema.py`：单城市 14 个 index、双城市 28 个 index；11 字段非空、alert 9 键 |
+| 图标回归 | PASS | `test-icon-map.sh`：`59/59 cases ok` |
+| 独立 DTO 契约 | PASS | 独立 Python 脚本 1266 checks / 0 failures；14 type 顺序、数值、文案、单位、alert 字段均断言 |
+| mod.14 日光/月相语义 | PASS | `git show 8bf7d8f` 与当前 `solarIndexList/index` 方法逐字一致；13/14/55/56/57 文案正确 |
+| 生活指数数值 | PASS | UV=4/中等；湿度 55、能见度 25、气压 1015、露点 15；风 11/SE/东南风 |
+| 空气数值 | PASS（数据层） | AQI=11/1/优/health.effect；PM10=6/优；PM2.5=3/优 |
+| 预警映射 | PASS | 每城 2 条，9 键齐全；severity、epoch ms、UTC、空 linkURL、phenomena/significance 正确 |
+| 双城市完整性 | PASS | 每城 14 index + 2 alerts，合计 28 index + 4 alerts |
+| air=null | PASS（indexList 层） | 仅 11 个生活/日光 type，无 16/17/26，无 value=null/0 占位；`airIndexList(null)=[]` |
+| alert=null/缺字段 | PASS | `alerts=[]`；缺省或显式 null 字段不产生 JSON null，severity/expire 默认 0 |
+| 风边界 | PASS | 缺风速不生成 18；无风/风速 0→NO；中文风向回退 SE；wind360=135→SE |
+| UV 边界 | PASS | UV=0 保留；缺失或负数省略 type1 |
+| PM 等级阈值 | PASS | 50/51/100/101/150/151/200/201/300/301 → 1/2/2/3/3/4/4/5/5/6 |
+| 详情页生活指数可见性 | 静态 PASS，真机待验 | 中国区 UV/湿度/风为 true；露点/气压/能见度有 OneUI 版本门槛；实体仅 `value/speed==999` 为空，样例无 999 |
+| 详情页空气可见性 | 静态 PASS（DB 主链路），内存路径待验 | CN 分支 `addAqi+addPm25`；AQI/PM2.5 非 999；Room 不持久化嵌套 airPollution，DB 回读默认 AQI=999，缺 index 时隐藏 |
+| CN PM10 展示 | 官方策略不展示 | `supportPM10=false` 且 CN provider 不调用 `addPm10`；PM10 数据仍正确写入 indexList，是否需要展示待产品确认 |
+| 预警卡片可见性 | 静态 PASS，真机待验 | `supportAlert=true` 且 `alerts` 非空；空数组隐藏 |
+| 真机视觉/交互 | 未验证 | 无 adb/VM/设备；卡片布局、表圈、点击、预警展开、空气失败空态、颜色与图标需真机截图复核 |
+
+**验收结论：PASS（离线/静态），但带 3 个观察项。**
+
+1. `OBS-MOD15-01`：生成 JSON 的嵌套 `condition.airPollution` 仍为 value=0；Room 持久化与 DB 回读主链路会用默认 999 覆盖/隐藏，但 `WearConverterKt.toWeather` 内存直转路径仍保留 0。若真机/集成测试证明落库前 UI 直接使用该对象并显示假 0 空气项，应升级 BUG 并退回构建线。
+2. `OBS-MOD15-02`：CN 官方策略不展示 PM10；若需求要求 CN 显示 PM10，需产品/构建线确认改策略或 provider。
+3. `OBS-MOD15-03`：epoch ms 经 float32 序列化存在秒级量化，属 mod.14 既有行为；显示文案精确，毫秒级时间戳需求需另改字段类型。
