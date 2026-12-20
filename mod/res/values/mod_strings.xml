@@ -10,4 +10,10 @@
     <string name="mod_delete_failed">Delete failed. Try again.</string>
     <string name="mod_delete_city_message">Delete “%1$s”?</string>
     <string name="mod_search_failed">Search failed. Check network and try again.</string>
+    <!-- [MOD] mod.16：原生设置页说明项；mod_settings_version 由补丁脚本按 mod/mod-version.txt 生成 -->
+    <string name="mod_info_refresh_title">Refresh</string>
+    <string name="mod_info_refresh_summary">Every 30 minutes · Manual</string>
+    <string name="mod_info_version_title">Version</string>
+    <string name="mod_info_about_title">About</string>
+    <string name="mod_info_about_summary">Standalone online mode: no phone or Bluetooth required.</string>
 </resources>

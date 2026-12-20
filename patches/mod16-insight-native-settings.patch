@@ -1,0 +1,1430 @@
+diff --git a/docs/logs/mod16-board.md b/docs/logs/mod16-board.md
+index 6120f21..2586952 100644
+--- a/docs/logs/mod16-board.md
++++ b/docs/logs/mod16-board.md
+@@ -7,7 +7,7 @@
+ | 线 | 状态 | 交付物 | 备注 |
+ | --- | --- | --- | --- |
+ | 逆向线 | done | docs/logs/mod16-reverse.md | 分支 `feat/mod9-detail-standalone`；Insight schema/持久化/门禁 + 原生设置闪退根因与最小补丁方案；commit `checkpoint(reverse): mod.16 Insight 与原生设置契约`（HEAD 见 git log） |
+-| 构建线 | pending | 代码/补丁/资源 + build/Weather-1.1.30.60-mod.16.apk + 门禁 | 依赖逆向交接 |
++| 构建线 | done | 代码/补丁/资源 + build/Weather-1.1.30.60-mod.16.apk + 门禁（256 PASS / 0 FAIL）；记录见 `docs/logs/mod16-build.md` | commit `checkpoint(build): mod.16 AI 洞察与原生设置页恢复` |
+ | 测试线 | pending | docs/logs/mod16-test.md + deploy 记录 | APK/dex/resource 取证；真机清单 |
+ | 验收线 | pending | docs/verify.md §13 + docs/logs/mod16-verify.md | 独立复核 |
+ | 文档线 | pending | CHANGELOG/design/model/standalone/README/board | 汇总推送 |
+diff --git a/docs/logs/mod16-build.md b/docs/logs/mod16-build.md
+new file mode 100644
+index 0000000..8a0618a
+--- /dev/null
++++ b/docs/logs/mod16-build.md
+@@ -0,0 +1,160 @@
++# mod.16 构建线记录：AI 洞察卡片 + 原生设置页恢复 / 说明项
++
++- 日期：2026-12-21（CST）
++- 分支：`feat/mod9-detail-standalone`
++- 基线：`4270f26 checkpoint(reverse): mod.16 Insight 与原生设置契约`
++- 提交信息：`checkpoint(build): mod.16 AI 洞察与原生设置页恢复`
++- 范围：仅改 `mod/src`、`mod/res`、`mod/mod-version.txt`、`scripts/mod/*`、`local.properties`、`reverse/apk-mod`（补丁工作副本）、`patches/`、`build/`、本日志与任务板；未改其他文档章节；未启动虚拟机 / adb；未读取或打印密钥。
++
++## 1. 产物
++
++| 项 | 值 |
++| --- | --- |
++| APK 绝对路径 | `/home/user/samsung-weather/build/Weather-1.1.30.60-mod.16.apk` |
++| 大小 | `29026050` 字节（约 27.68 MiB） |
++| SHA-256 | `b92fa49711006e58bf89e3dd74ec9f757c2e7fcd78bc03648e4bbfd51b906a30` |
++| versionName / versionCode | `1.1.30.60` / `113060000`（aapt badging 与原版一致；minSdk 30 / targetSdk 36） |
++| 签名 | apksigner `Verifies`；v3=true，v1/v2/v3.1/v4=false（与 mod.9~mod.15 历史构建一致的既有签名形态） |
++| 证书 | `CN=Samsung Weather Mod, OU=dev, O=self, L=Foshan, ST=Guangdong, C=CN`；SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79` |
++| dex 取证 | `classes4.dex` 内含 `insightContentList` 方法与 `insightContentDtos` 字面量；不含 `ModSettingsActivity` / `ModSettingsClick` |
++
++> `build/`、`work/`、`reverse/`、`local.properties` 均被 `.gitignore` 忽略，APK 与样例不进 git。
++
++## 2. 改动文件清单
++
++### mod 源码（`mod/src/com/samsung/android/watch/weather/mod/`）
++
++| 文件 | 改动 |
++| --- | --- |
++| `WearDtoBuilder.java` | 新增 `insightContentList(now, day0, air, alert)` / `aiInsight(...)` 及文案辅助方法（`containsAny / windClause / num / appendClause / truncate / clean`）；每个 weather 对象写 `insightContentDtos`，1 条 28 型洞察；13 键全部非空、类型正确；不破坏既有 `indexList / alerts / airPollution / solar` 字段 |
++| `ModConfig.java` | `refresh.minutes` 默认值 60 → **30** |
++| `ModEntry.java` | 删除 `openSettings` 与 `ModSettingsActivity` import |
++| `ui/ModSettingsActivity.java` | **删除**（mod.10 自建设置页废止） |
++| `ui/ModSettingsClick.java` | **删除** |
++
++### mod 资源 / 版本来源
++
++| 文件 | 改动 |
++| --- | --- |
++| `mod/mod-version.txt` | 新增，单行 `16`（版本号单一来源） |
++| `mod/res/values/mod_strings.xml` | 追加 `mod_info_refresh_title/summary`、`mod_info_version_title`、`mod_info_about_title/summary`（英文 fallback） |
++| `mod/res/values-zh-rCN/mod_strings.xml` | 追加同 5 条中文（`刷新方式 / 每 30 分钟 · 手动 / 版本 / 说明 / 独立联网版：不依赖手机与蓝牙。`） |
++| `mod/res/layout/mod_settings.xml` | **删除**（mod.10 自建页布局） |
++
++### 脚本（`scripts/mod/`）
++
++| 文件 | 改动 |
++| --- | --- |
++| `patch-mod16.py` | 新增幂等补丁：① `GalaxyStoreManager.getAvailable()Z` 恒 false；② `DetailInsightCardStateProvider` 调用点把 `isChina()` 结果覆盖为 `const/4 v1, 0x0`；③ 设置 XML 插入 `MOD_INFO` Category（3 条 `CustomPreference`）；④ 按 `mod/mod-version.txt` 生成 `mod_settings_version`；⑤ 清理残留 `res/layout/mod_settings.xml` |
++| `patch-settings-ui.py` | 改写为 mod.10 回滚：底部「设置」监听恢复官方 `LC2/a(p0,1)`；已是官方则 skip |
++| `patch-manifest.py` | 移除 `ModSettingsActivity` 注入分支；幂等删除 manifest 中已存在的该 `<activity>` 声明 |
++| `check-index-schema.py` | 新增 `insightContentDtos` 校验：每城市 1 条、13 键齐全非空类型正确、`showDetail=true`、`insightType=28`、`additionalInfoJson=""`、title/content 含中文且无换行/制表；保留既有 14 type / alerts 9 键校验 |
++| `check-keys.py` | 键集合回归白名单补充 `insightContentDtos[*]` 13 字段（样例为空数组，属预期新增） |
++| `inject-config.sh` | `REFRESH=60` → **30** |
++| `selfcheck.py` | 移除 mod.10 自定义设置页断言（改为验证已回滚 / 已移除）；新增 `mod16_checks()`：源码、补丁文件、payload 实跑、APK 资源 / dex 四层断言；保留 mod.1~15 全部门禁 |
++
++### 配置
++
++- `local.properties` 追加 `mod.refresh.minutes=30`（gitignored）；注入产物 `reverse/apk-mod/assets/mod/config.properties`：
++
++```
++qweather.host=<host，不打印>
++qweather.key=<hidden>
++refresh.minutes=30
++```
++
++## 3. 补丁锚点与 marker（均幂等，可重复运行）
++
++1. **GalaxyStoreManager 恒 false**（`smali_classes2/.../interworking/store/galaxy/GalaxyStoreManager.smali`）
++   - 方法 `getAvailable()Z` 整段替换为 `.locals 1` + `const/4 v0, 0x0` + `return v0`；
++   - marker：`# [MOD] mod.16 force Galaxy Store unavailable: ...`；
++   - 效果：更新检查闸门恒走 `NotSupport` 白名单捕获路径，不再进入 `fetch() / GetOAId / deviceidservice` 链。
++2. **Insight China 门禁绕过**（`smali/.../detail/state/provider/DetailInsightCardStateProvider.smali`）
++   - `isChina()Z` 调用后的 `move-result v1` 改为 `const/4 v1, 0x0`；保留 `isEmpty()` 空数据门禁；
++   - marker：`# [MOD] mod.16 force insight card visible regardless of region (skip isChina gate)`。
++3. **设置入口回滚**（`smali/.../detail/adapter/viewholder/BottomButtonsViewHolder.smali`）
++   - mod.10 `ModSettingsClick` 监听段整段恢复官方 `LC2/a;-><init>(BottomButtonsViewHolder, I)`；mod.9 `Nav$Setting` force-standalone 补丁保留不动。
++4. **设置页说明项**（`res/xml/weather_settings_preference.xml`）
++   - `PRIVACY` Category 之后、末尾空 `PreferenceCategory` 之前插入 `MOD_INFO` Category；
++   - 3 条 `CustomPreference`：刷新方式（`mod_info_refresh_title/summary`）、版本（`mod_info_version_title` + `mod_settings_version`）、说明（`mod_info_about_title/summary`）；`android:persistent="false"`、`app:seslwIsResizeEnabled="true"`，无业务 key、未加 `selectable=false`；
++   - marker：`<!-- [MOD] mod.16 mod info category -->`。
++5. **版本串**：读取 `mod/mod-version.txt`（`16`）→ `1.1.30.60-mod.16`，幂等写入 `res/values/mod_strings.xml` 与 `res/values-zh-rCN/mod_strings.xml`；在 `patch-add-city-ui.py` 拷贝 mod 资源之后由 `patch-mod16.py` 执行。
++
++## 4. 洞察文案规则（离线确定性模板，无 AI 服务）
++
++优先级命中即停，最多 1 条；字段缺失分句安全回落，保证 title/content 非空、无占位符、无换行/制表：
++
++| 优先级 | 条件 | title | content 模板 |
++| --- | --- | --- | --- |
++| 1 | 预警数组条数 > 0 | `天气提醒` | `当前有 {n} 条预警，请留意天气变化。` |
++| 2 | now/day 文本含 雨/雪/雷 | `出行留意` | `{text}，{windDir} {windSpeed}，出门记得带好雨具。` |
++| 3 | `uvIndex ≥ 6` | `紫外线强` | `今日紫外线较强（{uvIndex}），外出注意防晒。` |
++| 4 | `aqi ≥ 100` 或 category 非 优/良 | `空气质量` | `当前空气 {category}（AQI {aqi}），{health.effect}。` |
++| 5 | `tempMax−tempMin ≥ 10` | `温差提醒` | `今日 {tempMin}~{tempMax}℃，昼夜温差较大，注意增减衣物。` |
++| 6 | `windSpeed ≥ 20` 或 `windScale ≥ 5` | `风力提醒` | `{windDir} {windSpeed}，风力较大，请注意防风。` |
++| 7 | 兜底 | `今日天气` | `{text}，{temp}℃，体感 {feelsLike}℃，{windDir} {windSpeed}。`；全缺则 `天气平稳，出行前请留意最新预报。` |
++
++样例 payload（佛山 / 广州，预警 2 条 → 命中分支 1）：
++
++```json
++{
++  "insightType": 28,
++  "order": 0,
++  "showNotification": false,
++  "showWidget": false,
++  "showDetail": true,
++  "showDefault": false,
++  "title": "天气提醒",
++  "content": "当前有 2 条预警，请留意天气变化。",
++  "shortContent": "",
++  "defaultContent": "",
++  "url": "",
++  "timeDescription": "",
++  "additionalInfoJson": ""
++}
++```
++
++仅当 now 与 day0 都完全缺失且 alerts 为空时不生成该条（`insightContentDtos=[]`）。
++
++## 5. 门禁输出摘要（复现命令）
++
++```bash
++cd /home/user/samsung-weather
++bash scripts/mod/inject-config.sh
++python3 scripts/mod/patch-smali.py
++python3 scripts/mod/patch-manifest.py
++python3 scripts/mod/patch-add-city-bt.py
++python3 scripts/mod/patch-fgs-notification.py
++python3 scripts/mod/patch-add-city-ui.py
++python3 scripts/mod/patch-detail-standalone.py
++python3 scripts/mod/patch-refresh-scheduler.py
++python3 scripts/mod/patch-foreground-refresh.py
++python3 scripts/mod/patch-settings-ui.py
++python3 scripts/mod/patch-mod16.py
++bash scripts/mod/gen-payload-jvm.sh
++python3 scripts/mod/check-index-schema.py
++python3 scripts/mod/check-keys.py
++bash scripts/mod/test-icon-map.sh
++bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.16.apk
++python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.16.apk
++```
++
++- `check-index-schema.py`：`index schema ok (11 fields non-null, 14 current types, alerts 9 keys, insights 13 keys)`；单城市 14 / 双城市 28 个 index 元素。
++- `check-keys.py`：`key set matches sample: 0 missing, 0 extra`。
++- `test-icon-map.sh`：`59/59 cases ok`。
++- `selfcheck.py`：**SELFCHECK PASSED**，256 项 PASS / 0 FAIL；覆盖 APK/dex、Manifest、Badging、Builder、UI patch、mod.11~mod.15 既有门禁、mod.16 洞察 + 原生设置、Config、JSON key set。
++- 幂等：补丁序列在当前 apk-mod 状态上重复运行两轮，除版本串重写（同值 upsert）外全部 skip，产物一致。
++
++## 6. 已知风险（承接逆向 §4，待真机 / 带框架镜像复测）
++
++| 编号 | 风险 | 处置 |
++| --- | --- | --- |
++| R-1 | China 门禁补丁只改 provider.invoke 调用点；未核 `WearProfileDto` 规则位 `supportInsightCard` 是否在其他路径二次拦截 | 真机装包后先看 Insight 卡片是否出现；若仍隐藏，补查 profile 规则位消费链 |
++| R-2 | 家长同意远端 `getRemoteParentConsentState` 为条件触发（Waiting 态），重签名环境理论上也可能抛非白名单异常 | 设置页真机复测；若仍崩，按堆栈定位后再加家长同意链兜底 |
++| R-4 | 模拟器无三星框架，`getAvailable()` 路径镜像内天然 false；补丁效果只能真机 / 带框架镜像复测 | 测试线按真机清单取证：设置页打开不崩、3 条说明项可见、洞察卡片 CN 表可见 |
++| R-7 | 刷新间隔改 30 分钟更耗电；AlarmManager 周期在 WLAN 常驻场景下的功耗未实测 | 记录在案；如后续要回调 60 分钟，需同步改文案与三处配置 |
++| R-5 | `LC2/a` 为混淆内部类名；本轮回滚整段对拷 `reverse/apk` 原始 smali，未手敲类名 | 若后续重编译出现混淆名漂移，以原始 smali 整段对拷为准 |
++
++## 7. 补丁归档
++
++- 相对当前 HEAD 的 diff 归档：`patches/mod16-insight-native-settings.patch`。
+diff --git a/mod/mod-version.txt b/mod/mod-version.txt
+new file mode 100644
+index 0000000..19c7bdb
+--- /dev/null
++++ b/mod/mod-version.txt
+@@ -0,0 +1 @@
++16
+\ No newline at end of file
+diff --git a/mod/res/layout/mod_settings.xml b/mod/res/layout/mod_settings.xml
+deleted file mode 100644
+index 8239b2c..0000000
+--- a/mod/res/layout/mod_settings.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.wear.widget.SwipeDismissFrameLayout android:id="@+id/mod_settings_root" android:background="@color/detail_background" android:layout_width="fill_parent" android:layout_height="fill_parent"
+-  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+-    <requestFocus />
+-    <LinearLayout android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="fill_parent" android:paddingHorizontal="@dimen/locations_item_margin_horizontal">
+-
+-        <com.samsung.android.watch.common.view.SizeLimitedTextView android:textSize="@dimen/locations_title_text_size" android:textColor="@color/my_location_title" android:ellipsize="end" android:gravity="center" android:id="@+id/mod_settings_title" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/locations_title_margin_top" android:layout_marginBottom="@dimen/locations_title_margin_bottom" android:text="@string/menu_settings_title" android:maxLines="1" android:importantForAccessibility="yes" android:screenReaderFocusable="true" app:textSizeLimit="large" style="@style/Sec600" />
+-
+-        <ScrollView android:layout_width="fill_parent" android:layout_height="0.0dip" android:layout_weight="1.0" android:fillViewport="true" android:scrollbars="vertical">
+-
+-            <LinearLayout android:orientation="vertical" android:id="@+id/mod_settings_items" android:layout_width="fill_parent" android:layout_height="wrap_content" android:paddingBottom="16.0dip" />
+-        </ScrollView>
+-    </LinearLayout>
+-</androidx.wear.widget.SwipeDismissFrameLayout>
+diff --git a/mod/res/values-zh-rCN/mod_strings.xml b/mod/res/values-zh-rCN/mod_strings.xml
+index 3ade59c..dabf550 100644
+--- a/mod/res/values-zh-rCN/mod_strings.xml
++++ b/mod/res/values-zh-rCN/mod_strings.xml
+@@ -10,4 +10,10 @@
+     <string name="mod_delete_failed">删除失败，请重试。</string>
+     <string name="mod_delete_city_message">确定删除“%1$s”吗？</string>
+     <string name="mod_search_failed">搜索失败，请检查网络后重试。</string>
++    <!-- [MOD] mod.16：原生设置页说明项；mod_settings_version 由补丁脚本按 mod/mod-version.txt 生成 -->
++    <string name="mod_info_refresh_title">刷新方式</string>
++    <string name="mod_info_refresh_summary">每 30 分钟 · 手动</string>
++    <string name="mod_info_version_title">版本</string>
++    <string name="mod_info_about_title">说明</string>
++    <string name="mod_info_about_summary">独立联网版：不依赖手机与蓝牙。</string>
+ </resources>
+diff --git a/mod/res/values/mod_strings.xml b/mod/res/values/mod_strings.xml
+index ce45acc..78fa989 100644
+--- a/mod/res/values/mod_strings.xml
++++ b/mod/res/values/mod_strings.xml
+@@ -10,4 +10,10 @@
+     <string name="mod_delete_failed">Delete failed. Try again.</string>
+     <string name="mod_delete_city_message">Delete “%1$s”?</string>
+     <string name="mod_search_failed">Search failed. Check network and try again.</string>
++    <!-- [MOD] mod.16：原生设置页说明项；mod_settings_version 由补丁脚本按 mod/mod-version.txt 生成 -->
++    <string name="mod_info_refresh_title">Refresh</string>
++    <string name="mod_info_refresh_summary">Every 30 minutes · Manual</string>
++    <string name="mod_info_version_title">Version</string>
++    <string name="mod_info_about_title">About</string>
++    <string name="mod_info_about_summary">Standalone online mode: no phone or Bluetooth required.</string>
+ </resources>
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ModConfig.java b/mod/src/com/samsung/android/watch/weather/mod/ModConfig.java
+index 8cc2929..97edc39 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/ModConfig.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/ModConfig.java
+@@ -42,7 +42,8 @@ public final class ModConfig {
+ 
+         String host = defaulted(p.getProperty("qweather.host"), "devapi.qweather.com", "qweather.host");
+         String key = defaulted(p.getProperty("qweather.key"), "", "qweather.key");
+-        long refresh = parsedLong(p.getProperty("refresh.minutes"), 60, "refresh.minutes");
++        // [MOD] mod.16：默认刷新间隔 30 分钟（与设置页「每 30 分钟 · 手动」文案对齐）。
++        long refresh = parsedLong(p.getProperty("refresh.minutes"), 30, "refresh.minutes");
+ 
+         if (!loaded) {
+             Log.d(TAG, "using defaults: host=" + host + " refresh=" + refresh + "min");
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java b/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java
+index ef8818d..1fa45dd 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/ModEntry.java
+@@ -6,7 +6,6 @@ import android.content.Intent;
+ import android.util.Log;
+ 
+ import com.samsung.android.watch.weather.mod.ui.AddCityActivity;
+-import com.samsung.android.watch.weather.mod.ui.ModSettingsActivity;
+ 
+ /** 官方 smali 入口统一跳转。 */
+ public final class ModEntry {
+@@ -28,22 +27,6 @@ public final class ModEntry {
+         }
+     }
+ 
+-    /** [MOD] mod.10：打开自建设置页（不进入会闪退的官方 SettingsFragment）。 */
+-    public static void openSettings(Context context) {
+-        if (context == null) {
+-            return;
+-        }
+-        try {
+-            Intent intent = new Intent(context, ModSettingsActivity.class);
+-            if (!(context instanceof Activity)) {
+-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+-            }
+-            context.startActivity(intent);
+-        } catch (Throwable t) {
+-            Log.d(ModConfig.TAG, "open settings failed: " + t);
+-        }
+-    }
+-
+     /** 打开官方详情页；失败时由调用方留在城市页，不崩溃。 */
+     public static void openDetail(Context context, String locationKey) {
+         if (context == null || locationKey == null || locationKey.isEmpty()) {
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+index 934c24c..fed12e4 100644
+--- a/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
++++ b/mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java
+@@ -718,6 +718,221 @@ public final class WearDtoBuilder {
+         }
+     }
+ 
++    // ---- [MOD] mod.16：AI 洞察（insightType=28）离线确定性文案 ----
++    //
++    // 契约（docs/logs/mod16-reverse.md §2.1/§2.4）：
++    //   - insightContentDtos 挂在每个 WearWeatherDto（weather JSON）上，不在 WearDto 顶层；
++    //   - 13 键：2 int（insightType/order）、4 boolean（showNotification/showWidget/
++    //     showDetail/showDefault）、7 String（title/content/shortContent/defaultContent/
++    //     url/timeDescription/additionalInfoJson）；String 缺省给 ""，严禁 JSONObject.NULL；
++    //   - showDetail=true 才会在详情页卡片出现；28 型 additionalInfoJson 固定 ""。
++    private static final int INSIGHT_TYPE_AI = 28;
++
++    /**
++     * 每个城市生成 1 条 28 型洞察；仅当 now 与 day0 都完全缺失时返回空数组（alerts 为空）。
++     * 文案按 §2.4.3 优先级：预警 → 雨雪雷 → UV → 空气 → 温差 → 大风 → 兜底。
++     */
++    private static JSONArray insightContentList(JSONObject now, JSONObject day0,
++                                                JSONObject air, JSONObject alert) throws Exception {
++        JSONArray out = new JSONArray();
++        int alertCount = 0;
++        if (alert != null) {
++            JSONArray alerts = alert.optJSONArray("alerts");
++            if (alerts != null) {
++                alertCount = alerts.length();
++            }
++        }
++        // 仅当 now 与 day0 都完全缺失且无预警时不生成该条；有预警仍出「天气提醒」。
++        if (now == null && day0 == null && alertCount == 0) {
++            return out;
++        }
++        JSONObject insight = aiInsight(now, day0, air, alert);
++        if (insight != null) {
++            out.put(insight);
++        }
++        return out;
++    }
++
++    /** 组装单条洞察；文案全空兜底都失败时返回 null（不写空串条目）。 */
++    private static JSONObject aiInsight(JSONObject now, JSONObject day0,
++                                       JSONObject air, JSONObject alert) throws Exception {
++        int alertCount = 0;
++        if (alert != null) {
++            JSONArray alerts = alert.optJSONArray("alerts");
++            if (alerts != null) {
++                alertCount = alerts.length();
++            }
++        }
++
++        String nowText = s(now, "text");
++        String dayText = s(day0, "textDay");
++        String text = !nowText.isEmpty() ? nowText : dayText;
++        String temp = s(now, "temp");
++        String feelsLike = s(now, "feelsLike");
++        String windDir = s(now, "windDir");
++        Float windSpeed = fOrNull(now, "windSpeed");
++        int windScale = i(now, "windScale", 0);
++        Float tmax = fOrNull(day0, "tempMax");
++        Float tmin = fOrNull(day0, "tempMin");
++        Float uv = fOrNull(day0, "uvIndex");
++        JSONObject mee = air == null ? null : findByCode(air.optJSONArray("indexes"), "cn-mee");
++        Float aqi = mee == null ? null : fOrNull(mee, "aqi");
++        String category = mee == null ? "" : s(mee, "category");
++        String effect = mee == null ? "" : healthEffect(mee);
++
++        String title;
++        String content;
++
++        if (alertCount > 0) {
++            // 1. 预警优先
++            title = "天气提醒";
++            content = "当前有 " + alertCount + " 条预警，请留意天气变化。";
++        } else if (containsAny(text, "雨", "雪", "雷")) {
++            // 2. 雨 / 雪 / 雷
++            title = "出行留意";
++            StringBuilder sb = new StringBuilder();
++            appendClause(sb, text);
++            appendClause(sb, windClause(windDir, windSpeed));
++            sb.append("出门记得带好雨具。");
++            content = sb.toString();
++        } else if (uv != null && uv >= 6f) {
++            // 3. 紫外线强
++            title = "紫外线强";
++            content = "今日紫外线较强（" + num(uv) + "），外出注意防晒。";
++        } else if (aqi != null && (aqi >= 100f
++                || (!category.isEmpty() && !category.equals("优") && !category.equals("良")))) {
++            // 4. 空气质量差
++            title = "空气质量";
++            StringBuilder sb = new StringBuilder();
++            sb.append("当前空气");
++            appendClause(sb, category);
++            sb.append("（AQI ").append(num(aqi)).append("）");
++            if (!effect.isEmpty()) {
++                sb.append("，").append(truncate(effect, 24));
++            }
++            sb.append("。");
++            content = sb.toString();
++        } else if (tmax != null && tmin != null && tmax - tmin >= 10f) {
++            // 5. 昼夜温差大
++            title = "温差提醒";
++            content = "今日 " + num(tmin) + "~" + num(tmax) + "℃，昼夜温差较大，注意增减衣物。";
++        } else if ((windSpeed != null && windSpeed >= 20f) || windScale >= 5) {
++            // 6. 大风
++            title = "风力提醒";
++            String wind = windClause(windDir, windSpeed);
++            content = (wind.isEmpty() ? "风力较大" : wind + "，风力较大") + "，请注意防风。";
++        } else {
++            // 7. 兜底：观测要素逐句安全回落，全缺用平稳文案
++            title = "今日天气";
++            StringBuilder sb = new StringBuilder();
++            boolean any = false;
++            if (!text.isEmpty()) {
++                sb.append(text);
++                any = true;
++            }
++            if (!temp.isEmpty()) {
++                sb.append(any ? "，" : "").append(temp).append("℃");
++                any = true;
++            }
++            if (!feelsLike.isEmpty()) {
++                sb.append(any ? "，" : "").append("体感 ").append(feelsLike).append("℃");
++                any = true;
++            }
++            String wind = windClause(windDir, windSpeed);
++            if (!wind.isEmpty()) {
++                sb.append(any ? "，" : "").append(wind);
++                any = true;
++            }
++            if (!any) {
++                content = "天气平稳，出行前请留意最新预报。";
++            } else {
++                sb.append("。");
++                content = sb.toString();
++            }
++        }
++
++        title = clean(title);
++        content = clean(content);
++        if (title.isEmpty() || content.isEmpty()) {
++            return null;
++        }
++
++        JSONObject o = new JSONObject();
++        o.put("insightType", INSIGHT_TYPE_AI);
++        o.put("order", 0);
++        o.put("showNotification", false);
++        o.put("showWidget", false);
++        o.put("showDetail", true);
++        o.put("showDefault", false);
++        o.put("title", title);
++        o.put("content", content);
++        o.put("shortContent", "");
++        o.put("defaultContent", "");
++        o.put("url", "");
++        o.put("timeDescription", "");
++        o.put("additionalInfoJson", "");
++        return o;
++    }
++
++    /** 文本是否包含任一关键词（空串返回 false）。 */
++    private static boolean containsAny(String text, String... keys) {
++        if (text == null || text.isEmpty()) {
++            return false;
++        }
++        for (String k : keys) {
++            if (text.contains(k)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    /** 风分句：「东南风 11」；缺风向/风速返回 ""。 */
++    private static String windClause(String windDir, Float windSpeed) {
++        if (windDir == null || windDir.isEmpty()) {
++            return "";
++        }
++        if (windSpeed == null) {
++            return windDir;
++        }
++        return windDir + " " + num(windSpeed);
++    }
++
++    /** 数值分句：整数化展示，避免「23.0℃」。 */
++    private static String num(Float v) {
++        if (v == null) {
++            return "";
++        }
++        return String.valueOf(Math.round(v));
++    }
++
++    /** 追加分句：非空且 sb 非空时先补逗号。 */
++    private static void appendClause(StringBuilder sb, String clause) {
++        if (clause == null || clause.isEmpty()) {
++            return;
++        }
++        if (sb.length() > 0) {
++            sb.append("，");
++        }
++        sb.append(clause);
++    }
++
++    /** 截断长文案（按字符数，省略号收尾）。 */
++    private static String truncate(String s, int max) {
++        if (s == null) {
++            return "";
++        }
++        return s.length() <= max ? s : s.substring(0, max) + "…";
++    }
++
++    /** 清掉换行/制表/首尾空白；不允许出现未替换占位符。 */
++    private static String clean(String s) {
++        if (s == null) {
++            return "";
++        }
++        return s.replace("\n", "").replace("\r", "").replace("\t", "").trim();
++    }
++
+     /** 把 src 数组的全部元素追加到 dst（保持 solar→life→air 顺序）。 */
+     private static void appendAll(JSONArray dst, JSONArray src) throws Exception {
+         if (src == null) {
+@@ -911,7 +1126,8 @@ public final class WearDtoBuilder {
+         weather.put("providerName", "TWC");
+         weather.put("hourlyObservations", hourlyObs);
+         weather.put("dailyObservations", dailyObs);
+-        weather.put("insightContentDtos", new JSONArray());
++        // [MOD] mod.16：28 型 AI 洞察，挂在每个 weather 对象上（逆向 §2.1）。
++        weather.put("insightContentDtos", insightContentList(now, day0, air, alert));
+         // [MOD] mod.15：预警来自 v1 weatheralert；缺失/空结果写 []，每条 9 键非空。
+         weather.put("alerts", alertList(alert));
+         JSONObject forecastChange = new JSONObject();
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsActivity.java b/mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsActivity.java
+deleted file mode 100644
+index a35a26e..0000000
+--- a/mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsActivity.java
++++ /dev/null
+@@ -1,126 +0,0 @@
+-package com.samsung.android.watch.weather.mod.ui;
+-
+-import android.app.Activity;
+-import android.os.Bundle;
+-import android.util.Log;
+-import android.view.Gravity;
+-import android.view.View;
+-import android.widget.LinearLayout;
+-import android.widget.TextView;
+-
+-import androidx.wear.widget.SwipeDismissFrameLayout;
+-
+-import com.samsung.android.watch.weather.mod.CityData;
+-import com.samsung.android.watch.weather.mod.CityStore;
+-import com.samsung.android.watch.weather.mod.ModConfig;
+-import com.samsung.android.watch.weather.mod.ModEntry;
+-import com.samsung.android.watch.weather.mod.ModUpdater;
+-
+-import java.util.List;
+-
+-/**
+- * [MOD] mod.10：手表端自力设置页（关于 / 城市管理 / 手动刷新）。
+- *
+- * 为什么自建：官方 SettingsFragment(→SettingsPrefFragment→SettingsViewModel) 在
+- * 真机 remote 状态下点开即闪退（mod.9 真机反馈），模拟器（isDetachMode() 恒 true）
+- * 无法复现。为避免再把用户导向会崩溃的官方页面，设置入口改由本页承载；
+- * 视觉复用 res/layout/mod_settings.xml 与官方 detail_background / Sec 字体样式。
+- */
+-public final class ModSettingsActivity extends Activity {
+-    private static final String TAG = ModConfig.TAG;
+-
+-    @Override
+-    protected void onCreate(Bundle savedInstanceState) {
+-        super.onCreate(savedInstanceState);
+-        try {
+-            setContentView(Ui.layout(this, "mod_settings"));
+-        } catch (Throwable t) {
+-            Log.d(TAG, "mod settings inflate failed: " + t);
+-            finish();
+-            return;
+-        }
+-
+-        SwipeDismissFrameLayout root = findViewById(Ui.id(this, "mod_settings_root"));
+-        if (root != null) {
+-            root.addCallback(new SwipeDismissFrameLayout.Callback() {
+-                @Override
+-                public void onDismissed(SwipeDismissFrameLayout layout) {
+-                    finish();
+-                }
+-            });
+-        }
+-
+-        LinearLayout items = findViewById(Ui.id(this, "mod_settings_items"));
+-        if (items == null) {
+-            finish();
+-            return;
+-        }
+-
+-        List<CityData> cities = CityStore.load(this);
+-        String citySummary = cities.isEmpty() ? "搜索或 GPS 添加" : (cities.size() + " 个城市");
+-        addAction(items, Ui.text(this, "menu_settings_locations", "管理城市"),
+-                citySummary, new View.OnClickListener() {
+-                    @Override
+-                    public void onClick(View v) {
+-                        ModEntry.openAddCity(ModSettingsActivity.this);
+-                        finish();
+-                    }
+-                });
+-
+-        // 标题用字面量，不取官方 menu_settings_update（它是「自动刷新」偏好项标签，语义不符）
+-        addAction(items, "立即刷新",
+-                "现在取一次和风天气", new View.OnClickListener() {
+-                    @Override
+-                    public void onClick(View v) {
+-                        triggerRefresh();
+-                    }
+-                });
+-
+-        addInfo(items, "数据来源", "和风天气 QWeather");
+-        addInfo(items, "刷新方式", "每 30 分钟 · 手动");
+-        addInfo(items, "版本", "1.1.30.60-mod.10");
+-        addInfo(items, "说明", "独立联网版：不依赖手机与蓝牙");
+-    }
+-
+-    private void triggerRefresh() {
+-        try {
+-            android.content.Intent intent = ModUpdater.refreshIntent();
+-            intent.setPackage(getPackageName());
+-            sendBroadcast(intent);
+-            Ui.toast(this, "已触发刷新");
+-        } catch (Throwable t) {
+-            Log.d(TAG, "trigger refresh failed: " + t);
+-            Ui.toast(this, "刷新失败");
+-        }
+-    }
+-
+-    private void addAction(LinearLayout parent, String title, String summary,
+-                           View.OnClickListener listener) {
+-        TextView row = row(parent, title + "\n" + summary, true);
+-        if (row != null) {
+-            row.setOnClickListener(listener);
+-        }
+-    }
+-
+-    private void addInfo(LinearLayout parent, String title, String value) {
+-        row(parent, title + "：" + value, false);
+-    }
+-
+-    private TextView row(LinearLayout parent, CharSequence text, boolean clickable) {
+-        if (parent == null) {
+-            return null;
+-        }
+-        TextView tv = new TextView(this);
+-        tv.setText(text);
+-        tv.setTextSize(14.0f);
+-        tv.setTextColor(Ui.color(this, "my_location_item_title"));
+-        tv.setGravity(Gravity.CENTER_VERTICAL);
+-        tv.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+-        tv.setLineSpacing(0.0f, 1.1f);
+-        tv.setClickable(clickable);
+-        tv.setFocusable(clickable);
+-        parent.addView(tv, new LinearLayout.LayoutParams(
+-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+-        return tv;
+-    }
+-}
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsClick.java b/mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsClick.java
+deleted file mode 100644
+index 1b8b197..0000000
+--- a/mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsClick.java
++++ /dev/null
+@@ -1,19 +0,0 @@
+-package com.samsung.android.watch.weather.mod.ui;
+-
+-import android.view.View;
+-
+-import com.samsung.android.watch.weather.mod.ModEntry;
+-
+-/**
+- * [MOD] mod.10：详情页底部「设置」的点击监听。
+- *
+- * 真机反馈 mod.9 在 standalone 下把点击导向官方 SettingsFragment 会立即闪退
+- * （模拟器 isDetachMode() 恒 true，官方设置页只在 standalone 状态被走过，remote 分支未被覆盖）。
+- * 这里改为始终打开我们自己的设置页，完全不进入官方 settings 组件。
+- */
+-public final class ModSettingsClick implements View.OnClickListener {
+-    @Override
+-    public void onClick(View v) {
+-        ModEntry.openSettings(v == null ? null : v.getContext());
+-    }
+-}
+diff --git a/scripts/mod/check-index-schema.py b/scripts/mod/check-index-schema.py
+index 1fcef7b..c208b54 100644
+--- a/scripts/mod/check-index-schema.py
++++ b/scripts/mod/check-index-schema.py
+@@ -22,6 +22,7 @@ indexList 严格 schema 门禁（mod.14）。
+ """
+ import json
+ import os
++import re
+ import sys
+ 
+ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+@@ -132,6 +133,78 @@ def check_alert(alert, where, errors):
+         errors.append("%s: alert unexpected keys %s" % (where, sorted(extra)))
+ 
+ 
++# [MOD] mod.16：insightContentDtos 每条 13 键（WearInsightContentDtoJsonAdapter）。
++INSIGHT_SCHEMA = {
++    "insightType": ("int", False),
++    "order": ("int", False),
++    "showNotification": ("bool", False),
++    "showWidget": ("bool", False),
++    "showDetail": ("bool", False),
++    "showDefault": ("bool", False),
++    "title": ("str", False),
++    "content": ("str", False),
++    "shortContent": ("str", False),
++    "defaultContent": ("str", False),
++    "url": ("str", False),
++    "timeDescription": ("str", False),
++    "additionalInfoJson": ("str", False),
++}
++
++
++def has_chinese(v):
++    return isinstance(v, str) and re.search(r"[一-鿿]", v) is not None
++
++
++def check_insight(insight, where, errors):
++    if not isinstance(insight, dict):
++        errors.append("%s: insight element is %r, not object" % (where, type(insight).__name__))
++        return
++    for name, (kind, nullable) in INSIGHT_SCHEMA.items():
++        if name not in insight:
++            errors.append("%s: insight missing key '%s'" % (where, name))
++            continue
++        v = insight[name]
++        if v is None:
++            errors.append("%s: insight '%s' is null (adapter would throw)" % (where, name))
++            continue
++        if kind == "str" and not isinstance(v, str):
++            errors.append("%s: insight '%s' should be string, got %r"
++                          % (where, name, type(v).__name__))
++        elif kind == "int" and not is_int(v):
++            errors.append("%s: insight '%s' should be int, got %r"
++                          % (where, name, type(v).__name__))
++        elif kind == "bool" and not isinstance(v, bool):
++            errors.append("%s: insight '%s' should be bool, got %r"
++                          % (where, name, type(v).__name__))
++    extra = set(insight) - set(INSIGHT_SCHEMA)
++    if extra:
++        errors.append("%s: insight unexpected keys %s" % (where, sorted(extra)))
++
++    if insight.get("insightType") != 28:
++        errors.append("%s: insightType must be 28, got %r" % (where, insight.get("insightType")))
++    if insight.get("order") != 0:
++        errors.append("%s: order must be 0, got %r" % (where, insight.get("order")))
++    if insight.get("showDetail") is not True:
++        errors.append("%s: showDetail must be true" % where)
++    for name in ("showNotification", "showWidget", "showDefault"):
++        if insight.get(name) is not False:
++            errors.append("%s: %s must be false" % (where, name))
++    if insight.get("additionalInfoJson") != "":
++        errors.append("%s: additionalInfoJson must be \"\" (type 28)" % where)
++    for name in ("title", "content"):
++        v = insight.get(name)
++        if not isinstance(v, str) or not v.strip():
++            errors.append("%s: %s must be non-empty string" % (where, name))
++        elif not has_chinese(v):
++            errors.append("%s: %s must contain Chinese text" % (where, name))
++        if isinstance(v, str) and ("\n" in v or "\t" in v or "\r" in v):
++            errors.append("%s: %s contains newline/tab" % (where, name))
++    for name in ("shortContent", "defaultContent", "url", "timeDescription",
++                 "additionalInfoJson"):
++        if insight.get(name) is not None and insight.get(name) != "":
++            errors.append("%s: %s must be \"\" for type 28" % (where, name))
++
++
+ def iter_null_paths(node, path=""):
+     """列出 payload 中所有值为 JSON null 的路径。"""
+     if isinstance(node, dict):
+@@ -190,6 +263,21 @@ def check_payload(path, errors):
+         else:
+             for ai, alert in enumerate(alerts):
+                 check_alert(alert, "%s weathers[%d](%s).alerts[%d]" % (base, wi, key, ai), errors)
++
++        # mod.16：insightContentDtos 每城市 1 条（至少非空），13 键齐全、类型正确、
++        # showDetail=true、insightType=28、title/content 非空含中文。
++        insights = w.get("insightContentDtos")
++        if insights is None:
++            errors.append("%s: weathers[%d](%s) missing insightContentDtos array" % (base, wi, key))
++        elif not isinstance(insights, list):
++            errors.append("%s: weathers[%d](%s) insightContentDtos not a list" % (base, wi, key))
++        elif len(insights) == 0:
++            errors.append("%s: weathers[%d](%s) insightContentDtos empty (expected 1 insight)"
++                          % (base, wi, key))
++        else:
++            for ii, insight in enumerate(insights):
++                check_insight(insight, "%s weathers[%d](%s).insightContentDtos[%d]"
++                              % (base, wi, key, ii), errors)
+     # 整包 null 白名单：官方 schema 只有 settings / profile 可空（WearDtoJsonAdapter）
+     allowed = ("settings", "profile")
+     for path in iter_null_paths(doc):
+@@ -213,7 +301,7 @@ def main() -> int:
+         for e in errors[:40]:
+             print("  - " + e)
+         return 1
+-    print("index schema ok (11 fields non-null, 14 current types, alerts 9 keys)")
++    print("index schema ok (11 fields non-null, 14 current types, alerts 9 keys, insights 13 keys)")
+     return 0
+ 
+ 
+diff --git a/scripts/mod/check-keys.py b/scripts/mod/check-keys.py
+index 21b1b60..3cec7a3 100755
+--- a/scripts/mod/check-keys.py
++++ b/scripts/mod/check-keys.py
+@@ -55,16 +55,23 @@ def main() -> int:
+     # 13/14/55/56/57 五条，故 indexList[*].<IndexJsonAdapter 字段> 属于“预期新增”，不算回归。
+     INDEX_FIELDS = {"type", "category", "level", "levelText", "value", "priority",
+                     "webUrl", "unit", "unitType", "extra", "description"}
++    # mod.16：样例 insightContentDtos 为空数组；我们补 1 条 28 型洞察，13 个字段属预期新增。
++    INSIGHT_FIELDS = {"insightType", "order", "showNotification", "showWidget", "showDetail",
++                      "showDefault", "title", "content", "shortContent", "defaultContent",
++                      "url", "timeDescription", "additionalInfoJson"}
+     allowed, extra = [], []
+     for path in extra:
+         parts = path.split(".")
+         if (len(parts) >= 4 and parts[-4] == "indexList"
+                 and parts[-1] in INDEX_FIELDS):
+             allowed.append(path)
++        elif (len(parts) >= 2 and parts[-2] == "insightContentDtos"
++              and parts[-1] in INSIGHT_FIELDS):
++            allowed.append(path)
+         else:
+             extra.append(path)
+     if allowed:
+-        print(f"allowed new keys (mod.12 indexList): {len(allowed)}")
++        print(f"allowed new keys (indexList/insightContentDtos): {len(allowed)}")
+ 
+     print(f"sample keys: {len(sample_keys)}, generated keys: {len(gen_keys)}")
+     if missing:
+diff --git a/scripts/mod/inject-config.sh b/scripts/mod/inject-config.sh
+index 1cbda5e..b5b57bf 100755
+--- a/scripts/mod/inject-config.sh
++++ b/scripts/mod/inject-config.sh
+@@ -12,7 +12,7 @@ mkdir -p "$ASSETS"
+ 
+ HOST=devapi.qweather.com
+ KEY=""
+-REFRESH=60
++REFRESH=30
+ 
+ if [[ -f "$LOCAL" ]]; then
+   while IFS='=' read -r k v || [[ -n "${k:-}" ]]; do
+diff --git a/scripts/mod/patch-manifest.py b/scripts/mod/patch-manifest.py
+index c466b4b..cc0d815 100755
+--- a/scripts/mod/patch-manifest.py
++++ b/scripts/mod/patch-manifest.py
+@@ -17,6 +17,7 @@ MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
+ 
+ RECEIVER_CLASS = "com.samsung.android.watch.weather.mod.ModReceiver"
+ ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.AddCityActivity"
++# [MOD] mod.16：mod.10 自建设置页已废止；旧版注入的 ModSettingsActivity 声明需幂等移除。
+ SETTINGS_ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.ModSettingsActivity"
+ ACTION_REFRESH = "com.samsung.android.watch.weather.mod.ACTION_REFRESH"
+ 
+@@ -33,8 +34,8 @@ RECEIVER_XML = """        <receiver android:name="%s" android:exported="false">
+ ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather" android:windowSoftInputMode="adjustResize"/>
+ """ % ACTIVITY_CLASS
+ 
+-SETTINGS_ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather"/>
+-""" % SETTINGS_ACTIVITY_CLASS
++SETTINGS_ACTIVITY_RE = re.compile(
++    r'\s*<activity android:name="' + re.escape(SETTINGS_ACTIVITY_CLASS) + r'"[^>]*/>\n')
+ 
+ PERMISSIONS = [
+     "android.permission.RECEIVE_BOOT_COMPLETED",
+@@ -67,19 +68,20 @@ def main() -> int:
+         print("[ERROR] standalone meta-data not found", file=sys.stderr)
+         return 1
+ 
++    # [MOD] mod.16：幂等移除 mod.10 遗留的 ModSettingsActivity 声明（自建设置页已废止）。
++    manifest, removed = SETTINGS_ACTIVITY_RE.subn("", manifest)
++
+     if RECEIVER_CLASS not in manifest:
+         manifest = manifest.replace("</application>", RECEIVER_XML + "    </application>")
+ 
+     if ACTIVITY_CLASS not in manifest:
+         manifest = manifest.replace("</application>", ACTIVITY_XML + "    </application>")
+ 
+-    if SETTINGS_ACTIVITY_CLASS not in manifest:
+-        manifest = manifest.replace("</application>", SETTINGS_ACTIVITY_XML + "    </application>")
+-
+     with open(MANIFEST, "w", encoding="utf-8") as f:
+         f.write(manifest)
+ 
+-    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity + ModSettingsActivity")
++    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity"
++          + ("; ModSettingsActivity removed" if removed else ""))
+     return 0
+ 
+ 
+diff --git a/scripts/mod/patch-mod16.py b/scripts/mod/patch-mod16.py
+new file mode 100644
+index 0000000..d5cb273
+--- /dev/null
++++ b/scripts/mod/patch-mod16.py
+@@ -0,0 +1,170 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++[MOD] mod.16 补丁（幂等，可在已有 mod.1~15 补丁的 apk-mod 工作副本上重复运行）：
++
++  1. GalaxyStoreManager.getAvailable()Z 恒返回 false
++     —— 官方更新检查闸门恒走 NotSupport 白名单捕获路径，避免真机进 fetch()/
++        GetOAId/deviceidservice 链抛非白名单 Throwable 导致 SettingsFragment FATAL
++        （docs/logs/mod16-reverse.md §3.2）。
++  2. DetailInsightCardStateProvider 调用点跳过 isChina() 门禁
++     —— CN profile 下不再整体隐藏 Insight 卡片；保留 isEmpty() 空数据门禁（§2.3.1）。
++  3. 原生设置页插入 MOD_INFO Category（3 条 CustomPreference：刷新方式 / 版本 / 说明）。
++  4. 按 mod/mod-version.txt 单一来源生成 mod_settings_version 字符串（中英同值）。
++
++顺序约束：本脚本必须在 patch-add-city-ui.py（拷贝 mod/res 字符串）之后运行。
++"""
++import os
++import re
++import sys
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++REVERSE = os.path.join(ROOT, "reverse/apk-mod")
++
++GALAXY = os.path.join(
++    REVERSE, "smali_classes2/com/samsung/android/weather/interworking/store/galaxy/"
++             "GalaxyStoreManager.smali")
++PROVIDER = os.path.join(
++    REVERSE, "smali/com/samsung/android/watch/app/detail/state/provider/"
++             "DetailInsightCardStateProvider.smali")
++SETTINGS_XML = os.path.join(REVERSE, "res/xml/weather_settings_preference.xml")
++VERSION_TXT = os.path.join(ROOT, "mod/mod-version.txt")
++STRINGS_FILES = [
++    os.path.join(REVERSE, "res/values/mod_strings.xml"),
++    os.path.join(REVERSE, "res/values-zh-rCN/mod_strings.xml"),
++]
++
++GALAXY_MARKER = "# [MOD] mod.16 force Galaxy Store unavailable"
++PROVIDER_MARKER = "# [MOD] mod.16 force insight card visible regardless of region"
++XML_MARKER = "<!-- [MOD] mod.16 mod info category -->"
++
++
++def patch_galaxy() -> str:
++    text = open(GALAXY, encoding="utf-8").read()
++    if GALAXY_MARKER in text:
++        return "skip (GalaxyStoreManager already forced unavailable)"
++
++    method_re = re.compile(
++        r"\.method public getAvailable\(\)Z.*?\.end method", re.S)
++    m = method_re.search(text)
++    if not m:
++        raise RuntimeError("getAvailable()Z method not found in GalaxyStoreManager.smali")
++
++    new_method = (
++        ".method public getAvailable()Z\n"
++        "    .locals 1\n"
++        "\n"
++        "    " + GALAXY_MARKER + ": skip update-check remote/deviceidservice chain on real device\n"
++        "    const/4 v0, 0x0\n"
++        "\n"
++        "    return v0\n"
++        ".end method\n"
++    )
++    text = text[:m.start()] + new_method + text[m.end():]
++    open(GALAXY, "w", encoding="utf-8").write(text)
++    return "patched: GalaxyStoreManager.getAvailable() -> false"
++
++
++def patch_provider() -> str:
++    text = open(PROVIDER, encoding="utf-8").read()
++    if PROVIDER_MARKER in text:
++        return "skip (Insight provider already skips isChina gate)"
++
++    anchor = (
++        "    invoke-virtual {v1}, Lcom/samsung/android/weather/domain/WeatherRegionProvider;"
++        "->isChina()Z\n"
++        "\n"
++        "    move-result v1\n"
++        "\n"
++        "    if-nez v1, :cond_0\n"
++    )
++    replacement = (
++        "    invoke-virtual {v1}, Lcom/samsung/android/weather/domain/WeatherRegionProvider;"
++        "->isChina()Z\n"
++        "\n"
++        "    " + PROVIDER_MARKER + " (skip isChina gate)\n"
++        "    const/4 v1, 0x0\n"
++        "\n"
++        "    if-nez v1, :cond_0\n"
++    )
++    if text.count(anchor) != 1:
++        raise RuntimeError("isChina gate anchor count=%d in provider" % text.count(anchor))
++    text = text.replace(anchor, replacement, 1)
++    open(PROVIDER, "w", encoding="utf-8").write(text)
++    return "patched: Insight provider isChina() result forced false"
++
++
++def patch_settings_xml() -> str:
++    text = open(SETTINGS_XML, encoding="utf-8").read()
++    if XML_MARKER in text:
++        return "skip (MOD_INFO category already inserted)"
++
++    block = (
++        "    " + XML_MARKER + "\n"
++        '    <PreferenceCategory android:key="MOD_INFO">\n'
++        '        <com.samsung.android.watch.app.view.CustomPreference\n'
++        '            android:persistent="false"\n'
++        '            android:title="@string/mod_info_refresh_title"\n'
++        '            android:summary="@string/mod_info_refresh_summary"\n'
++        '            app:seslwIsResizeEnabled="true" />\n'
++        '        <com.samsung.android.watch.app.view.CustomPreference\n'
++        '            android:persistent="false"\n'
++        '            android:title="@string/mod_info_version_title"\n'
++        '            android:summary="@string/mod_settings_version"\n'
++        '            app:seslwIsResizeEnabled="true" />\n'
++        '        <com.samsung.android.watch.app.view.CustomPreference\n'
++        '            android:persistent="false"\n'
++        '            android:title="@string/mod_info_about_title"\n'
++        '            android:summary="@string/mod_info_about_summary"\n'
++        '            app:seslwIsResizeEnabled="true" />\n'
++        '    </PreferenceCategory>\n'
++    )
++    empty_cat = '<androidx.preference.PreferenceCategory android:title="" />'
++    if empty_cat not in text:
++        raise RuntimeError("empty PreferenceCategory anchor not found in settings XML")
++    text = text.replace(empty_cat, block + "    " + empty_cat, 1)
++    open(SETTINGS_XML, "w", encoding="utf-8").write(text)
++    return "patched: MOD_INFO category inserted into settings XML"
++
++
++def remove_stale_mod_settings_layout() -> str:
++    """mod.10 自建设置页布局已废止；删除 apk-mod 工作副本里残留的 mod_settings.xml。"""
++    stale = os.path.join(REVERSE, "res/layout/mod_settings.xml")
++    if not os.path.exists(stale):
++        return "skip (stale mod_settings.xml already removed)"
++    os.remove(stale)
++    return "removed stale mod.10 layout: res/layout/mod_settings.xml"
++
++
++def patch_version_strings() -> str:
++    raw = open(VERSION_TXT, encoding="utf-8").read().strip()
++    try:
++        n = int(raw)
++    except ValueError:
++        raise RuntimeError("mod/mod-version.txt must be an integer, got %r" % raw)
++    version = "1.1.30.60-mod.%d" % n
++    pat = re.compile(r'<string name="mod_settings_version">[^<]*</string>')
++    line = '<string name="mod_settings_version">%s</string>' % version
++    for path in STRINGS_FILES:
++        if not os.path.exists(path):
++            raise RuntimeError("missing strings file: " + path)
++        text = open(path, encoding="utf-8").read()
++        if pat.search(text):
++            text = pat.sub(line, text)
++        else:
++            text = text.replace("</resources>", "    " + line + "\n</resources>")
++        open(path, "w", encoding="utf-8").write(text)
++    return "patched: mod_settings_version=%s (both locales)" % version
++
++
++def main() -> int:
++    print(patch_galaxy())
++    print(patch_provider())
++    print(patch_settings_xml())
++    print(remove_stale_mod_settings_layout())
++    print(patch_version_strings())
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/scripts/mod/patch-settings-ui.py b/scripts/mod/patch-settings-ui.py
+index de5ca8c..ccc8c88 100644
+--- a/scripts/mod/patch-settings-ui.py
++++ b/scripts/mod/patch-settings-ui.py
+@@ -1,19 +1,21 @@
+ #!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+ """
+-详情页底部「设置」改指向 Mod 自有设置页（mod.10，docs/parts/standalone.md §6）。
++[MOD] mod.16：回滚 mod.10 设置入口，恢复官方 LC2/a 监听器。
+ 
+-背景：mod.9 把该入口强制为官方 standalone 分支（actionDetailToSettings），
+-真机（已配对手机、remote）点开官方 SettingsFragment 立即闪退；模拟器因
+-isDetachMode() 恒 true（isStandAlone 恒 true）无法复现。为避免再进入会崩溃的
+-官方设置组件，mod.10 在点击监听处替换为 ModSettingsClick → ModEntry.openSettings
+-→ ModSettingsActivity（我们自己的页面，零官方 settings 依赖）。
++背景：mod.10 曾把详情页底部「设置」按钮的监听替换为 ModSettingsClick →
++ModEntry.openSettings → ModSettingsActivity（自建页），绕过当时疑似闪退的官方
++SettingsFragment。mod.16 已在 patch-mod16.py 中把 GalaxyStoreManager.getAvailable()
++恒置 false，让官方更新检查走 NotSupport 白名单捕获路径，不再真机闪退；因此入口
++恢复官方监听器，点击经 mod.9 的 Nav$Setting standalone 直达官方 SettingsFragment。
+ 
+-只改 BottomButtonsViewHolder 里 btnSettingsLayout 的监听对象：
+-  new-instance LC2/a(bottomViewHolder, 1)  ->  new ModSettingsClick()
+-其余按钮（管理位置等）保持不动。
++本脚本幂等：
++  - 检测到 mod.10 marker（ModSettingsClick 监听）→ 整段换回官方 LC2/a(p0,1)；
++  - 已是官方监听器 → skip；
++  - 其余情况报错退出。
+ 
+-幂等：已插过则跳过。
++mod.9 的 Nav$Setting force-standalone 补丁（DetailFragment$observeSideEffect$1$1）
++保留不动。
+ """
+ import os
+ import sys
+@@ -23,10 +25,11 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ TARGET_PATH = ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/"
+                "viewholder/BottomButtonsViewHolder.smali")
+ 
+-OLD = (
+-    "    iget-object p1, p2, "
+-    "Lcom/samsung/android/watch/app/databinding/"
+-    "DetailBottomButtonsViewHolderBinding;->btnSettingsLayout:Landroid/widget/LinearLayout;\n"
++BINDING = ("Lcom/samsung/android/watch/app/databinding/"
++           "DetailBottomButtonsViewHolderBinding;->btnSettingsLayout:Landroid/widget/LinearLayout;")
++
++OFFICIAL = (
++    "    iget-object p1, p2, " + BINDING + "\n"
+     "\n"
+     "    new-instance p2, LC2/a;\n"
+     "\n"
+@@ -40,10 +43,8 @@ OLD = (
+     "setOnClickListener(Landroid/view/View$OnClickListener;)V\n"
+ )
+ 
+-NEW = (
+-    "    iget-object p1, p2, "
+-    "Lcom/samsung/android/watch/app/databinding/"
+-    "DetailBottomButtonsViewHolderBinding;->btnSettingsLayout:Landroid/widget/LinearLayout;\n"
++MOD10 = (
++    "    iget-object p1, p2, " + BINDING + "\n"
+     "\n"
+     "    # [MOD] mod.10 open mod-owned settings page "
+     "(official SettingsFragment crashes on real device)\n"
+@@ -65,14 +66,22 @@ def main() -> int:
+         print(f"[ERROR] missing: {path}", file=sys.stderr)
+         return 1
+     text = open(path, encoding="utf-8").read()
+-    if MARKER in text:
+-        print(f"{TARGET_PATH}: skip (already patched)")
++
++    if MARKER not in text and "LC2/a" in text:
++        print(f"{TARGET_PATH}: skip (official LC2/a listener restored)")
+         return 0
+-    if text.count(OLD) != 1:
+-        print(f"[ERROR] anchor count={text.count(OLD)} in {path}", file=sys.stderr)
++
++    if MARKER not in text:
++        print(f"[ERROR] neither mod.10 marker nor official LC2/a anchor found in {path}",
++              file=sys.stderr)
++        return 1
++
++    if text.count(MOD10) != 1:
++        print(f"[ERROR] mod.10 listener block count={text.count(MOD10)} in {path}",
++              file=sys.stderr)
+         return 1
+-    open(path, "w", encoding="utf-8").write(text.replace(OLD, NEW, 1))
+-    print(f"{TARGET_PATH}: patched")
++    open(path, "w", encoding="utf-8").write(text.replace(MOD10, OFFICIAL, 1))
++    print(f"{TARGET_PATH}: rolled back mod.10 -> official LC2/a listener")
+     return 0
+ 
+ 
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index ac9864e..0dce5ed 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -23,7 +23,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
+ AAPT = os.path.join(BUILD_TOOLS, "aapt")
+ DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
+ 
+-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.8.apk")
++DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.16.apk")
+ DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
+ 
+ MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
+@@ -43,8 +43,6 @@ REQUIRED_CLASSES = [
+     "com/samsung/android/watch/weather/mod/GpsHelper",
+     "com/samsung/android/watch/weather/mod/ModEntry",
+     "com/samsung/android/watch/weather/mod/ui/AddCityActivity",
+-    "com/samsung/android/watch/weather/mod/ui/ModSettingsActivity",
+-    "com/samsung/android/watch/weather/mod/ui/ModSettingsClick",
+     "com/samsung/android/watch/weather/mod/ui/CityAdapter",
+     "com/samsung/android/watch/weather/mod/ui/CityRow",
+     "com/samsung/android/watch/weather/mod/ui/Ui",
+@@ -102,8 +100,10 @@ def manifest_checks(manifest: str) -> None:
+     check("com.samsung.android.watch.weather.mod.ui.AddCityActivity" in text,
+           "AddCityActivity declared", "AddCityActivity missing in manifest")
+ 
+-    check("com.samsung.android.watch.weather.mod.ui.ModSettingsActivity" in text,
+-          "ModSettingsActivity declared", "ModSettingsActivity missing in manifest")
++    # [MOD] mod.16：mod.10 自建设置页已废止，manifest 不得再声明 ModSettingsActivity。
++    check("com.samsung.android.watch.weather.mod.ui.ModSettingsActivity" not in text,
++          "ModSettingsActivity removed from manifest",
++          "ModSettingsActivity still declared in manifest")
+ 
+     for perm in ("android.permission.RECEIVE_BOOT_COMPLETED",
+                  "android.permission.WAKE_LOCK"):
+@@ -198,26 +198,30 @@ def ui_patch_checks() -> None:
+         ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/fragment/"
+          "DetailFragment$observeSideEffect$1$1.smali",
+          "# [MOD] mod.9 open in-watch Settings in standalone"),
+-        ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/viewholder/"
+-         "BottomButtonsViewHolder.smali", "# [MOD] mod.10 open mod-owned settings page"),
+     ]
+     for rel, marker in checks:
+         p = os.path.join(ROOT, rel)
+         ok = os.path.exists(p) and marker in open(p, encoding="utf-8").read()
+         check(ok, f"smali patch: {os.path.basename(rel)}", f"missing marker in {rel}")
+ 
+-    # mod.10：底部设置按钮必须绑到 ModSettingsClick，不能再是官方 LC2/a 监听
+-    bbv = os.path.join(ROOT, checks[-1][0])
++    # [MOD] mod.16：mod.10 入口已回滚——底部设置按钮恢复官方 LC2/a 监听，
++    # 不得再出现 ModSettingsClick 或 mod.10 marker。
++    bbv = os.path.join(
++        ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/"
++              "viewholder/BottomButtonsViewHolder.smali")
+     text = open(bbv, encoding="utf-8").read()
+     block = ""
+     if "btnSettingsLayout" in text:
+         block = text.split("btnSettingsLayout")[1].split("setOnClickListener")[0]
+-    check("Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;" in block,
+-          "settings button bound to ModSettingsClick",
+-          "BottomButtonsViewHolder settings listener not rebound")
+-    check("LC2/a" not in block,
+-          "settings button no longer builds official LC2/a listener",
+-          "BottomButtonsViewHolder still builds LC2/a for settings button")
++    check("LC2/a" in block,
++          "settings button restored to official LC2/a listener",
++          "BottomButtonsViewHolder settings listener not restored to LC2/a")
++    check("Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;" not in block,
++          "settings button no longer references ModSettingsClick",
++          "BottomButtonsViewHolder still references ModSettingsClick")
++    check("# [MOD] mod.10" not in text,
++          "mod.10 marker removed from BottomButtonsViewHolder",
++          "mod.10 marker still present in BottomButtonsViewHolder")
+ 
+     # mod.9：详情页 Nav$Setting 分支不得再引用 isStandAlone()
+     p = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/"
+@@ -647,6 +651,183 @@ def mod15_checks() -> None:
+                       "%s alert[%d] mapping mismatch: %r" % (tag, ai, a))
+ 
+ 
++def mod16_checks(apk: str) -> None:
++    """mod.16 AI 洞察 + 原生设置恢复/说明项：源码、补丁、payload、APK 四层断言。"""
++    builder_path = os.path.join(
++        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
++    builder = open(builder_path, encoding="utf-8").read()
++
++    # ---- 源码：洞察生成 ----
++    check("insightContentList(" in builder,
++          "builder has insightContentList()", "builder missing insightContentList()")
++    check('o.put("insightType", INSIGHT_TYPE_AI)' in builder
++          and "INSIGHT_TYPE_AI = 28" in builder,
++          "insightType=28 constant and write", "insightType=28 missing in builder")
++    insight_keys = ("insightType", "order", "showNotification", "showWidget", "showDetail",
++                    "showDefault", "title", "content", "shortContent", "defaultContent",
++                    "url", "timeDescription", "additionalInfoJson")
++    for key in insight_keys:
++        check(('o.put("%s"' % key) in builder,
++              "insight writes key %s" % key, "insight missing key %s" % key)
++    check('o.put("showDetail", true)' in builder,
++          "insight showDetail=true", "insight showDetail not true")
++    check('o.put("additionalInfoJson", "")' in builder,
++          "insight additionalInfoJson=\"\"", "insight additionalInfoJson not empty")
++
++    # ---- 版本单一来源 ----
++    version_txt = os.path.join(ROOT, "mod/mod-version.txt")
++    version_ok = os.path.exists(version_txt) \
++        and open(version_txt, encoding="utf-8").read().strip() == "16"
++    check(version_ok, "mod/mod-version.txt=16", "mod/mod-version.txt missing or != 16")
++
++    # ---- 30 分钟刷新口径 ----
++    mod_config = open(os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModConfig.java"),
++                      encoding="utf-8").read()
++    check("refresh.minutes\"), 30," in mod_config,
++          "ModConfig default refresh=30 min", "ModConfig default refresh not 30")
++    inject = open(os.path.join(ROOT, "scripts/mod/inject-config.sh"), encoding="utf-8").read()
++    check("REFRESH=30" in inject, "inject-config REFRESH=30", "inject-config REFRESH not 30")
++    cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
++    if os.path.exists(cfg):
++        check("refresh.minutes=30" in open(cfg, encoding="utf-8").read(),
++              "packaged config refresh.minutes=30", "packaged config refresh.minutes != 30")
++
++    # ---- mod.10 自建设置页源码/布局已删除 ----
++    for rel in ("mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsActivity.java",
++                "mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsClick.java",
++                "mod/res/layout/mod_settings.xml"):
++        check(not os.path.exists(os.path.join(ROOT, rel)),
++              "removed: %s" % os.path.basename(rel), "leftover file: " + rel)
++    stale_layout = os.path.join(ROOT, "reverse/apk-mod/res/layout/mod_settings.xml")
++    check(not os.path.exists(stale_layout),
++          "stale mod_settings.xml removed from apk-mod working copy",
++          "leftover stale layout: reverse/apk-mod/res/layout/mod_settings.xml")
++    mod_entry = open(os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModEntry.java"),
++                     encoding="utf-8").read()
++    check("openSettings" not in mod_entry and "ModSettingsActivity" not in mod_entry,
++          "ModEntry no openSettings/ModSettingsActivity reference",
++          "ModEntry still references openSettings")
++
++    # ---- 补丁：GalaxyStoreManager 恒 false ----
++    galaxy = os.path.join(
++        ROOT, "reverse/apk-mod/smali_classes2/com/samsung/android/weather/interworking/"
++              "store/galaxy/GalaxyStoreManager.smali")
++    gtext = open(galaxy, encoding="utf-8").read()
++    check("# [MOD] mod.16 force Galaxy Store unavailable" in gtext,
++          "GalaxyStoreManager mod.16 marker present",
++          "GalaxyStoreManager missing mod.16 marker")
++    gbody = gtext.split(".method public getAvailable()Z", 1)[-1].split(".end method", 1)[0]
++    check("getPackageInfo" not in gbody,
++          "getAvailable() body no PackageManager lookup",
++          "getAvailable() still calls getPackageInfo")
++    check("const/4 v0, 0x0" in gbody and "return v0" in gbody,
++          "getAvailable() returns false", "getAvailable() body not forced false")
++
++    # ---- 补丁：Insight provider 跳过 China 门禁 ----
++    provider = os.path.join(
++        ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/state/provider/"
++              "DetailInsightCardStateProvider.smali")
++    ptext = open(provider, encoding="utf-8").read()
++    check("# [MOD] mod.16 force insight card visible regardless of region" in ptext,
++          "Insight provider mod.16 marker present",
++          "Insight provider missing mod.16 marker")
++    check("const/4 v1, 0x0" in ptext,
++          "isChina() result overwritten to false",
++          "provider did not overwrite isChina() result")
++    check("Ljava/util/Collection;->isEmpty()Z" in ptext,
++          "provider keeps isEmpty() empty-data gate",
++          "provider isEmpty() gate removed")
++
++    # ---- 补丁：原生设置页 MOD_INFO 说明项 ----
++    settings_xml = os.path.join(ROOT, "reverse/apk-mod/res/xml/weather_settings_preference.xml")
++    xtext = open(settings_xml, encoding="utf-8").read()
++    check('android:key="MOD_INFO"' in xtext, "settings XML has MOD_INFO category",
++          "settings XML missing MOD_INFO category")
++    check(xtext.count("CustomPreference") >= 3,
++          "MOD_INFO carries 3 CustomPreference rows",
++          "MOD_INFO CustomPreference count < 3")
++    for ref in ("mod_info_refresh_title", "mod_info_version_title", "mod_info_about_title"):
++        check("@string/%s" % ref in xtext, "settings XML references %s" % ref,
++              "settings XML missing @string/%s" % ref)
++    for ref in ("mod_info_refresh_summary", "mod_settings_version", "mod_info_about_summary"):
++        check("@string/%s" % ref in xtext, "settings XML summary %s" % ref,
++              "settings XML missing summary @string/%s" % ref)
++
++    # ---- 资源：版本串 + 说明串（中英） ----
++    for locale in ("values", "values-zh-rCN"):
++        sp = os.path.join(ROOT, "reverse/apk-mod/res", locale, "mod_strings.xml")
++        stext = open(sp, encoding="utf-8").read()
++        check('mod_settings_version">1.1.30.60-mod.16<' in stext,
++              "%s mod_settings_version=1.1.30.60-mod.16" % locale,
++              "%s mod_settings_version wrong" % locale)
++        check("mod_info_about_summary" in stext, "%s about summary present" % locale,
++              "%s missing about summary" % locale)
++    zh = open(os.path.join(ROOT, "reverse/apk-mod/res/values-zh-rCN/mod_strings.xml"),
++              encoding="utf-8").read()
++    check("独立联网版：不依赖手机与蓝牙。" in zh,
++          "zh about summary full-width colon text", "zh about summary text mismatch")
++    check("每 30 分钟 · 手动" in zh, "zh refresh summary text", "zh refresh summary mismatch")
++
++    # ---- payload 实跑：双城各 1 条洞察 ----
++    for path in (os.path.join(ROOT, "work/out/wear-dto-jvm.json"),
++                 os.path.join(ROOT, "work/out/wear-dto-jvm-2c.json")):
++        if not os.path.exists(path):
++            check(False, "payload exists: %s" % os.path.basename(path),
++                  "payload missing: " + path)
++            continue
++        doc = json.load(open(path, encoding="utf-8"))
++        for wi, w in enumerate(doc.get("weathers", [])):
++            tag = "%s weather[%d]" % (os.path.basename(path), wi)
++            insights = w.get("insightContentDtos")
++            check(isinstance(insights, list) and len(insights) == 1,
++                  "%s insight count=1" % tag, "%s insight count=%r" % (tag, insights))
++            if not insights:
++                continue
++            ins = insights[0]
++            missing = [k for k in insight_keys if k not in ins]
++            check(not missing, "%s 13 keys present" % tag,
++                  "%s missing insight keys: %s" % (tag, missing))
++            check(ins.get("insightType") == 28 and ins.get("order") == 0,
++                  "%s insightType=28 order=0" % tag, "%s type/order wrong: %r" % (tag, ins))
++            check(ins.get("showDetail") is True and ins.get("showNotification") is False
++                  and ins.get("showWidget") is False and ins.get("showDefault") is False,
++                  "%s insight booleans correct" % tag, "%s booleans wrong: %r" % (tag, ins))
++            check(ins.get("additionalInfoJson") == "", "%s additionalInfoJson empty" % tag,
++                  "%s additionalInfoJson wrong" % tag)
++            for name in ("title", "content"):
++                v = ins.get(name)
++                check(isinstance(v, str) and v.strip() and re.search(r"[一-鿿]", v),
++                      "%s %s non-empty Chinese" % (tag, name),
++                      "%s %s invalid: %r" % (tag, name, v))
++                check(isinstance(v, str) and "\n" not in v and "\t" not in v,
++                      "%s %s no newline/tab" % (tag, name),
++                      "%s %s has whitespace" % (tag, name))
++
++    # ---- APK 资源 / dex 取证 ----
++    if not os.path.exists(apk):
++        print("SKIP: apk not built yet: %s" % apk)
++        return
++    res = subprocess.run([AAPT, "dump", "--values", "resources", apk],
++                         capture_output=True, text=True).stdout
++    check("mod_settings_version" in res and "1.1.30.60-mod.16" in res,
++          "APK resources contain mod_settings_version=1.1.30.60-mod.16",
++          "APK resources missing mod_settings_version/value")
++    check("mod_info_about_summary" in res, "APK resources contain about summary",
++          "APK resources missing mod_info_about_summary")
++    with zipfile.ZipFile(apk) as z:
++        if "classes4.dex" in z.namelist():
++            dex_bytes = z.read("classes4.dex")
++            check(b"insightContentDtos" in dex_bytes,
++                  "classes4.dex carries insightContentDtos literal",
++                  "classes4.dex missing insightContentDtos literal")
++            check(b"insightContentList" in dex_bytes,
++                  "classes4.dex carries insightContentList method",
++                  "classes4.dex missing insightContentList method")
++            check(b"ModSettingsActivity" not in dex_bytes and b"ModSettingsClick" not in dex_bytes,
++                  "classes4.dex has no mod.10 settings classes",
++                  "classes4.dex still contains ModSettings classes")
++
++
+ def main() -> int:
+     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
+     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
+@@ -672,6 +853,8 @@ def main() -> int:
+     mod14_checks()
+     print("== mod.15 life/air/alert ==")
+     mod15_checks()
++    print("== mod.16 insight + native settings ==")
++    mod16_checks(apk)
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")

@@ -7,7 +7,7 @@
 | 线 | 状态 | 交付物 | 备注 |
 | --- | --- | --- | --- |
 | 逆向线 | done | docs/logs/mod16-reverse.md | 分支 `feat/mod9-detail-standalone`；Insight schema/持久化/门禁 + 原生设置闪退根因与最小补丁方案；commit `checkpoint(reverse): mod.16 Insight 与原生设置契约`（HEAD 见 git log） |
-| 构建线 | pending | 代码/补丁/资源 + build/Weather-1.1.30.60-mod.16.apk + 门禁 | 依赖逆向交接 |
+| 构建线 | done | 代码/补丁/资源 + build/Weather-1.1.30.60-mod.16.apk + 门禁（256 PASS / 0 FAIL）；记录见 `docs/logs/mod16-build.md` | commit `checkpoint(build): mod.16 AI 洞察与原生设置页恢复` |
 | 测试线 | pending | docs/logs/mod16-test.md + deploy 记录 | APK/dex/resource 取证；真机清单 |
 | 验收线 | pending | docs/verify.md §13 + docs/logs/mod16-verify.md | 独立复核 |
 | 文档线 | pending | CHANGELOG/design/model/standalone/README/board | 汇总推送 |

@@ -17,6 +17,7 @@ MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 RECEIVER_CLASS = "com.samsung.android.watch.weather.mod.ModReceiver"
 ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.AddCityActivity"
+# [MOD] mod.16：mod.10 自建设置页已废止；旧版注入的 ModSettingsActivity 声明需幂等移除。
 SETTINGS_ACTIVITY_CLASS = "com.samsung.android.watch.weather.mod.ui.ModSettingsActivity"
 ACTION_REFRESH = "com.samsung.android.watch.weather.mod.ACTION_REFRESH"
 
@@ -33,8 +34,8 @@ RECEIVER_XML = """        <receiver android:name="%s" android:exported="false">
 ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather" android:windowSoftInputMode="adjustResize"/>
 """ % ACTIVITY_CLASS
 
-SETTINGS_ACTIVITY_XML = """        <activity android:name="%s" android:exported="false" android:theme="@style/Theme.Weather"/>
-""" % SETTINGS_ACTIVITY_CLASS
+SETTINGS_ACTIVITY_RE = re.compile(
+    r'\s*<activity android:name="' + re.escape(SETTINGS_ACTIVITY_CLASS) + r'"[^>]*/>\n')
 
 PERMISSIONS = [
     "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -67,19 +68,20 @@ def main() -> int:
         print("[ERROR] standalone meta-data not found", file=sys.stderr)
         return 1
 
+    # [MOD] mod.16：幂等移除 mod.10 遗留的 ModSettingsActivity 声明（自建设置页已废止）。
+    manifest, removed = SETTINGS_ACTIVITY_RE.subn("", manifest)
+
     if RECEIVER_CLASS not in manifest:
         manifest = manifest.replace("</application>", RECEIVER_XML + "    </application>")
 
     if ACTIVITY_CLASS not in manifest:
         manifest = manifest.replace("</application>", ACTIVITY_XML + "    </application>")
 
-    if SETTINGS_ACTIVITY_CLASS not in manifest:
-        manifest = manifest.replace("</application>", SETTINGS_ACTIVITY_XML + "    </application>")
-
     with open(MANIFEST, "w", encoding="utf-8") as f:
         f.write(manifest)
 
-    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity + ModSettingsActivity")
+    print("manifest patched: receiver + permissions + standalone=true + AddCityActivity"
+          + ("; ModSettingsActivity removed" if removed else ""))
     return 0
 
 

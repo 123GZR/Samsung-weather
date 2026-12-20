@@ -22,6 +22,7 @@ indexList 严格 schema 门禁（mod.14）。
 """
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -132,6 +133,78 @@ def check_alert(alert, where, errors):
         errors.append("%s: alert unexpected keys %s" % (where, sorted(extra)))
 
 
+# [MOD] mod.16：insightContentDtos 每条 13 键（WearInsightContentDtoJsonAdapter）。
+INSIGHT_SCHEMA = {
+    "insightType": ("int", False),
+    "order": ("int", False),
+    "showNotification": ("bool", False),
+    "showWidget": ("bool", False),
+    "showDetail": ("bool", False),
+    "showDefault": ("bool", False),
+    "title": ("str", False),
+    "content": ("str", False),
+    "shortContent": ("str", False),
+    "defaultContent": ("str", False),
+    "url": ("str", False),
+    "timeDescription": ("str", False),
+    "additionalInfoJson": ("str", False),
+}
+
+
+def has_chinese(v):
+    return isinstance(v, str) and re.search(r"[一-鿿]", v) is not None
+
+
+def check_insight(insight, where, errors):
+    if not isinstance(insight, dict):
+        errors.append("%s: insight element is %r, not object" % (where, type(insight).__name__))
+        return
+    for name, (kind, nullable) in INSIGHT_SCHEMA.items():
+        if name not in insight:
+            errors.append("%s: insight missing key '%s'" % (where, name))
+            continue
+        v = insight[name]
+        if v is None:
+            errors.append("%s: insight '%s' is null (adapter would throw)" % (where, name))
+            continue
+        if kind == "str" and not isinstance(v, str):
+            errors.append("%s: insight '%s' should be string, got %r"
+                          % (where, name, type(v).__name__))
+        elif kind == "int" and not is_int(v):
+            errors.append("%s: insight '%s' should be int, got %r"
+                          % (where, name, type(v).__name__))
+        elif kind == "bool" and not isinstance(v, bool):
+            errors.append("%s: insight '%s' should be bool, got %r"
+                          % (where, name, type(v).__name__))
+    extra = set(insight) - set(INSIGHT_SCHEMA)
+    if extra:
+        errors.append("%s: insight unexpected keys %s" % (where, sorted(extra)))
+
+    if insight.get("insightType") != 28:
+        errors.append("%s: insightType must be 28, got %r" % (where, insight.get("insightType")))
+    if insight.get("order") != 0:
+        errors.append("%s: order must be 0, got %r" % (where, insight.get("order")))
+    if insight.get("showDetail") is not True:
+        errors.append("%s: showDetail must be true" % where)
+    for name in ("showNotification", "showWidget", "showDefault"):
+        if insight.get(name) is not False:
+            errors.append("%s: %s must be false" % (where, name))
+    if insight.get("additionalInfoJson") != "":
+        errors.append("%s: additionalInfoJson must be \"\" (type 28)" % where)
+    for name in ("title", "content"):
+        v = insight.get(name)
+        if not isinstance(v, str) or not v.strip():
+            errors.append("%s: %s must be non-empty string" % (where, name))
+        elif not has_chinese(v):
+            errors.append("%s: %s must contain Chinese text" % (where, name))
+        if isinstance(v, str) and ("\n" in v or "\t" in v or "\r" in v):
+            errors.append("%s: %s contains newline/tab" % (where, name))
+    for name in ("shortContent", "defaultContent", "url", "timeDescription",
+                 "additionalInfoJson"):
+        if insight.get(name) is not None and insight.get(name) != "":
+            errors.append("%s: %s must be \"\" for type 28" % (where, name))
+
+
 def iter_null_paths(node, path=""):
     """列出 payload 中所有值为 JSON null 的路径。"""
     if isinstance(node, dict):
@@ -190,6 +263,21 @@ def check_payload(path, errors):
         else:
             for ai, alert in enumerate(alerts):
                 check_alert(alert, "%s weathers[%d](%s).alerts[%d]" % (base, wi, key, ai), errors)
+
+        # mod.16：insightContentDtos 每城市 1 条（至少非空），13 键齐全、类型正确、
+        # showDetail=true、insightType=28、title/content 非空含中文。
+        insights = w.get("insightContentDtos")
+        if insights is None:
+            errors.append("%s: weathers[%d](%s) missing insightContentDtos array" % (base, wi, key))
+        elif not isinstance(insights, list):
+            errors.append("%s: weathers[%d](%s) insightContentDtos not a list" % (base, wi, key))
+        elif len(insights) == 0:
+            errors.append("%s: weathers[%d](%s) insightContentDtos empty (expected 1 insight)"
+                          % (base, wi, key))
+        else:
+            for ii, insight in enumerate(insights):
+                check_insight(insight, "%s weathers[%d](%s).insightContentDtos[%d]"
+                              % (base, wi, key, ii), errors)
     # 整包 null 白名单：官方 schema 只有 settings / profile 可空（WearDtoJsonAdapter）
     allowed = ("settings", "profile")
     for path in iter_null_paths(doc):
@@ -213,7 +301,7 @@ def main() -> int:
         for e in errors[:40]:
             print("  - " + e)
         return 1
-    print("index schema ok (11 fields non-null, 14 current types, alerts 9 keys)")
+    print("index schema ok (11 fields non-null, 14 current types, alerts 9 keys, insights 13 keys)")
     return 0
 
 

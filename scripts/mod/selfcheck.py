@@ -23,7 +23,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
 AAPT = os.path.join(BUILD_TOOLS, "aapt")
 DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
 
-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.8.apk")
+DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.16.apk")
 DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
@@ -43,8 +43,6 @@ REQUIRED_CLASSES = [
     "com/samsung/android/watch/weather/mod/GpsHelper",
     "com/samsung/android/watch/weather/mod/ModEntry",
     "com/samsung/android/watch/weather/mod/ui/AddCityActivity",
-    "com/samsung/android/watch/weather/mod/ui/ModSettingsActivity",
-    "com/samsung/android/watch/weather/mod/ui/ModSettingsClick",
     "com/samsung/android/watch/weather/mod/ui/CityAdapter",
     "com/samsung/android/watch/weather/mod/ui/CityRow",
     "com/samsung/android/watch/weather/mod/ui/Ui",
@@ -102,8 +100,10 @@ def manifest_checks(manifest: str) -> None:
     check("com.samsung.android.watch.weather.mod.ui.AddCityActivity" in text,
           "AddCityActivity declared", "AddCityActivity missing in manifest")
 
-    check("com.samsung.android.watch.weather.mod.ui.ModSettingsActivity" in text,
-          "ModSettingsActivity declared", "ModSettingsActivity missing in manifest")
+    # [MOD] mod.16：mod.10 自建设置页已废止，manifest 不得再声明 ModSettingsActivity。
+    check("com.samsung.android.watch.weather.mod.ui.ModSettingsActivity" not in text,
+          "ModSettingsActivity removed from manifest",
+          "ModSettingsActivity still declared in manifest")
 
     for perm in ("android.permission.RECEIVE_BOOT_COMPLETED",
                  "android.permission.WAKE_LOCK"):
@@ -198,26 +198,30 @@ def ui_patch_checks() -> None:
         ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/fragment/"
          "DetailFragment$observeSideEffect$1$1.smali",
          "# [MOD] mod.9 open in-watch Settings in standalone"),
-        ("reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/viewholder/"
-         "BottomButtonsViewHolder.smali", "# [MOD] mod.10 open mod-owned settings page"),
     ]
     for rel, marker in checks:
         p = os.path.join(ROOT, rel)
         ok = os.path.exists(p) and marker in open(p, encoding="utf-8").read()
         check(ok, f"smali patch: {os.path.basename(rel)}", f"missing marker in {rel}")
 
-    # mod.10：底部设置按钮必须绑到 ModSettingsClick，不能再是官方 LC2/a 监听
-    bbv = os.path.join(ROOT, checks[-1][0])
+    # [MOD] mod.16：mod.10 入口已回滚——底部设置按钮恢复官方 LC2/a 监听，
+    # 不得再出现 ModSettingsClick 或 mod.10 marker。
+    bbv = os.path.join(
+        ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/adapter/"
+              "viewholder/BottomButtonsViewHolder.smali")
     text = open(bbv, encoding="utf-8").read()
     block = ""
     if "btnSettingsLayout" in text:
         block = text.split("btnSettingsLayout")[1].split("setOnClickListener")[0]
-    check("Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;" in block,
-          "settings button bound to ModSettingsClick",
-          "BottomButtonsViewHolder settings listener not rebound")
-    check("LC2/a" not in block,
-          "settings button no longer builds official LC2/a listener",
-          "BottomButtonsViewHolder still builds LC2/a for settings button")
+    check("LC2/a" in block,
+          "settings button restored to official LC2/a listener",
+          "BottomButtonsViewHolder settings listener not restored to LC2/a")
+    check("Lcom/samsung/android/watch/weather/mod/ui/ModSettingsClick;" not in block,
+          "settings button no longer references ModSettingsClick",
+          "BottomButtonsViewHolder still references ModSettingsClick")
+    check("# [MOD] mod.10" not in text,
+          "mod.10 marker removed from BottomButtonsViewHolder",
+          "mod.10 marker still present in BottomButtonsViewHolder")
 
     # mod.9：详情页 Nav$Setting 分支不得再引用 isStandAlone()
     p = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/"
@@ -647,6 +651,183 @@ def mod15_checks() -> None:
                       "%s alert[%d] mapping mismatch: %r" % (tag, ai, a))
 
 
+def mod16_checks(apk: str) -> None:
+    """mod.16 AI 洞察 + 原生设置恢复/说明项：源码、补丁、payload、APK 四层断言。"""
+    builder_path = os.path.join(
+        ROOT, "mod/src/com/samsung/android/watch/weather/mod/WearDtoBuilder.java")
+    builder = open(builder_path, encoding="utf-8").read()
+
+    # ---- 源码：洞察生成 ----
+    check("insightContentList(" in builder,
+          "builder has insightContentList()", "builder missing insightContentList()")
+    check('o.put("insightType", INSIGHT_TYPE_AI)' in builder
+          and "INSIGHT_TYPE_AI = 28" in builder,
+          "insightType=28 constant and write", "insightType=28 missing in builder")
+    insight_keys = ("insightType", "order", "showNotification", "showWidget", "showDetail",
+                    "showDefault", "title", "content", "shortContent", "defaultContent",
+                    "url", "timeDescription", "additionalInfoJson")
+    for key in insight_keys:
+        check(('o.put("%s"' % key) in builder,
+              "insight writes key %s" % key, "insight missing key %s" % key)
+    check('o.put("showDetail", true)' in builder,
+          "insight showDetail=true", "insight showDetail not true")
+    check('o.put("additionalInfoJson", "")' in builder,
+          "insight additionalInfoJson=\"\"", "insight additionalInfoJson not empty")
+
+    # ---- 版本单一来源 ----
+    version_txt = os.path.join(ROOT, "mod/mod-version.txt")
+    version_ok = os.path.exists(version_txt) \
+        and open(version_txt, encoding="utf-8").read().strip() == "16"
+    check(version_ok, "mod/mod-version.txt=16", "mod/mod-version.txt missing or != 16")
+
+    # ---- 30 分钟刷新口径 ----
+    mod_config = open(os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModConfig.java"),
+                      encoding="utf-8").read()
+    check("refresh.minutes\"), 30," in mod_config,
+          "ModConfig default refresh=30 min", "ModConfig default refresh not 30")
+    inject = open(os.path.join(ROOT, "scripts/mod/inject-config.sh"), encoding="utf-8").read()
+    check("REFRESH=30" in inject, "inject-config REFRESH=30", "inject-config REFRESH not 30")
+    cfg = os.path.join(ROOT, "reverse/apk-mod/assets/mod/config.properties")
+    if os.path.exists(cfg):
+        check("refresh.minutes=30" in open(cfg, encoding="utf-8").read(),
+              "packaged config refresh.minutes=30", "packaged config refresh.minutes != 30")
+
+    # ---- mod.10 自建设置页源码/布局已删除 ----
+    for rel in ("mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsActivity.java",
+                "mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsClick.java",
+                "mod/res/layout/mod_settings.xml"):
+        check(not os.path.exists(os.path.join(ROOT, rel)),
+              "removed: %s" % os.path.basename(rel), "leftover file: " + rel)
+    stale_layout = os.path.join(ROOT, "reverse/apk-mod/res/layout/mod_settings.xml")
+    check(not os.path.exists(stale_layout),
+          "stale mod_settings.xml removed from apk-mod working copy",
+          "leftover stale layout: reverse/apk-mod/res/layout/mod_settings.xml")
+    mod_entry = open(os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModEntry.java"),
+                     encoding="utf-8").read()
+    check("openSettings" not in mod_entry and "ModSettingsActivity" not in mod_entry,
+          "ModEntry no openSettings/ModSettingsActivity reference",
+          "ModEntry still references openSettings")
+
+    # ---- 补丁：GalaxyStoreManager 恒 false ----
+    galaxy = os.path.join(
+        ROOT, "reverse/apk-mod/smali_classes2/com/samsung/android/weather/interworking/"
+              "store/galaxy/GalaxyStoreManager.smali")
+    gtext = open(galaxy, encoding="utf-8").read()
+    check("# [MOD] mod.16 force Galaxy Store unavailable" in gtext,
+          "GalaxyStoreManager mod.16 marker present",
+          "GalaxyStoreManager missing mod.16 marker")
+    gbody = gtext.split(".method public getAvailable()Z", 1)[-1].split(".end method", 1)[0]
+    check("getPackageInfo" not in gbody,
+          "getAvailable() body no PackageManager lookup",
+          "getAvailable() still calls getPackageInfo")
+    check("const/4 v0, 0x0" in gbody and "return v0" in gbody,
+          "getAvailable() returns false", "getAvailable() body not forced false")
+
+    # ---- 补丁：Insight provider 跳过 China 门禁 ----
+    provider = os.path.join(
+        ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/detail/state/provider/"
+              "DetailInsightCardStateProvider.smali")
+    ptext = open(provider, encoding="utf-8").read()
+    check("# [MOD] mod.16 force insight card visible regardless of region" in ptext,
+          "Insight provider mod.16 marker present",
+          "Insight provider missing mod.16 marker")
+    check("const/4 v1, 0x0" in ptext,
+          "isChina() result overwritten to false",
+          "provider did not overwrite isChina() result")
+    check("Ljava/util/Collection;->isEmpty()Z" in ptext,
+          "provider keeps isEmpty() empty-data gate",
+          "provider isEmpty() gate removed")
+
+    # ---- 补丁：原生设置页 MOD_INFO 说明项 ----
+    settings_xml = os.path.join(ROOT, "reverse/apk-mod/res/xml/weather_settings_preference.xml")
+    xtext = open(settings_xml, encoding="utf-8").read()
+    check('android:key="MOD_INFO"' in xtext, "settings XML has MOD_INFO category",
+          "settings XML missing MOD_INFO category")
+    check(xtext.count("CustomPreference") >= 3,
+          "MOD_INFO carries 3 CustomPreference rows",
+          "MOD_INFO CustomPreference count < 3")
+    for ref in ("mod_info_refresh_title", "mod_info_version_title", "mod_info_about_title"):
+        check("@string/%s" % ref in xtext, "settings XML references %s" % ref,
+              "settings XML missing @string/%s" % ref)
+    for ref in ("mod_info_refresh_summary", "mod_settings_version", "mod_info_about_summary"):
+        check("@string/%s" % ref in xtext, "settings XML summary %s" % ref,
+              "settings XML missing summary @string/%s" % ref)
+
+    # ---- 资源：版本串 + 说明串（中英） ----
+    for locale in ("values", "values-zh-rCN"):
+        sp = os.path.join(ROOT, "reverse/apk-mod/res", locale, "mod_strings.xml")
+        stext = open(sp, encoding="utf-8").read()
+        check('mod_settings_version">1.1.30.60-mod.16<' in stext,
+              "%s mod_settings_version=1.1.30.60-mod.16" % locale,
+              "%s mod_settings_version wrong" % locale)
+        check("mod_info_about_summary" in stext, "%s about summary present" % locale,
+              "%s missing about summary" % locale)
+    zh = open(os.path.join(ROOT, "reverse/apk-mod/res/values-zh-rCN/mod_strings.xml"),
+              encoding="utf-8").read()
+    check("独立联网版：不依赖手机与蓝牙。" in zh,
+          "zh about summary full-width colon text", "zh about summary text mismatch")
+    check("每 30 分钟 · 手动" in zh, "zh refresh summary text", "zh refresh summary mismatch")
+
+    # ---- payload 实跑：双城各 1 条洞察 ----
+    for path in (os.path.join(ROOT, "work/out/wear-dto-jvm.json"),
+                 os.path.join(ROOT, "work/out/wear-dto-jvm-2c.json")):
+        if not os.path.exists(path):
+            check(False, "payload exists: %s" % os.path.basename(path),
+                  "payload missing: " + path)
+            continue
+        doc = json.load(open(path, encoding="utf-8"))
+        for wi, w in enumerate(doc.get("weathers", [])):
+            tag = "%s weather[%d]" % (os.path.basename(path), wi)
+            insights = w.get("insightContentDtos")
+            check(isinstance(insights, list) and len(insights) == 1,
+                  "%s insight count=1" % tag, "%s insight count=%r" % (tag, insights))
+            if not insights:
+                continue
+            ins = insights[0]
+            missing = [k for k in insight_keys if k not in ins]
+            check(not missing, "%s 13 keys present" % tag,
+                  "%s missing insight keys: %s" % (tag, missing))
+            check(ins.get("insightType") == 28 and ins.get("order") == 0,
+                  "%s insightType=28 order=0" % tag, "%s type/order wrong: %r" % (tag, ins))
+            check(ins.get("showDetail") is True and ins.get("showNotification") is False
+                  and ins.get("showWidget") is False and ins.get("showDefault") is False,
+                  "%s insight booleans correct" % tag, "%s booleans wrong: %r" % (tag, ins))
+            check(ins.get("additionalInfoJson") == "", "%s additionalInfoJson empty" % tag,
+                  "%s additionalInfoJson wrong" % tag)
+            for name in ("title", "content"):
+                v = ins.get(name)
+                check(isinstance(v, str) and v.strip() and re.search(r"[一-鿿]", v),
+                      "%s %s non-empty Chinese" % (tag, name),
+                      "%s %s invalid: %r" % (tag, name, v))
+                check(isinstance(v, str) and "\n" not in v and "\t" not in v,
+                      "%s %s no newline/tab" % (tag, name),
+                      "%s %s has whitespace" % (tag, name))
+
+    # ---- APK 资源 / dex 取证 ----
+    if not os.path.exists(apk):
+        print("SKIP: apk not built yet: %s" % apk)
+        return
+    res = subprocess.run([AAPT, "dump", "--values", "resources", apk],
+                         capture_output=True, text=True).stdout
+    check("mod_settings_version" in res and "1.1.30.60-mod.16" in res,
+          "APK resources contain mod_settings_version=1.1.30.60-mod.16",
+          "APK resources missing mod_settings_version/value")
+    check("mod_info_about_summary" in res, "APK resources contain about summary",
+          "APK resources missing mod_info_about_summary")
+    with zipfile.ZipFile(apk) as z:
+        if "classes4.dex" in z.namelist():
+            dex_bytes = z.read("classes4.dex")
+            check(b"insightContentDtos" in dex_bytes,
+                  "classes4.dex carries insightContentDtos literal",
+                  "classes4.dex missing insightContentDtos literal")
+            check(b"insightContentList" in dex_bytes,
+                  "classes4.dex carries insightContentList method",
+                  "classes4.dex missing insightContentList method")
+            check(b"ModSettingsActivity" not in dex_bytes and b"ModSettingsClick" not in dex_bytes,
+                  "classes4.dex has no mod.10 settings classes",
+                  "classes4.dex still contains ModSettings classes")
+
+
 def main() -> int:
     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
@@ -672,6 +853,8 @@ def main() -> int:
     mod14_checks()
     print("== mod.15 life/air/alert ==")
     mod15_checks()
+    print("== mod.16 insight + native settings ==")
+    mod16_checks(apk)
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

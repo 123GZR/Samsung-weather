@@ -55,16 +55,23 @@ def main() -> int:
     # 13/14/55/56/57 五条，故 indexList[*].<IndexJsonAdapter 字段> 属于“预期新增”，不算回归。
     INDEX_FIELDS = {"type", "category", "level", "levelText", "value", "priority",
                     "webUrl", "unit", "unitType", "extra", "description"}
+    # mod.16：样例 insightContentDtos 为空数组；我们补 1 条 28 型洞察，13 个字段属预期新增。
+    INSIGHT_FIELDS = {"insightType", "order", "showNotification", "showWidget", "showDetail",
+                      "showDefault", "title", "content", "shortContent", "defaultContent",
+                      "url", "timeDescription", "additionalInfoJson"}
     allowed, extra = [], []
     for path in extra:
         parts = path.split(".")
         if (len(parts) >= 4 and parts[-4] == "indexList"
                 and parts[-1] in INDEX_FIELDS):
             allowed.append(path)
+        elif (len(parts) >= 2 and parts[-2] == "insightContentDtos"
+              and parts[-1] in INSIGHT_FIELDS):
+            allowed.append(path)
         else:
             extra.append(path)
     if allowed:
-        print(f"allowed new keys (mod.12 indexList): {len(allowed)}")
+        print(f"allowed new keys (indexList/insightContentDtos): {len(allowed)}")
 
     print(f"sample keys: {len(sample_keys)}, generated keys: {len(gen_keys)}")
     if missing:

@@ -718,6 +718,221 @@ public final class WearDtoBuilder {
         }
     }
 
+    // ---- [MOD] mod.16：AI 洞察（insightType=28）离线确定性文案 ----
+    //
+    // 契约（docs/logs/mod16-reverse.md §2.1/§2.4）：
+    //   - insightContentDtos 挂在每个 WearWeatherDto（weather JSON）上，不在 WearDto 顶层；
+    //   - 13 键：2 int（insightType/order）、4 boolean（showNotification/showWidget/
+    //     showDetail/showDefault）、7 String（title/content/shortContent/defaultContent/
+    //     url/timeDescription/additionalInfoJson）；String 缺省给 ""，严禁 JSONObject.NULL；
+    //   - showDetail=true 才会在详情页卡片出现；28 型 additionalInfoJson 固定 ""。
+    private static final int INSIGHT_TYPE_AI = 28;
+
+    /**
+     * 每个城市生成 1 条 28 型洞察；仅当 now 与 day0 都完全缺失时返回空数组（alerts 为空）。
+     * 文案按 §2.4.3 优先级：预警 → 雨雪雷 → UV → 空气 → 温差 → 大风 → 兜底。
+     */
+    private static JSONArray insightContentList(JSONObject now, JSONObject day0,
+                                                JSONObject air, JSONObject alert) throws Exception {
+        JSONArray out = new JSONArray();
+        int alertCount = 0;
+        if (alert != null) {
+            JSONArray alerts = alert.optJSONArray("alerts");
+            if (alerts != null) {
+                alertCount = alerts.length();
+            }
+        }
+        // 仅当 now 与 day0 都完全缺失且无预警时不生成该条；有预警仍出「天气提醒」。
+        if (now == null && day0 == null && alertCount == 0) {
+            return out;
+        }
+        JSONObject insight = aiInsight(now, day0, air, alert);
+        if (insight != null) {
+            out.put(insight);
+        }
+        return out;
+    }
+
+    /** 组装单条洞察；文案全空兜底都失败时返回 null（不写空串条目）。 */
+    private static JSONObject aiInsight(JSONObject now, JSONObject day0,
+                                       JSONObject air, JSONObject alert) throws Exception {
+        int alertCount = 0;
+        if (alert != null) {
+            JSONArray alerts = alert.optJSONArray("alerts");
+            if (alerts != null) {
+                alertCount = alerts.length();
+            }
+        }
+
+        String nowText = s(now, "text");
+        String dayText = s(day0, "textDay");
+        String text = !nowText.isEmpty() ? nowText : dayText;
+        String temp = s(now, "temp");
+        String feelsLike = s(now, "feelsLike");
+        String windDir = s(now, "windDir");
+        Float windSpeed = fOrNull(now, "windSpeed");
+        int windScale = i(now, "windScale", 0);
+        Float tmax = fOrNull(day0, "tempMax");
+        Float tmin = fOrNull(day0, "tempMin");
+        Float uv = fOrNull(day0, "uvIndex");
+        JSONObject mee = air == null ? null : findByCode(air.optJSONArray("indexes"), "cn-mee");
+        Float aqi = mee == null ? null : fOrNull(mee, "aqi");
+        String category = mee == null ? "" : s(mee, "category");
+        String effect = mee == null ? "" : healthEffect(mee);
+
+        String title;
+        String content;
+
+        if (alertCount > 0) {
+            // 1. 预警优先
+            title = "天气提醒";
+            content = "当前有 " + alertCount + " 条预警，请留意天气变化。";
+        } else if (containsAny(text, "雨", "雪", "雷")) {
+            // 2. 雨 / 雪 / 雷
+            title = "出行留意";
+            StringBuilder sb = new StringBuilder();
+            appendClause(sb, text);
+            appendClause(sb, windClause(windDir, windSpeed));
+            sb.append("出门记得带好雨具。");
+            content = sb.toString();
+        } else if (uv != null && uv >= 6f) {
+            // 3. 紫外线强
+            title = "紫外线强";
+            content = "今日紫外线较强（" + num(uv) + "），外出注意防晒。";
+        } else if (aqi != null && (aqi >= 100f
+                || (!category.isEmpty() && !category.equals("优") && !category.equals("良")))) {
+            // 4. 空气质量差
+            title = "空气质量";
+            StringBuilder sb = new StringBuilder();
+            sb.append("当前空气");
+            appendClause(sb, category);
+            sb.append("（AQI ").append(num(aqi)).append("）");
+            if (!effect.isEmpty()) {
+                sb.append("，").append(truncate(effect, 24));
+            }
+            sb.append("。");
+            content = sb.toString();
+        } else if (tmax != null && tmin != null && tmax - tmin >= 10f) {
+            // 5. 昼夜温差大
+            title = "温差提醒";
+            content = "今日 " + num(tmin) + "~" + num(tmax) + "℃，昼夜温差较大，注意增减衣物。";
+        } else if ((windSpeed != null && windSpeed >= 20f) || windScale >= 5) {
+            // 6. 大风
+            title = "风力提醒";
+            String wind = windClause(windDir, windSpeed);
+            content = (wind.isEmpty() ? "风力较大" : wind + "，风力较大") + "，请注意防风。";
+        } else {
+            // 7. 兜底：观测要素逐句安全回落，全缺用平稳文案
+            title = "今日天气";
+            StringBuilder sb = new StringBuilder();
+            boolean any = false;
+            if (!text.isEmpty()) {
+                sb.append(text);
+                any = true;
+            }
+            if (!temp.isEmpty()) {
+                sb.append(any ? "，" : "").append(temp).append("℃");
+                any = true;
+            }
+            if (!feelsLike.isEmpty()) {
+                sb.append(any ? "，" : "").append("体感 ").append(feelsLike).append("℃");
+                any = true;
+            }
+            String wind = windClause(windDir, windSpeed);
+            if (!wind.isEmpty()) {
+                sb.append(any ? "，" : "").append(wind);
+                any = true;
+            }
+            if (!any) {
+                content = "天气平稳，出行前请留意最新预报。";
+            } else {
+                sb.append("。");
+                content = sb.toString();
+            }
+        }
+
+        title = clean(title);
+        content = clean(content);
+        if (title.isEmpty() || content.isEmpty()) {
+            return null;
+        }
+
+        JSONObject o = new JSONObject();
+        o.put("insightType", INSIGHT_TYPE_AI);
+        o.put("order", 0);
+        o.put("showNotification", false);
+        o.put("showWidget", false);
+        o.put("showDetail", true);
+        o.put("showDefault", false);
+        o.put("title", title);
+        o.put("content", content);
+        o.put("shortContent", "");
+        o.put("defaultContent", "");
+        o.put("url", "");
+        o.put("timeDescription", "");
+        o.put("additionalInfoJson", "");
+        return o;
+    }
+
+    /** 文本是否包含任一关键词（空串返回 false）。 */
+    private static boolean containsAny(String text, String... keys) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        for (String k : keys) {
+            if (text.contains(k)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 风分句：「东南风 11」；缺风向/风速返回 ""。 */
+    private static String windClause(String windDir, Float windSpeed) {
+        if (windDir == null || windDir.isEmpty()) {
+            return "";
+        }
+        if (windSpeed == null) {
+            return windDir;
+        }
+        return windDir + " " + num(windSpeed);
+    }
+
+    /** 数值分句：整数化展示，避免「23.0℃」。 */
+    private static String num(Float v) {
+        if (v == null) {
+            return "";
+        }
+        return String.valueOf(Math.round(v));
+    }
+
+    /** 追加分句：非空且 sb 非空时先补逗号。 */
+    private static void appendClause(StringBuilder sb, String clause) {
+        if (clause == null || clause.isEmpty()) {
+            return;
+        }
+        if (sb.length() > 0) {
+            sb.append("，");
+        }
+        sb.append(clause);
+    }
+
+    /** 截断长文案（按字符数，省略号收尾）。 */
+    private static String truncate(String s, int max) {
+        if (s == null) {
+            return "";
+        }
+        return s.length() <= max ? s : s.substring(0, max) + "…";
+    }
+
+    /** 清掉换行/制表/首尾空白；不允许出现未替换占位符。 */
+    private static String clean(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("\n", "").replace("\r", "").replace("\t", "").trim();
+    }
+
     /** 把 src 数组的全部元素追加到 dst（保持 solar→life→air 顺序）。 */
     private static void appendAll(JSONArray dst, JSONArray src) throws Exception {
         if (src == null) {
@@ -911,7 +1126,8 @@ public final class WearDtoBuilder {
         weather.put("providerName", "TWC");
         weather.put("hourlyObservations", hourlyObs);
         weather.put("dailyObservations", dailyObs);
-        weather.put("insightContentDtos", new JSONArray());
+        // [MOD] mod.16：28 型 AI 洞察，挂在每个 weather 对象上（逆向 §2.1）。
+        weather.put("insightContentDtos", insightContentList(now, day0, air, alert));
         // [MOD] mod.15：预警来自 v1 weatheralert；缺失/空结果写 []，每条 9 键非空。
         weather.put("alerts", alertList(alert));
         JSONObject forecastChange = new JSONObject();

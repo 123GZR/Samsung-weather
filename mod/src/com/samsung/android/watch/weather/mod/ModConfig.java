@@ -42,7 +42,8 @@ public final class ModConfig {
 
         String host = defaulted(p.getProperty("qweather.host"), "devapi.qweather.com", "qweather.host");
         String key = defaulted(p.getProperty("qweather.key"), "", "qweather.key");
-        long refresh = parsedLong(p.getProperty("refresh.minutes"), 60, "refresh.minutes");
+        // [MOD] mod.16：默认刷新间隔 30 分钟（与设置页「每 30 分钟 · 手动」文案对齐）。
+        long refresh = parsedLong(p.getProperty("refresh.minutes"), 30, "refresh.minutes");
 
         if (!loaded) {
             Log.d(TAG, "using defaults: host=" + host + " refresh=" + refresh + "min");

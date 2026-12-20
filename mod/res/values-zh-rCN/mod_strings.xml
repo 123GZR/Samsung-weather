@@ -10,4 +10,10 @@
     <string name="mod_delete_failed">删除失败，请重试。</string>
     <string name="mod_delete_city_message">确定删除“%1$s”吗？</string>
     <string name="mod_search_failed">搜索失败，请检查网络后重试。</string>
+    <!-- [MOD] mod.16：原生设置页说明项；mod_settings_version 由补丁脚本按 mod/mod-version.txt 生成 -->
+    <string name="mod_info_refresh_title">刷新方式</string>
+    <string name="mod_info_refresh_summary">每 30 分钟 · 手动</string>
+    <string name="mod_info_version_title">版本</string>
+    <string name="mod_info_about_title">说明</string>
+    <string name="mod_info_about_summary">独立联网版：不依赖手机与蓝牙。</string>
 </resources>

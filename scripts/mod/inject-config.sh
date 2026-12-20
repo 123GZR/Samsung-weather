@@ -12,7 +12,7 @@ mkdir -p "$ASSETS"
 
 HOST=devapi.qweather.com
 KEY=""
-REFRESH=60
+REFRESH=30
 
 if [[ -f "$LOCAL" ]]; then
   while IFS='=' read -r k v || [[ -n "${k:-}" ]]; do
