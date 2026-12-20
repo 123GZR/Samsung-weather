@@ -349,3 +349,104 @@ ModReceiver.onReceive → goAsync() 子线程（不拉起 Service；targetSdk 36
 ### 12.6 验证边界
 
 离线/静态 PASS：selfcheck 全 PASS、schema 1 城 14 条/2 城 28 条、图标 59/59、独立契约 1266 checks、JVM 边界 79 checks、dex 相对 mod.14 仅 `classes4.dex` 变化。**未启动 VM/adb、未连真机**；卡片实际渲染、16 方位中间码图标、预警时间本地化、PM 等级边界、空气失败空态与表圈交互待真机按 `docs/deploy.md` mod.15 节与 `docs/logs/mod15-test.md` §7–§8 取证。观察项 OBS-MOD15-01/02/03 见 `docs/verify.md` §12。
+
+## 13. mod.16：AI 洞察卡片与原生设置页恢复（2026-12-20 逆向，12-21 构建/验收）
+
+> 证据基线：`docs/logs/mod16-reverse.md`（契约/根因/补丁锚点）、`mod16-build.md`、`mod16-test.md`、`mod16-verify.md`；验收矩阵 `docs/verify.md` §13，部署清单 `docs/deploy.md` mod.16 节。
+
+### 13.1 洞察数据流
+
+```
+WearDtoBuilder.insightContentList(now, day0, air, alert)
+  → WearWeatherDto.insightContentDtos（List<WearInsightContentDto>，挂在每个城市对象上，非 WearDto 顶层）
+  → WearConverterKt.toInsightContent / toCard（DTO → domain InsightContent/Card）
+  → Weather.insightContent
+  → WeatherToDbExtKt.toInsightEntity（14 列 InsightContentEntity，key=locationKey）
+  → DbToWeatherExtKt.toInsightContent（Room → domain，按 order 升序）
+  → DetailInsightCardStateProvider.invoke（过滤 showDetail=true、!isExpired；28 型走 toAIInsight）
+  → InsightViewHolder（title/content 直接 setText）
+```
+
+- 回读保全：title/content/shortContent/defaultContent/url/timeDescription 与 4 个布尔位、`order/insightType` 全列落库并回读；实体按 `key=locationKey` 查询，多城市互不串条。
+- 28 型附加信息：`getParseClass(28)` 命中 `default → EmptyAdditionalInfo.class`；`additionalInfoJson=""` 双向安全，落库不解析附加 JSON。
+
+### 13.2 13 字段 schema 与约束
+
+| # | JSON key | 类型 | 合成默认值 | 约束 |
+| --- | --- | --- | --- | --- |
+| 1 | `insightType` | int | `0` | 本版固定 `28`；决定 additionalInfo 解析类 |
+| 2 | `order` | int | `0` | 本版 `0`；回读按它升序 |
+| 3 | `showNotification` | boolean | `false` | 本版 `false` |
+| 4 | `showWidget` | boolean | `false` | 本版 `false` |
+| 5 | `showDetail` | boolean | `false` | **必须 `true`**，否则详情页过滤掉 |
+| 6 | `showDefault` | boolean | `false` | 本版 `false` |
+| 7 | `title` | String | `""` | 非空非空白、含中文；≤10 汉字 |
+| 8 | `content` | String | `""` | 非空、1–2 句；≤50 字；不复述 title |
+| 9 | `shortContent` | String | `""` | 本版 `""` |
+| 10 | `defaultContent` | String | `""` | 本版 `""` |
+| 11 | `url` | String | `""` | 28 型忽略（`Uri.EMPTY`），本版 `""` |
+| 12 | `timeDescription` | String | `""` | 本版 `""` |
+| 13 | `additionalInfoJson` | String | `""` | 28 型固定 `""`，不塞附加 JSON |
+
+- 显式 JSON `null` 逐字段抛 `JsonDataException`；缺省字段可省略走默认值。禁止 `\n/\t/\r`、纯空格与未替换占位符 `%1$s`。
+
+### 13.3 7 分支确定性模板（优先级命中即停，最多 1 条）
+
+| 优先级 | 条件 | title | content 模板 |
+| --- | --- | --- | --- |
+| 1 | 预警条数 > 0 | 天气提醒 | 当前有 {n} 条预警，请留意天气变化。 |
+| 2 | now/day 文本含 雨/雪/雷 | 出行留意 | {text}，{windDir} {windSpeed}，出门记得带好雨具。 |
+| 3 | `uvIndex ≥ 6` | 紫外线强 | 今日紫外线较强（{uvIndex}），外出注意防晒。 |
+| 4 | `aqi ≥ 100` 或 category 非 优/良 | 空气质量 | 当前空气 {category}（AQI {aqi}），{health.effect}。 |
+| 5 | `tempMax−tempMin ≥ 10` | 温差提醒 | 今日 {tempMin}~{tempMax}℃，昼夜温差较大，注意增减衣物。 |
+| 6 | `windSpeed ≥ 20` 或 `windScale ≥ 5` | 风力提醒 | {windDir} {windSpeed}，风力较大，请注意防风。 |
+| 7 | 兜底 | 今日天气 | {text}，{temp}℃，体感 {feelsLike}℃，{windDir} {windSpeed}。 |
+
+- 数据源：now（temp/feelsLike/text/windDir/windSpeed/humidity/vis）、7d `daily[0]`（tempMax/tempMin/textDay/uvIndex/precip）、air cn-mee（aqi/category/health.effect）、alert 条数。仅当 now 与 day0 全缺且 alerts 为空时不生成（`insightContentDtos=[]`）；空对象非 null 走兜底平稳文案。模板为离线确定性中文规则，不调用 AI 联网服务。
+
+### 13.4 展示门禁补丁
+
+- 原 provider.invoke 两道门禁：`insightContent.isEmpty()` → Gone；`weatherRegion.isChina()` → Gone（CN profile 整体隐藏）。
+- mod.16 补丁（`DetailInsightCardStateProvider.smali`）：`isChina()` 调用后把结果覆盖为 `const/4 v1, 0x0`，绕过区域门禁；**保留 `isEmpty()` 空数据门禁**（无洞察数据仍隐藏空卡片）。条目 `showDetail=true` 过滤、`isExpired` 判定保留原样（28 型恒 false，不随时间过期）。
+- 备选未采用：全局 `WeatherRegionProvider.isChina()` 恒 false（会污染 AQI 分类、文案、standalone 判定等副作用面）。
+
+### 13.5 原生设置链路、闪退根因与补丁
+
+**根因链（真机）**：
+
+```
+SettingsPrefFragment.onCreate → getAppUpdateState()
+  → SettingsViewModel.getAppUpdateState()
+  → GetAppUpdateState.invoke(0) → invoke$6 闸门: GalaxyStoreManager.getAvailable()
+      真机 Galaxy Store 存在 → true → fetch()
+        → GalaxyStoreRemoteDataSource → GetOAId 绑定 deviceidservice / 远端 XML
+          重签名/受限环境抛 SecurityException/NullPointerException 等非白名单 Throwable
+  → invoke$7 仅白名单 NotSupport/NoNetwork/UnknownNetwork/ResponseParse/HttpNetwork，其余 throw th 上抛
+  → lifecycleScope 协程未捕获 → FATAL
+```
+
+- 模拟器不复现：无三星框架，`getAvailable()=false` → `NotSupport` 被白名单捕获 → 状态 0，不进远端链。
+- **补丁**：`GalaxyStoreManager.getAvailable()Z` 恒 false（方法体仅 `const/4 v0,0x0; return v0`），闸门恒走 `NotSupport` 捕获路径；单点改动，不碰协程/远端/账号链。`goToStore` 复用同一方法但本 mod 无跳商店入口，无附带副作用。
+
+### 13.6 入口回滚与残留清理
+
+- `BottomButtonsViewHolder`：mod.10 的 `ModSettingsClick` 监听整段恢复官方 `LC2/a(holder, I=1)`（整段对拷原始 smali，不手敲混淆类名）。
+- 保留 mod.9 `Nav$Setting` force-standalone 补丁（`const/4 p1,0x1` → `actionDetailToSettings()`），直达官方 `SettingsFragment`，不弹手机蓝牙提示。
+- 清理：`ModSettingsActivity`/`ModSettingsClick` 源码类、`mod_settings.xml` 布局、manifest 活动声明、`ModEntry.openSettings` 引用与对应脚本注入分支；全 dex 与 manifest 扫描 `ModSettings` 计数为 0。
+
+### 13.7 设置页 3 条说明项、版本单一来源与刷新口径
+
+- XML：`weather_settings_preference.xml` 在 `PRIVACY` 之后、末尾空 Category 之前插入 `MOD_INFO` Category，3 条 `CustomPreference`（`persistent=false`、`seslwIsResizeEnabled=true`、无业务 key、保持可聚焦以兼容表圈导航）：
+
+| 标题 | 摘要（中文 / 英文 fallback） |
+| --- | --- |
+| 刷新方式 | 每 30 分钟 · 手动 / Every 30 minutes · Manual |
+| 版本 | `1.1.30.60-mod.16`（中英同值） |
+| 说明 | 独立联网版：不依赖手机与蓝牙。 / Standalone online mode: no phone or Bluetooth required. |
+
+- 版本单一来源：`mod/mod-version.txt`（单行整数 `16`）→ `patch-mod16.py` 格式化为 `1.1.30.60-mod.%d`，对两个 locale 资源做正则 upsert；下一版本只改该文件并重跑补丁脚本。
+- 刷新间隔：`ModConfig` 默认、`inject-config.sh REFRESH`、`local.properties`、注入产物 `config.properties` 四处统一为 30 分钟，与设置页文案一致。
+
+### 13.8 验证边界
+
+离线/静态 PASS：selfcheck 255 PASS/0 FAIL、schema 14/28 index + 9 alert + 13 insight、图标 59/59、keys 0 missing/extra、JVM 边界 harness 35 项 0 失败。**未启动 VM/adb、未连真机**；R-1（`supportInsightCard` 规则位二次拦截）、R-2（家长同意远端条件触发）、R-4（三星框架路径仅真机可复现）、R-7（30 分钟功耗）及表圈焦点/布局、无预警城市分支文案回退待真机按 `docs/logs/mod16-test.md` §7–§8 取证；观察项 OBS-MOD16-01/02/03 见 `docs/verify.md` §13。

@@ -109,6 +109,8 @@ python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.9.apk reverse/apk-m
 
 ## 6. mod.10：设置入口改接自有设置页（真机闪退后的收口）
 
+> **历史记录（已被 mod.16 取代）**：本节记录 mod.10 在闪退根因未定位时，把设置入口临时改接到自有 `ModSettingsActivity` 的过渡方案；mod.16 已定位真机闪退根因（Galaxy Store 更新检查链）并修好官方设置页，自有设置页方案整体废止、入口回滚官方监听器。旧节保留以追溯决策过程，当前行为以 §7 为准。
+
 ### 6.1 问题（真机反馈，2026-12-13）
 - 用户装 `Weather-1.1.30.60-mod.9.apk`（SHA `55fff3b8…df5f`）：详情页底部「设置」**不再弹蓝牙提示**（mod.9 生效），但**点击后立即闪退**。
 - 静态排查结论：`settings` 包（`SettingsFragment` → `SettingsPrefFragment` → `SettingsViewModel`）**没有任何** `isStandAlone()` / `getMode()` 分支；导航 `action_detail_to_settings → @id/settings` 目标是 `com.samsung.android.watch.app.setting.settings.fragment.SettingsFragment`，`onCreate` 里直接 `new SettingsPrefFragment()`、`onViewCreated` 调 `FragmentTransitionHelper.setTransitionOnViewCreated`。因此崩溃不是 mode 分支差异，而更像真机环境差异（已配对手机 / 三星账号 / Galaxy Store / 重签名后替换系统应用）。
@@ -143,3 +145,93 @@ adb shell dumpsys dropbox --print data_app_crash > watch-dropbox.txt
 ```
 - 需要的是 `watch-crash.txt` 里**最新一条** `FATAL EXCEPTION: main` 起的整段，包含 `Process: com.samsung.android.watch.weather`、`Caused by:` 与 `at ...` 行；`watch-dropbox.txt` 末尾同一条作为对照（真机常因 crash buffer 被清而只剩 dropbox）。
 - 若 `adb connect` 报 `failed to connect`：确认手表与电脑同一 Wi-Fi、无线调试开关保持打开、端口用无线调试页当前显示的那个（每次开关注册会变）。
+
+## 7. mod.16：恢复官方 SettingsFragment 与真机闪退根因修复
+
+> 证据基线：`docs/logs/mod16-reverse.md` §3、`docs/logs/mod16-build.md` §2–4、`docs/logs/mod16-test.md` §3–4、`docs/logs/mod16-verify.md` §4；验收矩阵 `docs/verify.md` §13，部署清单 `docs/deploy.md` mod.16 节。本节取代 §6 的自有设置页过渡方案（§6 保留为历史记录）。
+
+### 7.1 闪退根因证据链（含文件行号）
+
+打开原生设置页即触发更新检查，链路如下（Java 行号以 `reverse/jadx/sources/...`，smali 行号以 `reverse/apk-mod/smali*` 为准）：
+
+```
+SettingsPrefFragment.onCreate
+  └─ intent.getAppUpdateState()                        SettingsPrefFragment.smali:557
+       → SettingsSideEffect.GetUpdateState
+  SettingsViewModel.getAppUpdateState(d)                SettingsViewModel.java:342-356
+  └─ GetAppUpdateState.invoke(0)                        GetAppUpdateState.java:333-336
+       invoke$6 闸门: appStoreManager.getAvailable()    GetAppUpdateState$invoke$6.smali:169-173
+         false → :cond_1 抛 NotSupport                  :207-209
+         true  → checkNetwork / fetch()
+  GalaxyStoreRemoteDataSource.fetch()                   GalaxyStoreRemoteDataSource.java:98-100
+  └─ GetOAId（=GetGalaxyExtukId）绑定                   GalaxyStoreRemoteDataSource.java:28,80
+       com.samsung.android.deviceidservice.DeviceIdService
+                                                     GetOAId.java:28-29,111-153
+       getOAID/getAAID/getVAID binder transact          :183-370
+  invoke$7 异常白名单映射                               GetAppUpdateState.java:282-290
+       NotSupport→0；NoNetworkException→5；UnknownNetwork/ResponseParse/HttpNetwork→4
+       其余任何 Throwable：throw th 原样上抛           :287-288
+  → lifecycleScope 协程未捕获 → FATAL
+```
+
+- **真机为何崩**：装有 Galaxy Store → `getAvailable()=true` → 过闸门进 `fetch()`；重签名/受限环境下 binder 或远端 XML 抛 `SecurityException`/`NullPointerException` 等非白名单异常，`invoke$7` 不捕获、原样上抛。
+- **模拟器为何不复现**：镜像无三星框架（`com.sec.android.app.samsungapps` 不存在），`GalaxyStoreManager` 仅捕 `NameNotFoundException` 返回 false（`GalaxyStoreManager.java:35-40`；smali `:122-162`）→ `NotSupport` 被白名单捕获 → 状态 0，不进远端链。故该路径在模拟器/无框架镜像内天然 false，补丁效果只能真机或带三星框架镜像复测（R-4）。
+
+### 7.2 GalaxyStoreManager 补丁
+
+- 文件：`smali_classes2/.../interworking/store/galaxy/GalaxyStoreManager.smali`，方法 `getAvailable()Z`（原 `:119-165`）。
+- 整段替换为：`.locals 1` + marker `# [MOD] mod.16 force Galaxy Store unavailable: skip update-check remote/deviceidservice chain on real device` + `const/4 v0, 0x0` + `return v0`。
+- 效果：闸门恒走 `NotSupport` 白名单捕获路径，不再进入 `fetch()/GetOAId/deviceidservice` 链；单点改动，不碰协程/远端/账号链。`goToStore` 复用同一方法但本 mod 无跳商店入口，无附带副作用。
+- 等价备选（未采用）：在 `invoke$6.smali:169-173` 把 `getAvailable()` 结果恒置 0；因 `getAvailable()` 被 `goToStore` 复用，改 manager 单点更干净。
+
+### 7.3 入口回滚（保留 mod.9 直达补丁）
+
+- `BottomButtonsViewHolder.smali`：mod.10 换绑的 `ModSettingsClick` 监听段（mod.10 现状 `:129-137`）整段恢复官方内部类 `LC2/a`：`new-instance p2, LC2/a;` → `const/4 v0, 0x1` → `invoke-direct {p2, p0, v0}, LC2/a;-><init>(BottomButtonsViewHolder;I)V`（与原始 `reverse/apk/.../BottomButtonsViewHolder.smali:131-135` 一致，整段对拷原始 smali，不手敲混淆类名）。
+- **保留** mod.9 `Nav$Setting` force-standalone 补丁：`DetailFragment$observeSideEffect$1$1.smali:564-567` `const/4 p1, 0x1`（marker `# [MOD] mod.9 open in-watch Settings in standalone: skip isStandAlone()/phone message`）→ `actionDetailToSettings()`（`:601-607`）直达官方 `SettingsFragment`；手表侧不弹手机蓝牙提示。该补丁不随本轮回滚。
+
+### 7.4 清理清单
+
+| 项 | 位置 | 处理 |
+| --- | --- | --- |
+| mod 源码类 | `mod/src/com/samsung/android/watch/weather/mod/ui/ModSettingsActivity.java`、`ModSettingsClick.java` | 删除 |
+| 自建设置页布局 | `mod/res/layout/mod_settings.xml` | 删除；APK 解包 `find res -name mod_settings.xml` 无结果 |
+| Manifest 活动声明 | `reverse/apk-mod/AndroidManifest.xml:332` `ModSettingsActivity`；`patch-manifest.py:20,36-37,76-77` 注入分支 | 移除 `<activity>` 行；脚本删除常量与注入分支，幂等清理已存在声明 |
+| 点击监听替换 | `patch-settings-ui.py:46-59`（mod.10 marker） | 回滚为官方 `LC2/a(p0,1)`；已是官方则 skip |
+| `ModEntry` 引用 | `ModEntry.java` `openSettings` 与 `ModSettingsActivity` import | 删除 |
+| 自检断言 | `selfcheck.py` mod.10 自建页断言 | 废弃，改为验证已回滚/已移除 |
+
+全 dex 扫描 `ModSettingsActivity`/`ModSettingsClick` 符号计数为 0；manifest 解码 XML 中 `ModSettings` 计数为 0。
+
+### 7.5 设置页 3 条说明项（XML / 资源 / 版本来源 / 刷新口径）
+
+- XML：`res/xml/weather_settings_preference.xml` 在 `PRIVACY` Category 之后、末尾空 `PreferenceCategory` 之前插入 `MOD_INFO` Category（marker `<!-- [MOD] mod.16 mod info category -->`），3 条 `CustomPreference`：`android:persistent="false"`、`app:seslwIsResizeEnabled="true"`、无业务 `android:key`、未加 `selectable=false`（保持可聚焦以兼容表圈导航；点击为未知 key，`onPreferenceClick` 返回 false，无跳转/副作用）。
+
+| 标题（中 / 英） | 摘要（中 / 英） |
+| --- | --- |
+| 刷新方式 / Refresh | 每 30 分钟 · 手动 / Every 30 minutes · Manual |
+| 版本 / Version | `1.1.30.60-mod.16`（中英同值，资源 key `mod_settings_version`） |
+| 说明 / About | 独立联网版：不依赖手机与蓝牙。 / Standalone online mode: no phone or Bluetooth required. |
+
+- 资源：文案入 `mod/res/values/mod_strings.xml`（英文 fallback）与 `mod/res/values-zh-rCN/mod_strings.xml`（中文），经既有幂等拷贝流程进 `reverse/apk-mod/res/`。
+- 版本单一来源：`mod/mod-version.txt`（单行整数 `16`）；`patch-mod16.py::patch_version_strings()` 读该文件格式化为 `1.1.30.60-mod.%d`，对两个 locale 资源正则 upsert。下一版本只改 `mod/mod-version.txt` 并重跑补丁脚本，无需改脚本/XML；非整数内容被脚本拒绝。
+- 刷新口径：`ModConfig` 默认 `refresh.minutes=30`（`:46`）、`inject-config.sh` `REFRESH=30`（`:15`）、`local.properties` `mod.refresh.minutes=30`、注入产物 `assets/mod/config.properties` `refresh.minutes=30`，四处一致；与设置页「每 30 分钟 · 手动」文案对齐。
+
+### 7.6 真机验证判据与已知风险
+
+真机（Galaxy Watch 4 Classic LTE，Wear OS 6 / One UI 8）按 `docs/logs/mod16-test.md` §7 清单取证：
+
+1. 详情页点底部「设置」**不闪退**，直达官方 `SettingsFragment`（单位/使用当前位置/自动刷新/隐私/权限/关于）；重启后多次进出（≥3 次）不复现 FATAL。
+2. 滚动到底部 `MOD_INFO` 区可见 3 条说明项；表圈可逐项滚动/聚焦，无误触高亮、无布局溢出；点击说明项无跳转、无副作用。
+3. logcat 无 `AndroidRuntime`/`FATAL EXCEPTION`；`GalaxyStoreManager.getAvailable()` 路径不再进入 `fetch()/GetOAId/deviceidservice` 链。
+4. 详情页 AI 洞察卡片在 CN profile 下出现；多城市各只含本城洞察。
+
+已知风险/待验项：
+
+| 编号 | 风险 | 静态证据 | 真机观察点 |
+| --- | --- | --- | --- |
+| R-1 | `WearProfileDto` 规则位 `supportInsightCard` 是否在其他路径二次拦截 Insight；China 门禁补丁只改 provider.invoke 调用点 | 静态反编译未见 provider 再读该规则位 | 卡片若仍隐藏，补查 profile 规则位消费链 |
+| R-2 | 家长同意远端 `getRemoteParentConsentState`（`ObserveParentConsentState.java:146`）条件触发（Waiting 态），重签名环境理论上可能抛非白名单异常 | 初始态多为 Idle/Success，非打开必触发 | 多次进出、重启后复测；若崩按堆栈定位再加家长同意链兜底 |
+| R-4 | 模拟器/本云主机无三星框架，`getAvailable()` 镜像内天然 false，闸门补丁效果只能真机/带框架镜像复测 | `/dev/kvm` 不存在；无 VM/adb 设备；smali + dex 双证恒 false | 真机打开设置页不崩、不进 deviceidservice 链即视为生效 |
+| R-7 | 30 分钟刷新间隔功耗未实测（AlarmManager 周期在 WLAN 常驻场景耗电） | 配置四处统一为 30 | 长待机观察电量与刷新频率；回调 60 分钟需同步改文案与三处配置 |
+| — | 表圈焦点/选中高亮/长文案换行；无预警城市走 UV/AQI/温差/大风/兜底分支的实际文案与空值回落 | 资源未加 `selectable=false`；离线模板 7 分支确定性生成 | 表圈逐项聚焦；无预警城市逐分支对照 title/content |
+| R-3 | 28 型洞察不随时间过期（`isExpired` 仅覆盖 ShortTermPrecipitation） | 28 型 `isExpired` 恒 false | 本版不处理；接入时效型洞察时再评 |

@@ -422,3 +422,54 @@
 - **OBS-MOD15-02（官方区域策略）**：CN 策略 `supportPM10=false` 且 CN provider 只 `addAqi+addPm25`，故 PM10 数据已正确写入 indexList 但 CN 详情页不渲染；若产品要求 CN 展示 PM10，需另行确认改策略/provider。
 - **OBS-MOD15-03（mod.14 既有）**：epoch ms 经 float32 序列化存在秒级量化（误差约 65.5s 内），`levelText` 时间文案精确；若需毫秒级时间戳需改字段类型或改字符串时间。
 - 待真机确认：16 方位中间码图标、预警 `issueTime` 本地化渲染与 `phenomena/significance` DB 回读为空（两字段不进 `AlertEntity`，仅内存/DTO 保留）、PM 等级边界与官方 `levelLocalText` 口径、空气失败空态与表圈/布局。
+
+## 2026-12-20 · mod.16 · AI 洞察卡片 + 原生设置页恢复（闪退根因修复与 3 条说明项）
+
+> 逆向线 2026-12-20、构建/测试/验收线 2026-12-21 完成；提交链 `4270f26`（reverse）→ `04a000b`（build）→ `59a54d4`（test）→ `fb65b6a`（verify）。详细证据见 `docs/logs/mod16-reverse.md`、`mod16-build.md`、`mod16-test.md`、`mod16-verify.md` 与 `docs/verify.md` §13、`docs/deploy.md` mod.16 节。
+
+### AI 洞察（Insight）卡片
+
+- **挂载点**：洞察条目挂在每个 `WearWeatherDto.insightContentDtos`（`List<WearInsightContentDto>`），**不是** `WearDto` 顶层；`WearDto` 顶层仅 `weathers/settings/profile/timeStamp`。
+- **13 字段 schema**：2 个 int（`insightType/order`）、4 个 boolean（`showNotification/showWidget/showDetail/showDefault`）、7 个 String（`title/content/shortContent/defaultContent/url/timeDescription/additionalInfoJson`）；缺字段走 Kotlin 合成默认值（int=0、boolean=false、String=`""`），字段显式写 JSON `null` 一律抛 `JsonDataException`。本版每城市恰好 1 条：`insightType=28`、`order=0`、`showDetail=true`、`showNotification/showWidget/showDefault=false`、`additionalInfoJson=""`，其余可选 String 为空串。
+- **确定性离线中文模板（无 AI 联网服务）**：按优先级命中即停，最多 1 条；数据源 now / 7d daily[0] / air（cn-mee）/ alert：
+  1. 预警条数 > 0 →「天气提醒」/「当前有 {n} 条预警，请留意天气变化。」
+  2. now/day 文本含 雨/雪/雷 →「出行留意」/「{text}，{windDir} {windSpeed}，出门记得带好雨具。」
+  3. `uvIndex ≥ 6` →「紫外线强」/「今日紫外线较强（{uvIndex}），外出注意防晒。」
+  4. `aqi ≥ 100` 或 category 非 优/良 →「空气质量」/「当前空气 {category}（AQI {aqi}），{health.effect}。」
+  5. `tempMax−tempMin ≥ 10` →「温差提醒」/「今日 {tempMin}~{tempMax}℃，昼夜温差较大，注意增减衣物。」
+  6. `windSpeed ≥ 20` 或 `windScale ≥ 5` →「风力提醒」/「{windDir} {windSpeed}，风力较大，请注意防风。」
+  7. 兜底 →「今日天气」/「{text}，{temp}℃，体感 {feelsLike}℃，{windDir} {windSpeed}。」；全缺且无预警时 `insightContentDtos=[]`。
+- **样例**：佛山 / 广州双城市 payload 各 1 条，命中预警分支（预警 2 条）→ title「天气提醒」、content「当前有 2 条预警，请留意天气变化。」；双城市按 `locationKey`（`cityId:101280805` / `cityId:101280806`）隔离，文案不串城。
+- **持久化与回读**：DTO→domain→Room→domain 全链字段保全；28 型走 `default → EmptyAdditionalInfo`，`additionalInfoJson=""` 落库与回读均安全；实体按 `key=locationKey` 查询，其他城市条目不进入本卡片。
+- **展示门禁补丁**：`DetailInsightCardStateProvider.invoke` 原有两道门禁——`insightContent.isEmpty()` 空数据门禁与 `weatherRegion.isChina()` 区域门禁（CN profile 下卡片整体 Gone）。本版用 smali 补丁在调用点把 `isChina()` 结果覆盖为 `const/4 v1, 0x0`（绕过 CN 门禁），**保留 `isEmpty()` 空数据门禁**；条目 `showDetail=true` 过滤与 28 型 `isExpired` 恒 false 判定保持原样。type 28 固定走 `toAIInsight`，只读 `card.title/card.content`，`url`/`additionalInfo` 不参与渲染。
+
+### 原生设置页恢复（mod.9 真机闪退根因修复）
+
+- **闪退根因链（真机）**：`SettingsPrefFragment.onCreate` 取 `getAppUpdateState()` → `SettingsViewModel.getAppUpdateState()` → `GetAppUpdateState.invoke(0)` → 闸门 `invoke$6` 先查 `GalaxyStoreManager.getAvailable()`。真机装有 Galaxy Store → `getAvailable()=true` → 过闸门进 `fetch()`；`GalaxyStoreRemoteDataSource` 经 `GetOAId` 绑定 `com.samsung.android.deviceidservice.DeviceIdService`（binder transact）或走远端 XML 接口；重签名/受限环境下抛 `SecurityException`/`NullPointerException` 等非白名单 `Throwable`。`invoke$7` 只白名单捕获 `NotSupport/NoNetwork/UnknownNetwork/ResponseParse/HttpNetwork`，其余异常 `throw th` 原样上抛 → lifecycleScope 协程未捕获 → FATAL。
+- **模拟器为何不复现**：镜像无三星框架（`com.sec.android.app.samsungapps` 不存在），`getAvailable()=false` → 抛 `NotSupport` → 被 `invoke$7` 白名单捕获映射状态 0，不进远端链；故模拟器天然 false，补丁效果只能真机/带框架镜像复测（R-4）。
+- **修复补丁**：`GalaxyStoreManager.getAvailable()Z` 方法体整段替换为 `.locals 1` + `const/4 v0, 0x0` + `return v0`（恒 false），更新检查闸门恒走 `NotSupport` 白名单捕获路径，不再进入 `fetch()/GetOAId/deviceidservice` 链；单点改动，不碰协程/远端/账号链。
+- **入口回滚**：`BottomButtonsViewHolder` 底部「设置」监听由 mod.10 换绑的 `ModSettingsClick` 整段恢复官方 `LC2/a(holder, I=1)`；**保留** mod.9 `Nav$Setting` force-standalone 补丁（`const/4 p1, 0x1` → `actionDetailToSettings()`），直达官方 `SettingsFragment`，手表侧不弹手机蓝牙提示。
+- **残留清理**：删除 `ModSettingsActivity`、`ModSettingsClick` 两个 mod 类与 `res/layout/mod_settings.xml` 布局；移除 manifest 中 `ModSettingsActivity` 活动声明、`ModEntry.openSettings` 引用与对应脚本注入分支；全 dex 扫描两类符号计数为 0。
+- **3 条说明项（原生设置 XML）**：`weather_settings_preference.xml` 在 `PRIVACY` Category 之后、末尾空 Category 之前插入 `MOD_INFO` Category，3 条 `CustomPreference`（`persistent=false`、`seslwIsResizeEnabled=true`、无业务 key、保持可聚焦以兼容表圈导航）：
+  1. 刷新方式 — 每 30 分钟 · 手动
+  2. 版本 — `1.1.30.60-mod.16`
+  3. 说明 — 独立联网版：不依赖手机与蓝牙。
+- **中英资源与版本单一来源**：上述文案入 `mod/res/values/mod_strings.xml`（英文 fallback）与 `mod/res/values-zh-rCN/mod_strings.xml`（中文）；版本串 `mod_settings_version` 由 `patch-mod16.py` 读 `mod/mod-version.txt`（单行 `16`）生成 `1.1.30.60-mod.%d`，中英同值。下一版本只需改 `mod/mod-version.txt` 并重跑补丁脚本，无需改脚本/XML。
+- **刷新间隔对齐 30 分钟**：`ModConfig` 默认 `refresh.minutes=30`、`inject-config.sh` `REFRESH=30`、`local.properties` `mod.refresh.minutes=30`、注入产物 `assets/mod/config.properties` `refresh.minutes=30`，四处口径一致；设置页文案「每 30 分钟 · 手动」与调度行为一致。
+
+### 门禁、取证与产物（离线/静态）
+
+- **门禁脚本**：`selfcheck.py` 退出 0，`SELFCHECK PASSED`，**255 PASS / 0 FAIL**（mod.1~15 既有门禁保留；mod.10 自建设置页断言废弃，改为回滚/已移除校验；新增 mod.16 洞察 + 原生设置断言）。`check-index-schema.py`：单城市 14、双城市 28 个 index；alerts 9 键、insights 13 键。`test-icon-map.sh`：59/59 ok。`check-keys.py`：0 missing / 0 extra。
+- **dex 证据**：`GalaxyStoreManager.getAvailable()Z` 仅 2 条指令（`const/4 v0,0x0; return v0`），无 `getPackageManager/getPackageInfo`/samsungapps 查询；`DetailInsightCardStateProvider.invoke` 在 `isChina()` 后 `const/4 v1,0x0`，`isEmpty()` 门禁保留；`BottomButtonsViewHolder` 监听为官方 `LC2/a(holder,1)`；四个 dex 无 `ModSettingsActivity`/`ModSettingsClick`；manifest 无 `ModSettings` 声明。
+- **资源解码证据**：`MOD_INFO` Category 位于 `PRIVACY` 之后；中/英 6 条字符串（含版本串）逐字比对在位；`res/layout/mod_settings.xml` 不存在；`config.properties` `refresh.minutes=30`（host/key 未读取、未打印）。
+- **产物**：`build/Weather-1.1.30.60-mod.16.apk`，29,026,050 B，SHA-256 `b92fa49711006e58bf89e3dd74ec9f757c2e7fcd78bc03648e4bbfd51b906a30`；versionName `1.1.30.60` / versionCode `113060000`；`apksigner verify` = Verifies（v3 only，与 mod.9~15 一致的既有签名形态）。
+- **验证边界**：本轮**未启动 VM/adb、未连接真机**，上述均为离线门禁、独立 Python 契约断言、临时 JVM 边界 harness（35 项检查 0 失败）与 smali/APK 解码静态复核结论；真机部署与取证清单见 `docs/deploy.md` mod.16 节、`docs/logs/mod16-test.md` §7–§8，验收矩阵见 `docs/verify.md` §13。
+
+### 真机待验项与观察项（非阻断）
+
+- **R-1**：China 门禁补丁只改 provider.invoke 调用点；`WearProfileDto` 规则位 `supportInsightCard` 是否在其他路径二次拦截 Insight，静态反编译未见 provider 再读该规则位，真机装包后先看卡片是否出现，若仍隐藏再补查规则位消费链。
+- **R-2**：家长同意远端 `getRemoteParentConsentState` 为条件触发（Waiting 态），重签名环境理论上可能抛非白名单异常；初始态多为 Idle/Success，非设置页打开必触发，真机多次进出、重启后复测。
+- **R-4**：模拟器/本云主机无三星框架，`getAvailable()` 镜像内天然 false，Galaxy Store 闸门补丁效果只能真机/带框架镜像复测；真机设置页打开不崩、不进 `fetch()/GetOAId/deviceidservice` 链即视为修复生效。
+- **R-7**：30 分钟刷新间隔功耗未实测；长待机观察电量与刷新频率，如回调 60 分钟需同步改文案与三处配置。
+- 其余待真机：表圈焦点/选中高亮/长文案换行、无预警城市走 UV/AQI/温差/大风/兜底分支的实际文案与空值安全回落；28 型洞察不随时间过期（`isExpired` 仅覆盖 ShortTermPrecipitation），本版不处理时效型文案。
+- **观察项（非阻断，不影响 PASS 结论）**：OBS-MOD16-01 雨/雷分支 content 风分句与「出门记得带好雨具。」之间缺标点；OBS-MOD16-02 空气分支「当前空气，{category}…」逗号读感略顿；OBS-MOD16-03 负例（UV5/优良空气/温差9 等）未命中前置分支时统一落兜底「今日天气」，仅带已观测要素。

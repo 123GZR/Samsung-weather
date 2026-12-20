@@ -133,11 +133,30 @@
 
 ### 3.8 `WearInsightContentDto`（洞察卡片）
 
-证据：`WearInsightContentDto.java:18-29,219`；适配器 `WearInsightContentDtoJsonAdapter.java:27`。
+> 挂载点：`insightContentDtos` **不在** `WearDto` 顶层；它挂在每个 `WearWeatherDto`（§3.3 第 7 个字段）上，类型 `List<WearInsightContentDto>`，可空数组。`WearDto` 顶层仅 `weathers/settings/profile/timeStamp`。
 
-- 类型/排序：`insightType` int（决定 `additionalInfoJson` 解析类，`WearConverterKt.java:99,131`）、`order` int。
-- 展示开关：`showNotification/showWidget/showDetail/showDefault` boolean。
-- 文案/链接：`title/content/shortContent/defaultContent/url/timeDescription` String；`additionalInfoJson` String（附加信息 JSON 串，空串=空附加信息）。
+证据：`WearInsightContentDto.java:18-29,219`；适配器 `WearInsightContentDtoJsonAdapter.java:66-153`。
+
+| # | JSON key | 类型 | 合成默认值 | 显式 JSON `null` | 说明 / 域映射 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `insightType` | int | `0` | 抛 `JsonDataException` | 决定 `additionalInfoJson` 解析类；mod.16 固定 `28` |
+| 2 | `order` | int | `0` | 抛异常 | 回读按它升序；mod.16 `0` |
+| 3 | `showNotification` | boolean | `false` | 抛异常 | 通知位；mod.16 `false` |
+| 4 | `showWidget` | boolean | `false` | 抛异常 | 桌面卡位；mod.16 `false` |
+| 5 | `showDetail` | boolean | `false` | 抛异常 | **详情页过滤项**，必须 `true` |
+| 6 | `showDefault` | boolean | `false` | 抛异常 | mod.16 `false` |
+| 7 | `title` | String | `""` | 抛异常 | `Card.title`，非空非空白 |
+| 8 | `content` | String | `""` | 抛异常 | `Card.content`，非空 |
+| 9 | `shortContent` | String | `""` | 抛异常 | `Card.shortContent` |
+| 10 | `defaultContent` | String | `""` | 抛异常 | `Card.defaultContent` |
+| 11 | `url` | String | `""` | 抛异常 | `Card.url`；28 型忽略（`Uri.EMPTY`） |
+| 12 | `timeDescription` | String | `""` | 抛异常 | `Card.timeDescription` |
+| 13 | `additionalInfoJson` | String | `""` | 抛异常 | `Card.additionalInfo`；28 型恒 `EmptyAdditionalInfo` |
+
+- 缺字段走 Kotlin 合成默认值（int=0、boolean=false、String=`""`）；**任何字段显式写 JSON `null` 适配器逐字段抛 `JsonDataException`**，拼装时缺省给 `""`，不得写 null。
+- **28 型回读链路**：DTO → `WearConverterKt.toInsightContent/toCard` → `Weather.insightContent` → `WeatherToDbExtKt.toInsightEntity`（14 列 `InsightContentEntity`，`key=locationKey`）→ `DbToWeatherExtKt.toInsightContent`（按 `order` 升序回 domain）。`getParseClass(28)` 命中 `default → EmptyAdditionalInfo.class`，`additionalInfoJson=""` 落库/回读均不解析附加 JSON；实体按 `locationKey` 隔离，多城市不串条。
+- 展示侧：`DetailInsightCardStateProvider` 过滤 `showDetail=true` 且 `!isExpired`；28 型 `isExpired` 恒 false，固定走 `toAIInsight`，只读 `title/content`，`url`/`additionalInfo` 不参与渲染。mod.16 另用 smali 补丁绕过 provider.invoke 的 `isChina()` 区域门禁（保留 `isEmpty()` 空数据门禁），详见 `docs/design.md` §13.4。
+- 备注：原生设置页 3 条说明项（刷新方式/版本/说明）与 `mod_settings_version` 版本串是设置 XML 与字符串资源（`mod/res/values*/mod_strings.xml`），**不是**天气 DTO 字段，不在本模型登记。
 
 ### 3.9 `ContentRuleDto`（功能开关规则）
 
@@ -458,7 +477,7 @@ indexList 里出现 unit=null / description=null
 | WearDto 字段 | 兜底策略 |
 | --- | --- |
 | `alerts` | mod.15 起由 `/weatheralert/v1/current` 映射（§4.8）；接口失败/空结果写 `[]`，不构造占位 |
-| `insightContentDtos` | 空数组（不影响基础天气展示） |
+| `insightContentDtos` | mod.16 起由 now/7d/air/alert 离线确定性模板生成 1 条 28 型洞察（schema 见 §3.8）；仅当 now 与 day0 全缺且无预警时写 `[]`，不影响基础天气展示 |
 | `forecastChange` | 默认空对象：`uuid=""`, `code=0`, `title=""`, `description=""`, `expireTime=0` |
 | `condition.indexList` | mod.12 起 5 条日月；mod.15 起 14 条（+1/27/18/59/58/24、26/16/17，顺序见 §4.3.2）；某生活/空气项缺失时**省略对应 type**，不写 0 占位 |
 | `condition.airPollution` | 保留 mod.14 既有嵌套空对象（value=0/空文案）作为 DTO 结构占位；空气真实数据走 indexList 26/16/17。该嵌套对象不入库，DB 回读默认 999（OBS-MOD15-01 见 §4.3.2） |
