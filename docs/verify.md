@@ -463,3 +463,33 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 1. `OBS-MOD15-01`：生成 JSON 的嵌套 `condition.airPollution` 仍为 value=0；Room 持久化与 DB 回读主链路会用默认 999 覆盖/隐藏，但 `WearConverterKt.toWeather` 内存直转路径仍保留 0。若真机/集成测试证明落库前 UI 直接使用该对象并显示假 0 空气项，应升级 BUG 并退回构建线。
 2. `OBS-MOD15-02`：CN 官方策略不展示 PM10；若需求要求 CN 显示 PM10，需产品/构建线确认改策略或 provider。
 3. `OBS-MOD15-03`：epoch ms 经 float32 序列化存在秒级量化，属 mod.14 既有行为；显示文案精确，毫秒级时间戳需求需另改字段类型。
+
+## 13. mod.16 验收（离线/静态 · AI 洞察卡片 + 原生设置页恢复）
+
+- 分支/HEAD：`feat/mod9-detail-standalone` / `59a54d40e5b16b3ac6f7ae08d796593e07ad347c`
+- 产物：`build/Weather-1.1.30.60-mod.16.apk`（29026050 B，SHA-256 `b92fa49711006e58bf89e3dd74ec9f757c2e7fcd78bc03648e4bbfd51b906a30`）
+- 详细命令、输出、边界矩阵与风险：`docs/logs/mod16-verify.md`
+- 边界：未启动 VM/adb、未连接真机；以下为离线门禁、独立 Python 契约断言、临时 JVM 边界测试与 smali/APK 解码静态复核结论。
+
+| 验收项 | 结果 | 证据 | 真机待验项 |
+| --- | --- | --- | --- |
+| APK 自检 | PASS | `selfcheck.py` 退出 0，`SELFCHECK PASSED`，`PASS:` 255 行 / `FAIL:` 0 行 | — |
+| index schema | PASS | `check-index-schema.py` 退出 0；单城市 14、双城市 28 个 index；alerts 9 键、insights 13 键 | — |
+| 图标回归 | PASS | `test-icon-map.sh`：`59/59 cases ok` | — |
+| 键集合回归 | PASS | `check-keys.py`：sample 656 / generated 689，`0 missing, 0 extra` | — |
+| 洞察条目数量与挂载 | PASS | 每城市 `insightContentDtos` 恰好 1 条；挂在 `WearWeatherDto` 上，非顶层；双城市 key 隔离（`cityId:101280805` / `cityId:101280806`），文案不串城 | 多城市各自只显示本城洞察 |
+| 洞察 13 键契约 | PASS | 2 int / 4 bool / 7 String 集合精确相等，类型正确，无 null；`insightType=28`、`order=0`、`showDetail=true`、`showNotification/showWidget/showDefault=false`、`additionalInfoJson=""`，其余可选 String 为空 | — |
+| 洞察文案约束 | PASS | title/content 非空含中文，无换行/制表/占位符，title ≤10 汉字、content ≤50 字；样例预警 2 条 →「天气提醒」/「当前有 2 条预警，请留意天气变化。」 | 无预警城市走 UV/AQI/温差/大风/兜底分支的实际文案 |
+| 7 分支 + 回落 JVM 边界 | PASS | harness 35 项检查 0 失败：预警/雨雪雷/UV6/AQI100 或 category 差/温差10/大风/兜底命中；UV5、优良空气、温差9 不命中；仅预警仍生成；全缺无预警 → `[]`；空对象 → 兜底平稳文案 | 各分支在真实天气数据下的文案观感 |
+| 既有字段不被破坏 | PASS | 公共构建路径 `indexList=14`、`alerts=2`、`insights=1`；42 个 index 元素 11 键非空、6 条 alert 9 键非空 | — |
+| 设置监听回滚官方 | PASS | `BottomButtonsViewHolder` 恢复 `LC2/a(p0,1)`，与原始 smali 一致；无 `ModSettingsClick`/mod.10 marker | 底部「设置」点击直达官方 `SettingsFragment` |
+| mod.9 standalone 直达保留 | PASS | `DetailFragment$observeSideEffect$1$1` 保留 mod.9 `const/4 p1,0x1` 与 `actionDetailToSettings()` | 手表侧不弹手机蓝牙提示 |
+| 闪退闸门修复（Galaxy Store） | PASS | `GalaxyStoreManager.getAvailable()Z` 方法体仅 `const/4 v0,0x0; return v0`（smali + APK classes2 dexdump 双证），无包查询；更新检查恒走 `NotSupport` 白名单路径 | 真机打开设置页不崩，不进 `fetch()/GetOAId/deviceidservice` 链 |
+| 洞察 China 门禁绕过 | PASS | provider.invoke 保留 `isEmpty()` 空数据门禁；`isChina()` 结果被 `const/4 v1,0x0` 覆盖，CN profile 不再整体 Gone | CN 表详情页洞察卡片出现（R-1 规则位二次拦截待核） |
+| Manifest / dex / 残留布局清理 | PASS | Manifest 无 `ModSettingsActivity`；四个 dex 无 `ModSettingsActivity`/`ModSettingsClick`；APK 内无 `mod_settings.xml`；`ModEntry` 无自建页引用 | — |
+| 设置页 3 条说明项 | PASS | `MOD_INFO` Category 位于 PRIVACY 之后、空 Category 之前；3 条 `CustomPreference`，`persistent=false`、resize true、无业务 key；`@string` 引用齐全 | 表圈逐项聚焦/滚动、无误触高亮、无布局溢出 |
+| 中/英资源逐字比对 | PASS | 中文：刷新方式 / 每 30 分钟 · 手动 / 版本 / 说明 / 独立联网版：不依赖手机与蓝牙。；英文 fallback 在位；版本 `1.1.30.60-mod.16` 中英同值 | 真机中文环境文案渲染 |
+| 版本号单一来源 | PASS | `patch-mod16.py` 读 `mod/mod-version.txt` 生成 `mod_settings_version`；/tmp 副本测试 `17→mod.17`、`18` upsert 替换、非整数拒绝 | — |
+| 刷新间隔口径一致 | PASS | `ModConfig` 默认 30、`inject-config.sh REFRESH=30`、`local.properties=30`、APK `assets/mod/config.properties refresh.minutes=30`，与文案「每 30 分钟」一致 | 30 分钟周期功耗（R-7） |
+
+**验收结论：PASS（离线/静态），无阻断 BUG；带 3 个非阻断观察项（OBS-MOD16-01 雨/雷分句缺标点、OBS-MOD16-02 空气等级逗号读感、OBS-MOD16-03 负例统一落兜底）。** R-1（profile 规则位二次拦截）、R-2（家长同意远端条件触发）、R-4（三星框架路径仅真机可复现）及表圈焦点、30 分钟功耗、空态文案为真机待验项，承接 `docs/logs/mod16-test.md` §7–§8 清单。
