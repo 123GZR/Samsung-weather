@@ -1,0 +1,15 @@
+# mod.16 共享任务板（Organizer 维护）
+
+目标（两项一并交付）：
+1. 详情页「AI 洞察」Insight 卡片：WearDto.insightContentDtos 注入 insightType=28（title+content，showDetail=true），中文文案由和风 now/7d/air/alert 数据生成；排查并处理 DB/room 回读与 Region isChina 隐藏门禁。
+2. 设置入口恢复官方 SettingsFragment（移除 mod.10 ModSettingsActivity 自定义页），原生设置页新增 3 条原厂风格说明项：刷新方式（每 30 分钟 · 手动）、版本（自动取当前 mod 版本）、说明（独立联网版：不依赖手机与蓝牙）；查清并修复 mod.9 真机原生设置闪退根因。
+
+| 线 | 状态 | 交付物 | 备注 |
+| --- | --- | --- | --- |
+| 逆向线 | in_progress | docs/logs/mod16-reverse.md | Insight schema/持久化/门禁 + 原生设置闪退根因与最小补丁方案 |
+| 构建线 | pending | 代码/补丁/资源 + build/Weather-1.1.30.60-mod.16.apk + 门禁 | 依赖逆向交接 |
+| 测试线 | pending | docs/logs/mod16-test.md + deploy 记录 | APK/dex/resource 取证；真机清单 |
+| 验收线 | pending | docs/verify.md §13 + docs/logs/mod16-verify.md | 独立复核 |
+| 文档线 | pending | CHANGELOG/design/model/standalone/README/board | 汇总推送 |
+
+约束：不打印/落盘密钥；真机/VM 未连接（用户侧按清单复核）。
