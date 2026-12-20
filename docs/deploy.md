@@ -67,3 +67,78 @@ adb install -r -t build/Weather-1.1.30.60-mod.14.apk
 ```
 
 若签名不一致（非本 mod 线证书），需先卸载再安装（会清除本地城市数据）。
+
+## mod.16（AI 洞察卡片 + 原生设置页恢复 / 说明项）
+
+- 产物：`build/Weather-1.1.30.60-mod.16.apk`（29026050 B）
+- SHA-256：`b92fa49711006e58bf89e3dd74ec9f757c2e7fcd78bc03648e4bbfd51b906a30`
+- 包名/版本：`com.samsung.android.watch.weather` / `1.1.30.60`（versionCode `113060000`，minSdk 30 / targetSdk 36）
+- 签名：v3 only，证书 `CN=Samsung Weather Mod, OU=dev, O=self, L=Foshan, ST=Guangdong, C=CN`，SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`（与 mod.9~15 一致）
+- 分支/HEAD：`feat/mod9-detail-standalone` @ `04a000b`（构建提交 `checkpoint(build): mod.16 AI 洞察与原生设置页恢复`）
+- 相对 mod.15：移除 mod.10 自建设置页（`ModSettingsActivity`/`ModSettingsClick`/`mod_settings.xml`），设置入口恢复官方 `SettingsFragment`；详情页新增 28 型「AI 洞察」卡片；设置页底部追加 3 条原厂样式说明项；刷新间隔统一为 30 分钟。
+
+### 无线 ADB 连接（Galaxy Watch 4 Classic LTE，Wear OS 6 / One UI 8）
+
+```bash
+# 手表：设置 → 系统 → 开发者选项 → 无线调试 → 打开 → 使用配对码配对设备
+adb pair 192.168.x.x:37xxx          # 输入 6 位配对码
+adb connect 192.168.x.x:5555        # 端口以无线调试页当前显示为准
+adb devices -l
+```
+
+### 安装（覆盖、保留城市数据）
+
+```bash
+# APK 在执行 adb 的电脑上
+adb install -r -t build/Weather-1.1.30.60-mod.16.apk
+
+# 或先 push 到手表再装（APK 仅在云电脑时）
+adb push build/Weather-1.1.30.60-mod.16.apk /sdcard/Download/
+adb install -r -t /sdcard/Download/Weather-1.1.30.60-mod.16.apk
+```
+
+- 同签名、同 versionCode，`-r` 覆盖安装，城市配置保留；正常无需卸载/清数据。
+- 若提示签名与已安装版本不一致（非本 mod 线证书），需先卸载再安装（会清除本地城市数据）；尽量沿用既有 mod 安装方式覆盖升级。
+- 安装成功判据：`Success`。
+
+### 设置入口与原生设置页回归
+
+路径：主表盘 → 天气 → 详情页 → 底部「设置」。
+
+- 预期**不闪退**，直达官方 `SettingsFragment`（单位 / 使用当前位置 / 自动刷新 / 隐私 / 权限 / 关于）。
+- 滚动到底部 `MOD_INFO` 区，3 条说明项：刷新方式 — 每 30 分钟 · 手动；版本 — 1.1.30.60-mod.16；说明 — 独立联网版：不依赖手机与蓝牙。
+- 表圈可正常滚动/聚焦；点击说明项无跳转、无副作用。重启后多次进出设置页（≥3 次）复核 mod.9 闪退修复。
+- logcat 过滤：
+
+```bash
+adb logcat -v threadtime | grep -E 'AndroidRuntime|FATAL EXCEPTION|SettingsFragment|GalaxyStoreManager'
+```
+
+预期无 `FATAL EXCEPTION`；`GalaxyStoreManager.getAvailable()` 恒 false，不进入 `fetch()`/`GetOAId`/deviceidservice 链。
+
+### AI 洞察卡片
+
+刷新后进入详情页向下滚动：预期出现独立「AI 洞察」卡片（CN 门禁已绕过）；title/content 为中文，按预警 → 雨雪雷 → UV → 空气质量 → 温差 → 大风 → 兜底分支随实际天气变化；多城市时每城只含本城洞察。
+
+### 截屏取证
+
+```bash
+adb exec-out screencap -p > mod16-native-settings.png   # 设置页
+adb exec-out screencap -p > mod16-detail-insight.png    # 详情页洞察卡片
+# 备选：设备端落盘后 pull
+adb shell screencap -p /sdcard/mod16-detail-insight.png && adb pull /sdcard/mod16-detail-insight.png ./
+```
+
+### 回滚
+
+同签名旧版可直接覆盖：
+
+```bash
+adb install -r -t build/Weather-1.1.30.60-mod.15.apk
+```
+
+若签名不一致（非本 mod 线证书），需先卸载再安装（会清除本地城市数据）。
+
+### 待真机确认
+
+R-1 `supportInsightCard` 二次拦截、R-2 家长同意远端、R-4 三星框架路径镜像内不可复现、R-7 30 分钟功耗、表圈焦点/布局、预警过期后文案回退。完整静态取证与清单见 `docs/logs/mod16-test.md` §7–§8。
