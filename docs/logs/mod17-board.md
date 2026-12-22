@@ -12,10 +12,10 @@
 
 约束：不打印/落盘密钥；真机/VM 未连接（无 adb、无 KVM），无法复现真机三星框架运行期；真机复核项见 test/verify 清单。
 
-## 文档线归档记录（提交推送后回填）
+## 文档线归档记录（2026-12-22 回填）
 
-- 归档主提交：见 `git log -1`（信息 `docs(mod.17): 归档原生设置页崩溃收敛与 MOD_INFO 修复`）；同分支 mod.17 提交链 `62f8bff`（reverse）→ `774fa90`（build）→ `9db95d6`（test）→ `e1234a4`（verify）一并推送。
-- 推送：`git push origin HEAD`（fast-forward，不 force、不动 main）；远端 commit 与输出见本节回填。
+- 归档主提交：`cc19ef51c589f5f0ccd2e8da2b611b4527be6597`（短 `cc19ef5`），信息 `docs(mod.17): 归档原生设置页崩溃收敛与 MOD_INFO 修复`；同分支 mod.17 提交链 `62f8bff`（reverse）→ `774fa90`（build）→ `9db95d6`（test）→ `e1234a4`（verify）一并推送。
+- 推送：**成功**。`git push origin HEAD` 输出 `fbfd033..cc19ef5  HEAD -> feat/mod9-detail-standalone`（fast-forward，未 force、未改 main）；远端分支 `origin/feat/mod9-detail-standalone`，远端 HEAD `cc19ef5`。
 - 若后续回填本文件产生新提交，以 `git log -1` 为准；推送失败时保留本地提交并按任务要求重试（≤2 次），重试命令 `git push origin HEAD`。
 
 ## 最终交付摘要
