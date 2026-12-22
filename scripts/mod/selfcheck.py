@@ -23,7 +23,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
 AAPT = os.path.join(BUILD_TOOLS, "aapt")
 DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
 
-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.16.apk")
+DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.17.apk")
 DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
@@ -46,6 +46,7 @@ REQUIRED_CLASSES = [
     "com/samsung/android/watch/weather/mod/ui/CityAdapter",
     "com/samsung/android/watch/weather/mod/ui/CityRow",
     "com/samsung/android/watch/weather/mod/ui/Ui",
+    "com/samsung/android/watch/weather/mod/ModSettingsSupport",
 ]
 
 EXPECTED_PACKAGE = "com.samsung.android.watch.weather"
@@ -676,9 +677,11 @@ def mod16_checks(apk: str) -> None:
 
     # ---- 版本单一来源 ----
     version_txt = os.path.join(ROOT, "mod/mod-version.txt")
-    version_ok = os.path.exists(version_txt) \
-        and open(version_txt, encoding="utf-8").read().strip() == "16"
-    check(version_ok, "mod/mod-version.txt=16", "mod/mod-version.txt missing or != 16")
+    mod_num = open(version_txt, encoding="utf-8").read().strip() if os.path.exists(version_txt) else ""
+    version_ok = mod_num.isdigit() and int(mod_num) >= 16
+    check(version_ok, "mod/mod-version.txt=%s" % mod_num,
+          "mod/mod-version.txt missing or invalid: %r" % mod_num)
+    expected_version = "1.1.30.60-mod." + mod_num
 
     # ---- 30 分钟刷新口径 ----
     mod_config = open(os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModConfig.java"),
@@ -757,8 +760,8 @@ def mod16_checks(apk: str) -> None:
     for locale in ("values", "values-zh-rCN"):
         sp = os.path.join(ROOT, "reverse/apk-mod/res", locale, "mod_strings.xml")
         stext = open(sp, encoding="utf-8").read()
-        check('mod_settings_version">1.1.30.60-mod.16<' in stext,
-              "%s mod_settings_version=1.1.30.60-mod.16" % locale,
+        check('mod_settings_version">%s<' % expected_version in stext,
+              "%s mod_settings_version=%s" % (locale, expected_version),
               "%s mod_settings_version wrong" % locale)
         check("mod_info_about_summary" in stext, "%s about summary present" % locale,
               "%s missing about summary" % locale)
@@ -809,8 +812,8 @@ def mod16_checks(apk: str) -> None:
         return
     res = subprocess.run([AAPT, "dump", "--values", "resources", apk],
                          capture_output=True, text=True).stdout
-    check("mod_settings_version" in res and "1.1.30.60-mod.16" in res,
-          "APK resources contain mod_settings_version=1.1.30.60-mod.16",
+    check("mod_settings_version" in res and expected_version in res,
+          "APK resources contain mod_settings_version=%s" % expected_version,
           "APK resources missing mod_settings_version/value")
     check("mod_info_about_summary" in res, "APK resources contain about summary",
           "APK resources missing mod_info_about_summary")
@@ -826,6 +829,82 @@ def mod16_checks(apk: str) -> None:
             check(b"ModSettingsActivity" not in dex_bytes and b"ModSettingsClick" not in dex_bytes,
                   "classes4.dex has no mod.10 settings classes",
                   "classes4.dex still contains ModSettings classes")
+
+
+def mod17_checks(apk: str) -> None:
+    """mod.17 真机设置页崩溃静态收敛补丁：IsKidsMode/渲染兜底/空安全/说明项。"""
+    kids = os.path.join(ROOT, "reverse/apk-mod/smali/X2/j.smali")
+    ktext = open(kids, encoding="utf-8").read()
+    check("# [MOD] mod.17 force non-kids mode" in ktext,
+          "IsKidsMode mod.17 marker present", "IsKidsMode missing mod.17 marker")
+    kbody = ktext.split(".method public final invoke(LM4/d;)Ljava/lang/Object;", 1)[-1]
+    check("Ljava/lang/Boolean;->FALSE" in kbody
+          and "getAccountCountryCode" not in kbody
+          and "isChildAccount" not in kbody and "getFamilyMembers" not in kbody,
+          "IsKidsMode.invoke returns false without account/family calls",
+          "IsKidsMode still reaches Samsung account/family path")
+
+    cp = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/view/CustomPreference.smali")
+    ctext = open(cp, encoding="utf-8").read()
+    check(ctext.count("# [MOD] mod.17 null-safe") == 2,
+          "CustomPreference setTitle/setSummary null-safe",
+          "CustomPreference null-safe patch missing")
+    for mname in ("setTitle", "setSummary"):
+        mb = ctext.split(".method public final %s(Ljava/lang/String;)V" % mname, 1)[-1].split(".end method", 1)[0]
+        check("if-eqz p1" in mb and 'const-string p1, ""' in mb,
+              "CustomPreference.%s handles null" % mname,
+              "CustomPreference.%s still rejects null" % mname)
+
+    eula = os.path.join(ROOT, "reverse/apk-mod/smali_classes2/com/samsung/android/weather/data/resource/"
+                               "eula/EulaTextProviderImpl.smali")
+    etext = open(eula, encoding="utf-8").read()
+    check("# [MOD] mod.17 EulaTextProvider safe fallback" in etext
+          and "getEulaDefaultText" in etext and ".catch Ljava/lang/Throwable;" in etext,
+          "EulaTextProviderImpl.getEulaTitle fallback present",
+          "EulaTextProviderImpl.getEulaTitle fallback missing")
+
+    unit = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/state/"
+                               "SettingsStateProvider.smali")
+    utext = open(unit, encoding="utf-8").read()
+    check("# [MOD] mod.17 unknown unit fallback" in utext
+          and "settings_units_metric_c_mm_kmh" in utext,
+          "SettingsStateProvider.getUnitName fallback present",
+          "SettingsStateProvider.getUnitName fallback missing")
+
+    frag = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/"
+                               "fragment/SettingsPrefFragment.smali")
+    ftext = open(frag, encoding="utf-8").read()
+    check("# [MOD] mod.17 keep settings render alive + runtime MOD_INFO" in ftext
+          and "ModSettingsSupport;->renderModInfo(Ljava/lang/Object;)V" in ftext
+          and "ModSettingsSupport;->logRenderError(Ljava/lang/Throwable;)V" in ftext
+          and ".catch Ljava/lang/Throwable;" in ftext,
+          "SettingsPrefFragment render lambda guarded and renders MOD_INFO",
+          "SettingsPrefFragment render guard / MOD_INFO render missing")
+
+    xml = os.path.join(ROOT, "reverse/apk-mod/res/xml/weather_settings_preference.xml")
+    xtext = open(xml, encoding="utf-8").read()
+    for key in ("MOD_INFO_REFRESH", "MOD_INFO_VERSION", "MOD_INFO_ABOUT"):
+        check('android:key="%s"' % key in xtext,
+              "settings XML key %s present" % key,
+              "settings XML key %s missing" % key)
+
+    support = os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModSettingsSupport.java")
+    check(os.path.exists(support), "ModSettingsSupport.java present", "ModSettingsSupport.java missing")
+    if os.path.exists(support):
+        st = open(support, encoding="utf-8").read()
+        check("renderModInfo(Object fragment)" in st and "logRenderError(Throwable" in st,
+              "ModSettingsSupport methods present", "ModSettingsSupport methods missing")
+
+    if os.path.exists(apk):
+        with zipfile.ZipFile(apk) as z:
+            if "classes4.dex" in z.namelist():
+                dex_bytes = z.read("classes4.dex")
+                check(b"Lcom/samsung/android/watch/weather/mod/ModSettingsSupport;" in dex_bytes,
+                      "classes4.dex contains ModSettingsSupport",
+                      "classes4.dex missing ModSettingsSupport")
+                check(b"renderModInfo" in dex_bytes and b"logRenderError" in dex_bytes,
+                      "classes4.dex contains ModSettingsSupport methods",
+                      "classes4.dex missing ModSettingsSupport methods")
 
 
 def main() -> int:
@@ -855,6 +934,8 @@ def main() -> int:
     mod15_checks()
     print("== mod.16 insight + native settings ==")
     mod16_checks(apk)
+    print("== mod.17 native settings crash hardening ==")
+    mod17_checks(apk)
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

@@ -1,0 +1,715 @@
+diff --git a/docs/logs/mod17-board.md b/docs/logs/mod17-board.md
+new file mode 100644
+index 0000000..4c36c02
+--- /dev/null
++++ b/docs/logs/mod17-board.md
+@@ -0,0 +1,13 @@
++# mod.17 共享任务板（Organizer 维护）
++
++目标：真机安装 mod.16 后「详情页 → 设置」仍闪退并退回「添加城市」界面。按 `DEVELOPMENT.md` §14 五线排查并交付 mod.17：静态定位崩溃点，修复原生设置页崩溃，修复 MOD_INFO 三条说明项，构建、自检、独立验收、归档并推送 GitHub；保留 mod.16 的 AI 洞察与三说明项需求。
++
++| 线 | 状态 | 交付物 | 备注 |
++| --- | --- | --- | --- |
++| 逆向线 | done | docs/logs/mod17-reverse.md | 静态根因：IsKidsMode→SamsungAccountManager→getFamilyMembers 真机账号链；MOD_INFO 无 key/未 setTitle 导致空白 |
++| 构建线 | done | ModSettingsSupport.java / patch-mod17.py / selfcheck.py / APK | `build/Weather-1.1.30.60-mod.17.apk`（门禁 271 PASS / 0 FAIL）；见 `docs/logs/mod17-build.md` |
++| 测试线 | pending | docs/logs/mod17-test.md + docs/deploy.md | APK/签名/dex/资源/门禁取证；真机清单 |
++| 验收线 | pending | docs/verify.md §14 + docs/logs/mod17-verify.md | 独立复核 |
++| 文档线 | pending | docs/CHANGELOG.md / design.md / parts / README / 本板 | 归档并回填 commit/push |
++
++约束：不打印/落盘密钥；真机/VM 未连接（无 adb、无 KVM），无法复现真机三星框架运行期；真机复核项见 test/verify 清单。
+diff --git a/docs/logs/mod17-build.md b/docs/logs/mod17-build.md
+new file mode 100644
+index 0000000..59e2e55
+--- /dev/null
++++ b/docs/logs/mod17-build.md
+@@ -0,0 +1,89 @@
++# mod.17 构建线记录：原生设置页崩溃静态收敛 + MOD_INFO 运行时填充
++
++- 日期：2026-12-22（CST）
++- 分支：`feat/mod9-detail-standalone`
++- 基线：`fbfd033`（mod.16 文档回填）；逆向提交 `62f8bff`
++- 提交信息：`checkpoint(build): mod.17 原生设置页崩溃收敛与说明项修复`
++- 范围：`mod/src/.../ModSettingsSupport.java`、`mod/mod-version.txt`、`scripts/mod/patch-mod17.py`、`scripts/mod/selfcheck.py`、`patches/mod17-settings-crash-hardening.patch`、本日志与任务板；`reverse/apk-mod` 为 gitignored 工作副本，按补丁脚本重建；未读取/打印密钥。
++
++## 1. 产物
++
++| 项 | 值 |
++| --- | --- |
++| APK 绝对路径 | `/home/user/samsung-weather/build/Weather-1.1.30.60-mod.17.apk` |
++| 大小 | `29026050` 字节 |
++| SHA-256 | `ba4e2584ea2d34d2ea3100ce8430f28ad1d44ca843416a3ad64fbbf917216d8a` |
++| versionName / versionCode | `1.1.30.60` / `113060000`（与 mod.16/原版一致；minSdk 30 / targetSdk 36） |
++| 签名 | `apksigner verify` = Verifies；v3=true，v1/v2/v3.1/v4=false，证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`（与历史一致） |
++| dex 取证 | `classes4.dex` 82180 B，含 `Lcom/samsung/android/watch/weather/mod/ModSettingsSupport;`、`renderModInfo`、`logRenderError`；不含 `ModSettingsActivity`/`ModSettingsClick` |
++
++## 2. 改动文件清单
++
++### mod 源码 / 版本
++
++| 文件 | 改动 |
++| --- | --- |
++| `mod/src/com/samsung/android/watch/weather/mod/ModSettingsSupport.java` | 新增（反射）：`renderModInfo(Object)` 依次 `findPreference(MOD_INFO_REFRESH/VERSION/ABOUT)` → `setVisible(true)` → `setTitle(String)` / `setSummary(String)`；`logRenderError(Throwable)`；全程 try/catch，缺资源/反射失败只打 `ModSettings` 日志不抛 |
++| `mod/mod-version.txt` | `16` → `17`（单一来源；`patch-mod16.py` 刷新 `mod_settings_version` 为 `1.1.30.60-mod.17`，中英同值） |
++
++### 脚本
++
++| 文件 | 改动 |
++| --- | --- |
++| `scripts/mod/patch-mod17.py` | 新增幂等补丁：① `X2/j.smali`（IsKidsMode）`invoke` 恒 `Boolean.FALSE`；② `CustomPreference.setTitle/setSummary` null→`""`；③ `EulaTextProviderImpl.getEulaTitle()` try/catch + null 回退 `GetEulaDefaultText.getEulaTitle()`；④ `SettingsStateProvider.getUnitName()` `:cond_5` 回退 metric 文案；⑤ `SettingsPrefFragment.onCreateView$lambda$2` 用 try/catch(Throwable) 包 `renderer.invoke`，catch 调 `ModSettingsSupport.logRenderError`，随后恒调 `ModSettingsSupport.renderModInfo(fragment)`；⑥ MOD_INFO 3 条 `CustomPreference` 增 key `MOD_INFO_REFRESH`/`MOD_INFO_VERSION`/`MOD_INFO_ABOUT`（保持 `persistent=false`）；所有均带标记、可重复运行 |
++| `scripts/mod/selfcheck.py` | 默认 APK 改 mod.17；`REQUIRED_CLASSES` 增 `ModSettingsSupport`；mod.16 版本/资源断言改为读取 `mod/mod-version.txt` 动态期望（=17）；新增 `mod17_checks()`：IsKidsMode/空安全/Eula fallback/unit fallback/渲染保护/XML keys/源码/classes4 dex 十六项断言 |
++
++### 资源 / 配置
++
++- `reverse/apk-mod/res/xml/weather_settings_preference.xml`：MOD_INFO 3 条 `CustomPreference` 增 `android:key`；其余 mod.16 内容不变。
++- `reverse/apk-mod/res/values*/mod_strings.xml`：`mod_settings_version=1.1.30.60-mod.17`（中英同值；`mod_info_*` 沿用 mod.16 文案）。
++- `reverse/apk-mod/assets/mod/config.properties`：`refresh.minutes=30`（host/key 未打印，已隐藏）。
++
++## 3. 门禁输出摘要（复现命令）
++
++```bash
++cd /home/user/samsung-weather
++source scripts/env-toolchain.sh
++bash scripts/mod/inject-config.sh
++python3 scripts/mod/patch-smali.py
++python3 scripts/mod/patch-manifest.py
++python3 scripts/mod/patch-add-city-bt.py
++python3 scripts/mod/patch-fgs-notification.py
++python3 scripts/mod/patch-add-city-ui.py
++python3 scripts/mod/patch-detail-standalone.py
++python3 scripts/mod/patch-refresh-scheduler.py
++python3 scripts/mod/patch-foreground-refresh.py
++python3 scripts/mod/patch-settings-ui.py
++python3 scripts/mod/patch-mod16.py
++python3 scripts/mod/patch-mod17.py
++bash scripts/mod/gen-payload-jvm.sh
++python3 scripts/mod/check-index-schema.py
++python3 scripts/mod/check-keys.py
++bash scripts/mod/test-icon-map.sh
++bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.17.apk
++python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.17.apk
++```
++
++关键输出：
++
++- 全量补丁：既有 mod.1~16 补丁均 skip/幂等；mod.16 版本刷新 `mod_settings_version=1.1.30.60-mod.17`；`patch-mod17.py` 首次 6 项全 patched，第二次运行 6 项全 skip（幂等通过）。
++- `gen-payload-jvm.sh`：`work/out/wear-dto-jvm.json` 1 weather/14 index；`wear-dto-jvm-2c.json` 2 weather/28 index。
++- `check-index-schema.py`：`index schema ok (11 fields non-null, 14 current types, alerts 9 keys, insights 13 keys)`（退出 0）。
++- `check-keys.py`：`key set matches sample: 0 missing, 0 extra`；sample 656 / generated 689。
++- `test-icon-map.sh`：`icon map: 59/59 cases ok`；`305->4 306->4 104->25`。
++- `build-mod-apk.sh`：apktool 2.12.1 重编译成功、classes4.dex 注入、zipalign、apksigner v3 签名成功。
++- `selfcheck.py build/Weather-1.1.30.60-mod.17.apk`：退出 0，`SELFCHECK PASSED`，**271 PASS / 0 FAIL**（255 行原有 + 16 行 mod.17 新增；日志 `build/mod17-selfcheck.log`）。
++
++## 4. 补丁锚点 marker（均在 smali 注释中，供 selfcheck 复核）
++
++1. `X2/j.smali`：`# [MOD] mod.17 force non-kids mode`
++2. `CustomPreference.smali`：`# [MOD] mod.17 null-safe setTitle/setSummary: null -> empty`
++3. `EulaTextProviderImpl.smali`：`# [MOD] mod.17 EulaTextProvider safe fallback`
++4. `SettingsStateProvider.smali`：`# [MOD] mod.17 unknown unit fallback`
++5. `SettingsPrefFragment.smali`：`# [MOD] mod.17 keep settings render alive + runtime MOD_INFO`
++6. `weather_settings_preference.xml`：`android:key="MOD_INFO_REFRESH|MOD_INFO_VERSION|MOD_INFO_ABOUT"`
++
++## 5. 已知边界
++
++- 构建期 apktool 只做 smali 汇编；已用 `dexdump -d` 确认 mod.17 补丁方法在 APK 内字节码链完整（IsKidsMode.invoke 仅 `sget-object FALSE; return-object`；EulaTextProviderImpl.getEulaTitle 含 try/catch；SettingsPrefFragment lambda 含 catch + `ModSettingsSupport.renderModInfo`）。
++- 无真机/adb，无法在构建线做运行期验证；真机复核清单见 `docs/logs/mod17-test.md` 与 `docs/deploy.md` mod.17 节。
+diff --git a/docs/logs/mod17-reverse.md b/docs/logs/mod17-reverse.md
+new file mode 100644
+index 0000000..86d6c49
+--- /dev/null
++++ b/docs/logs/mod17-reverse.md
+@@ -0,0 +1,67 @@
++# mod.17 逆向线记录：真机设置页闪退根因与 MOD_INFO 修复边界
++
++- 日期：2026-12-22（CST）
++- 分支：`feat/mod9-detail-standalone`
++- 基线：`fbfd033`（mod.16 文档回填提交）
++- 触发：真机安装 mod.16，详情页点「设置」仍直接闪退并退回「添加城市」界面。
++- 方法：只读核对 `reverse/jadx/sources/**` 与 `reverse/apk-mod/smali*/**`（实际打包字节码）；无真机 adb/logcat，结论为静态调用链证据 + 多层兜底。
++
++## 1. 结论（primary suspect）
++
++**mod.16 的 GalaxyStoreManager 补丁没有命中真正闪退点。** `SettingsViewModel.getAppUpdateState()` 本身对更新检查流带 `.catch`（`SettingsViewModel$getAppUpdateState$...`），且 `SettingsStateProvider.getAppUpdateResult()` 只读本地 `SettingsQueryDataSource.getAppUpdateStatus()`；Galaxy Store 远端异常不会成为设置页 FATAL 的必要路径。mod.16 只补丁 Galaxy Store，所以真机仍崩是预期结果。
++
++**真正与「真机配对/登录态」强相关、且模拟器不会走到的路径：`IsKidsMode.invoke()` → 三星账号/家庭远端链。**
++
++调用链：
++
++1. 设置页入口（ViewModel 构造即启动，`viewModelScope.launch`，无外层 catch）：
++   - `SettingsViewModel$1` 合并流：`userPolicyConsentRepo.observeUclAgreement()` + 条件 `isKidsMode.invoke()` + `observeParentConsentState()`；`isKidsMode` 结果一旦抛异常会直接打崩协程。
++   - `SettingsStateProvider.invoke()` / `getPrivacyPolicy()` 也调用 `isKidsMode.invoke()` 生成初始 `SettingsState`。
++2. `X2/j.smali`（`IsKidsMode` 实现，`implements IsKidsMode`）：
++   - 第 112 行 `WeatherPolicy.supportKidsMode()`；所有区域策略（China/Global/Korea/Japan）默认返回 `true`（`WeatherRegionPolicy$DefaultImpls.supportKidsMode`）。
++   - 第 126 行 `WeatherAccountManager.hasAccount()` → `SamsungAccountManager.hasAccount()` 查 `AccountManager.getAccountsByType(三星账号类型)`；模拟器无三星账号 → `false` → 立即返回 `false`（不复现）；真机配对了手机/登录三星账号 → `true` → 继续。
++   - 第 139 行 `getAccountCountryCode()`；非 KOR 后第 168 行 `isChildAccount()`。
++3. `SamsungAccountManager.isChildAccount()`（`smali_classes2`，行 966 起）：
++   - 行内 `.catch Ljava/lang/Exception` 只包住 `getAccountInfo()`（`try_start_0`/`try_start_1`）；
++   - 之后在 try 之外调用 `getFamilyMembers()`（行 711，三星账号家庭服务/远端）。该调用若因账号服务/网络/JSON/框架缺失（含 `Error`）抛出，`isChildAccount` 的 `catch (Exception)` 接不住，异常一路回到 `X2/j.invoke`，再进入 ViewModel/StateProvider 协程 → **未捕获异常 → 进程 FATAL**。
++   - 同为三星账号 SDK 入口的 `G2/f` 构造使用 `Lz6/e;->a()`；`G2/c` catch 后仍 `throw p0`，并不会吞异常。
++4. R-2（家长同意远端）：`ObserveParentConsentState` 只在 `isKidsMode == true` 时才被收集；本根因链与 R-2 共用 `IsKidsMode` 入口，强制 false 后该远端条件路径整体短路。
++
++**为何模拟器/此前静态验证没发现**：模拟器无三星账号 → `hasAccount=false`，`IsKidsMode` 短路为 false，不进入账号/家庭服务；且无 KVM/无 adb，无法复现真机配对态。mod.16 的 GalaxyStore 补丁只覆盖了另一条已被 flow.catch 兜住的路径。
++
++## 2. MOD_INFO 三条 CustomPreference 的静态结论（用户猜测点 1）
++
++- **不是 androidx 膨胀/状态恢复崩溃源**：
++  - `androidx.preference.PreferenceGroup.addPreference` 不禁止 null key；`Preference.dispatchSaveInstanceState`/`Preference.onSaveInstanceState` 会先判断 `hasKey()`；`android:persistent="false"` 时也不会读写 SharedPreferences。
++  - `MOD_INFO` 是合法 `PreferenceCategory`，3 条 `CustomPreference` 的 `android:title/@string` 引用都存在于 `mod_strings.xml`（中英）。
++- **但确实有展示 BUG（mod.16 说明项实际空白）**：
++  - `CustomPreference` 重写 `getTitle()/getSummary()` 返回子类私有字段 `title/summary`（构造初值 `""`）；XML 的 `android:title/android:summary` 只写入父类 `Preference.mTitle/mSummary`。
++  - 官方 `SettingsPrefRenderer.invoke` 只遍历 `SettingsPrefKeys.prefKeys` 里的业务 key 并调用 `setTitle/setSummary`；mod.16 的 3 条既无 key 也不在列表，永远不会被 `setTitle/setSummary`，`onBindViewHolder` 读到空串，所以显示空白/无文案。
++  - 同时无 key 也使 `findPreference("MOD_INFO_*")` 找不到它们，不能运行时填充。
++
++## 3. 其它静态排查过的真机路径与处置
++
++| 路径 | 结论 | 处置 |
++| --- | --- | --- |
++| `SettingsPrefRenderer.loadUseCurrentLocation` → `eulaTextProvider.getEulaTitle()` | `EulaTextProviderImpl.getEulaTitle()` 用 `runBlocking` 取 `ProfileRepo.getLegalTitle()`；`ProfileRoomDao.getLegalTitle` 查询 `TABLE_PROFILE_LEGAL`，无行时返回 null；`CustomPreference.setTitle(String)` 以 Kotlin `Intrinsics.checkNotNullParameter` 校验，null 会抛 `IllegalArgumentException`。真机若 legal 表空（独立模式跳过官方引导时可能）即崩。 | 两重兜底：`getEulaTitle` null/Throwable 回退 `GetEulaDefaultText`；`CustomPreference.setTitle/setSummary` 空安全 null→`""`。 |
++| `SettingsStateProvider.getUnitName(unit,country)` | `StandardUnitType` 为 4 分支 `when`；unit 为 null/未知时走到 `:cond_5` 的 `throw G1.a`（`NoWhenBranchMatchedException`）。 | `:cond_5` 改为 metric 默认文案 fallback。 |
++| `SettingsPrefFragment.onCreateView$lambda$2` → `renderer.invoke(state)` | 直接在主线程 Observer 回调内渲染，任一渲染项抛异常 → FATAL，无 catch。 | 整段 `try/catch(Throwable)` 捕获渲染异常并只记日志；随后仍执行 `ModSettingsSupport.renderModInfo`，页面保持打开。 |
++| `SettingsPrefFragment.onCreate` → `getViewModel().getIntent().getAppUpdateState()` | 走 `SettingsSideEffect.GetUpdateState`；真正的 `GetAppUpdateState` 收集流有 `.catch`；`SettingsStateProvider.getAppUpdateResult()` 仅读本地状态。 | 保留 mod.16 的 `GalaxyStoreManager.getAvailable()=false` 作为纵深冗余，但不把它当主修复。 |
++| `SettingsViewModel$1` 的 `UserPolicyConsentRepo.observeUclAgreement()` / `SettingsViewModel$2 observeUnitType` / `$3 StatusRepo.getStatus` | 均本地 DataStore/Room 流；无三星账号/远端调用。 | 不改。 |
++| `EulaTextProviderImpl.getEulaAgreeBtnResId/getEulaDisagreeBtnResId` → `GetEulaDefaultText.invoke` | 读 DeviceService 国家码选 CN/Global 资源；资源 id 均存在；即便异常也被 `SettingsPrefFragment` 渲染外层 catch 拦住，页面不崩。 | 不改；外层 catch 兜底。 |
++
++## 4. mod.17 最小修复方案（均已落地，脚本幂等）
++
++1. **`X2/j.smali`（IsKidsMode）`invoke(LM4/d;)Ljava/lang/Object;` 恒返回 `Boolean.FALSE`**：立刻切断真机三星账号 country/family/child 远端链（含 R-2 家长同意条件），模拟器/真机行为一致。
++2. **`CustomPreference.setTitle/setSummary` 空安全**：null → `""`；`notifyChanged()` 保留。
++3. **`EulaTextProviderImpl.getEulaTitle()`**：原逻辑包 try/catch(Throwable)，null/异常时回退 `getEulaDefaultText.invoke().getEulaTitle()`。
++4. **`SettingsStateProvider.getUnitName()`**：`:cond_5` 未知/空 unit 回退 `R.string.settings_units_metric_c_mm_kmh`。
++5. **`SettingsPrefFragment.onCreateView$lambda$2`**：`try { renderer.invoke(state); } catch (Throwable) { ModSettingsSupport.logRenderError(t); }`，之后恒调用 `ModSettingsSupport.renderModInfo(fragment)`。
++6. **`weather_settings_preference.xml`**：MOD_INFO 3 条 `CustomPreference` 增 `android:key="MOD_INFO_REFRESH|MOD_INFO_VERSION|MOD_INFO_ABOUT"`（仅用于查找/运行时填充，`persistent=false` 保持）。
++7. **`ModSettingsSupport.java`（classes4.dex）**：反射 `findPreference(key)` + `setTitle(String)` + `setSummary(String)` + `setVisible(true)`，标题/摘要取中英 `mod_strings` 与 `mod_settings_version`；全程 try/catch，缺资源/反射失败仅打日志不抛。
++8. 版本来源：`mod/mod-version.txt` 17 → `1.1.30.60-mod.17`（中英同值）。
++
++## 5. 风险与真机复核判据
++
++- 无真机 logcat/stacktrace，IsKidsMode 链为静态证据最强的主因；若真机仍有别的三星框架异常，settings 渲染外层 catch 与空安全兜底可避免崩溃，但可能造成个别条目空白；届时请抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref'`。
++- 真机需重复验证：配对手机+登录三星账号状态下，详情页→设置连续进出 ≥3 次不闪退；原生设置项可操作；底部 MOD_INFO 3 条文案中英显示正常；表圈滚动/聚焦正常。
+diff --git a/mod/mod-version.txt b/mod/mod-version.txt
+index 19c7bdb..98d9bcb 100644
+--- a/mod/mod-version.txt
++++ b/mod/mod-version.txt
+@@ -1 +1 @@
+-16
+\ No newline at end of file
++17
+diff --git a/mod/src/com/samsung/android/watch/weather/mod/ModSettingsSupport.java b/mod/src/com/samsung/android/watch/weather/mod/ModSettingsSupport.java
+new file mode 100644
+index 0000000..c2d9ae4
+--- /dev/null
++++ b/mod/src/com/samsung/android/watch/weather/mod/ModSettingsSupport.java
+@@ -0,0 +1,88 @@
++package com.samsung.android.watch.weather.mod;
++
++import android.content.Context;
++import android.content.res.Resources;
++import android.util.Log;
++
++import java.lang.reflect.Method;
++
++/**
++ * [MOD] mod.17：原生设置页兜底与 MOD_INFO 三行说明项运行时填充。
++ *
++ * 背景：CustomPreference 自己的 title/summary 是 Kotlin 字段，XML 的 android:title/summary
++ * 只写进父类 Preference.mTitle，onBindViewHolder 读取的是子类字段；因此 mod.16 仅插入 XML
++ * 不会显示文字，必须通过 setTitle/setSummary 注入。这里全部走反射，避免 compile-time
++ * 依赖官方 settings/view 类；任何异常只记日志，绝不向设置页抛回。
++ */
++public final class ModSettingsSupport {
++    private static final String TAG = "ModSettings";
++
++    public static void renderModInfo(Object fragment) {
++        if (fragment == null) {
++            return;
++        }
++        try {
++            Context ctx = (Context) invoke(fragment, "getContext", new Class<?>[0]);
++            if (ctx == null) {
++                return;
++            }
++            Resources res = ctx.getResources();
++            String pkg = ctx.getPackageName();
++            apply(fragment, res, pkg, "MOD_INFO_REFRESH",
++                    "mod_info_refresh_title", "mod_info_refresh_summary");
++            apply(fragment, res, pkg, "MOD_INFO_VERSION",
++                    "mod_info_version_title", "mod_settings_version");
++            apply(fragment, res, pkg, "MOD_INFO_ABOUT",
++                    "mod_info_about_title", "mod_info_about_summary");
++        } catch (Throwable t) {
++            logRenderError(t);
++        }
++    }
++
++    private static void apply(Object fragment, Resources res, String pkg, String key,
++                              String titleRes, String summaryRes) {
++        try {
++            Object pref = invoke(fragment, "findPreference", new Class<?>[]{CharSequence.class}, key);
++            if (pref == null) {
++                return;
++            }
++            String title = str(res, pkg, titleRes);
++            String summary = str(res, pkg, summaryRes);
++            invoke(pref, "setVisible", new Class<?>[]{boolean.class}, Boolean.TRUE);
++            invoke(pref, "setTitle", new Class<?>[]{String.class}, title);
++            invoke(pref, "setSummary", new Class<?>[]{String.class}, summary);
++        } catch (Throwable t) {
++            Log.w(TAG, "renderModInfo item failed: " + key, t);
++        }
++    }
++
++    private static String str(Resources res, String pkg, String name) {
++        int id = res.getIdentifier(name, "string", pkg);
++        if (id == 0) {
++            Log.w(TAG, "renderModInfo missing string: " + name);
++            return "";
++        }
++        return res.getString(id);
++    }
++
++    private static Object invoke(Object target, String name, Class<?>[] types, Object... args) throws Exception {
++        Method m = target.getClass().getMethod(name, types);
++        try {
++            m.setAccessible(true);
++        } catch (Throwable ignored) {
++            // public method on a framework class: accessibility is best-effort
++        }
++        return m.invoke(target, args);
++    }
++
++    public static void logRenderError(Throwable t) {
++        try {
++            Log.w(TAG, "native settings render failed; keep page alive", t);
++        } catch (Throwable ignored) {
++            // never let logging crash the settings page
++        }
++    }
++
++    private ModSettingsSupport() {
++    }
++}
+diff --git a/scripts/mod/patch-mod17.py b/scripts/mod/patch-mod17.py
+new file mode 100755
+index 0000000..e094a9c
+--- /dev/null
++++ b/scripts/mod/patch-mod17.py
+@@ -0,0 +1,270 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++[MOD] mod.17 补丁（幂等，在 mod.16 工作副本上重复运行）：
++
++真机反馈：mod.16 恢复官方设置页后点「设置」仍闪退回「添加城市」界面。
++静态复核发现 mod.9/mod.16 共同根因：
++  IsKidsMode.invoke() 在真机已登录三星账号（hasAccount=true）时进入
++  SamsungAccountManager.getAccountCountryCode()/isChildAccount()，后者在远端
++  getFamilyMembers() 路径没有 try/catch 兜底（isChildAccount 的 try 只包住
++  getAccountInfo 分支），任何账号服务/网络/Error 异常都会沿
++  SettingsViewModel$1(viewModelScope.launch) / SettingsStateProvider.getPrivacyPolicy
++  向上传播成 FATAL。模拟器没有三星账号，hasAccount=false 直接短路，所以从未复现。
++  mod.16 只把 GalaxyStoreManager.getAvailable() 置 false，且 SettingsViewModel
++  getAppUpdateState 本来就有 flow.catch，因此无法阻止该崩溃。
++
++本脚本同时修复用户点名的 MOD_INFO 问题：
++  CustomPreference 的 title/summary 是 Kotlin 私有字段，XML android:title 只写入
++  父类 mTitle，onBindViewHolder 读子类字段；mod.16 的 3 条说明项因未调用
++  setTitle/setSummary 实际为空白，且没有 android:key（虽不会导致 androidx
++  PreferenceGroup 抛异常，但无法被 findPreference 找到，也无法运行时填充）。
++
++补丁清单：
++  1. X2/j.smali（IsKidsMode）invoke 恒返回 Boolean.FALSE
++     —— 断开真机三星账号/家庭/家长同意远端链，同时消除 R-2 条件路径。
++  2. CustomPreference.setTitle/setSummary 空安全（null → ""）
++     —— 阻断任何 eulaTextProvider.getEulaTitle() 等 null 返回值触发 Kotlin
++        Intrinsics 参数校验 IllegalArgumentException。
++  3. EulaTextProviderImpl.getEulaTitle() 异常/null 回退到 GetEulaDefaultText
++     —— 设备 profile legal 表为空时不再把 null 交给 setTitle。
++  4. SettingsStateProvider.getUnitName() 未知/空 unit 兜底为 metric 文案
++     —— 避免 null/未知单位触发 NoWhenBranchMatchedException。
++  5. SettingsPrefFragment.onCreateView$lambda$2 用 try/catch(Throwable) 包住
++     renderer.invoke，并在之后调用 ModSettingsSupport.renderModInfo(fragment)
++     —— 渲染任何单项异常不再 FATAL（页面保持打开）；运行时填充 3 条 MOD_INFO。
++  6. weather_settings_preference.xml 的 MOD_INFO 三条 CustomPreference 加
++     android:key=MOD_INFO_REFRESH / MOD_INFO_VERSION / MOD_INFO_ABOUT，
++     供 ModSettingsSupport 反射 findPreference 并 setTitle/setSummary。
++  7. 版本串沿用 mod/mod-version.txt 单一来源，由 patch-mod16.py 幂等刷新。
++"""
++import os
++import re
++import sys
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++REVERSE = os.path.join(ROOT, "reverse/apk-mod")
++
++KIDS = os.path.join(REVERSE, "smali/X2/j.smali")
++CUSTOM_PREF = os.path.join(REVERSE, "smali/com/samsung/android/watch/app/view/CustomPreference.smali")
++EULA = os.path.join(REVERSE, "smali_classes2/com/samsung/android/weather/data/resource/eula/"
++                              "EulaTextProviderImpl.smali")
++SETTINGS_FRAG = os.path.join(REVERSE, "smali/com/samsung/android/watch/app/setting/settings/fragment/"
++                                      "SettingsPrefFragment.smali")
++STATE_PROVIDER = os.path.join(REVERSE, "smali/com/samsung/android/watch/app/setting/settings/state/"
++                                       "SettingsStateProvider.smali")
++SETTINGS_XML = os.path.join(REVERSE, "res/xml/weather_settings_preference.xml")
++
++M_KIDS = "# [MOD] mod.17 force non-kids mode"
++M_PREF = "# [MOD] mod.17 null-safe"
++M_EULA = "# [MOD] mod.17 EulaTextProvider safe fallback"
++M_FRAG = "# [MOD] mod.17 keep settings render alive + runtime MOD_INFO"
++M_UNIT = "# [MOD] mod.17 unknown unit fallback"
++
++
++def replace_method(text: str, header_re: str, new_body: str, marker: str, label: str):
++    if marker in text:
++        return None
++    pat = re.compile(header_re + r".*?\.end method", re.S)
++    m = pat.search(text)
++    if not m:
++        raise RuntimeError("method not found for %s: %s" % (label, header_re))
++    return pat.sub(lambda _m: new_body, text, count=1)
++
++
++def patch_kids() -> str:
++    text = open(KIDS, encoding="utf-8").read()
++    body = (
++        ".method public final invoke(LM4/d;)Ljava/lang/Object;\n"
++        "    .locals 1\n\n"
++        "    " + M_KIDS + ": never touch Samsung Account/family remote path on paired watch\n"
++        "    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;\n\n"
++        "    return-object v0\n"
++        ".end method"
++    )
++    new = replace_method(text, r"\.method public final invoke\(LM4/d;\)Ljava/lang/Object;", body, M_KIDS, "IsKidsMode")
++    if new is None:
++        return "skip (IsKidsMode already patched)"
++    open(KIDS, "w", encoding="utf-8").write(new)
++    return "patched: IsKidsMode.invoke() -> false"
++
++
++def patch_custom_pref() -> str:
++    text = open(CUSTOM_PREF, encoding="utf-8").read()
++    if M_PREF in text:
++        return "skip (CustomPreference already null-safe)"
++    title_body = (
++        ".method public final setTitle(Ljava/lang/String;)V\n"
++        "    .locals 1\n\n"
++        "    " + M_PREF + " setTitle: null -> empty\n"
++        "    if-eqz p1, :mod17_empty\n\n"
++        "    goto :mod17_store\n\n"
++        "    :mod17_empty\n"
++        "    const-string p1, \"\"\n\n"
++        "    :mod17_store\n"
++        "    iput-object p1, p0, Lcom/samsung/android/watch/app/view/CustomPreference;->title:Ljava/lang/String;\n\n"
++        "    invoke-virtual {p0}, Landroidx/preference/Preference;->notifyChanged()V\n\n"
++        "    return-void\n"
++        ".end method"
++    )
++    summary_body = title_body.replace("setTitle", "setSummary").replace("->title:", "->summary:")
++    # 修正方法头：setSummary 保持不变，字段替换已生效
++    pat_t = re.compile(r"\.method public final setTitle\(Ljava/lang/String;\)V.*?\.end method", re.S)
++    pat_s = re.compile(r"\.method public final setSummary\(Ljava/lang/String;\)V.*?\.end method", re.S)
++    if not pat_t.search(text) or not pat_s.search(text):
++        raise RuntimeError("CustomPreference setTitle/setSummary not found")
++    text = pat_t.sub(lambda _m: title_body, text, count=1)
++    text = pat_s.sub(lambda _m: summary_body, text, count=1)
++    open(CUSTOM_PREF, "w", encoding="utf-8").write(text)
++    return "patched: CustomPreference.setTitle/setSummary null-safe"
++
++
++def patch_eula() -> str:
++    text = open(EULA, encoding="utf-8").read()
++    body = (
++        ".method public getEulaTitle()Ljava/lang/String;\n"
++        "    .locals 3\n\n"
++        "    " + M_EULA + "\n"
++        "    :try_start_0\n"
++        "    new-instance v0, Lcom/samsung/android/weather/data/resource/eula/EulaTextProviderImpl$getEulaTitle$1;\n\n"
++        "    const/4 v1, 0x0\n\n"
++        "    invoke-direct {v0, p0, v1}, Lcom/samsung/android/weather/data/resource/eula/EulaTextProviderImpl$getEulaTitle$1;-><init>(Lcom/samsung/android/weather/data/resource/eula/EulaTextProviderImpl;LM4/d;)V\n\n"
++        "    sget-object v2, LM4/j;->a:LM4/j;\n\n"
++        "    invoke-static {v2, v0}, Lq6/x;->v(LM4/i;LW4/c;)Ljava/lang/Object;\n\n"
++        "    move-result-object v0\n\n"
++        "    check-cast v0, Ljava/lang/String;\n\n"
++        "    if-eqz v0, :mod17_fallback\n\n"
++        "    return-object v0\n"
++        "    :try_end_0\n"
++        "    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :mod17_catch\n\n"
++        "    :mod17_catch\n"
++        "    move-exception v0\n\n"
++        "    :mod17_fallback\n"
++        "    iget-object v0, p0, Lcom/samsung/android/weather/data/resource/eula/EulaTextProviderImpl;->getEulaDefaultText:Lcom/samsung/android/weather/data/usecase/GetEulaDefaultText;\n\n"
++        "    invoke-virtual {v0}, Lcom/samsung/android/weather/data/usecase/GetEulaDefaultText;->invoke()Lcom/samsung/android/weather/domain/resource/EulaTextProvider;\n\n"
++        "    move-result-object v0\n\n"
++        "    invoke-interface {v0}, Lcom/samsung/android/weather/domain/resource/EulaTextProvider;->getEulaTitle()Ljava/lang/String;\n\n"
++        "    move-result-object v0\n\n"
++        "    return-object v0\n"
++        ".end method"
++    )
++    new = replace_method(text, r"\.method public getEulaTitle\(\)Ljava/lang/String;", body, M_EULA, "EulaTextProviderImpl")
++    if new is None:
++        return "skip (EulaTextProviderImpl already patched)"
++    open(EULA, "w", encoding="utf-8").write(new)
++    return "patched: EulaTextProviderImpl.getEulaTitle null/throw fallback"
++
++
++def patch_settings_fragment() -> str:
++    text = open(SETTINGS_FRAG, encoding="utf-8").read()
++    body = (
++        ".method private static final onCreateView$lambda$2(Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefFragment;Lcom/samsung/android/watch/app/setting/settings/state/SettingsState;)LI4/y;\n"
++        "    .locals 2\n\n"
++        "    const-string v0, \"this$0\"\n\n"
++        "    invoke-static {p0, v0}, Lkotlin/jvm/internal/l;->e(Ljava/lang/Object;Ljava/lang/String;)V\n\n"
++        "    " + M_FRAG + "\n"
++        "    :try_start_0\n"
++        "    invoke-direct {p0}, Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefFragment;->getRenderer()Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefRenderer;\n\n"
++        "    move-result-object v0\n\n"
++        "    invoke-static {p1}, Lkotlin/jvm/internal/l;->b(Ljava/lang/Object;)V\n\n"
++        "    invoke-virtual {v0, p1}, Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefRenderer;->invoke(Lcom/samsung/android/watch/app/setting/settings/state/SettingsState;)V\n"
++        "    :try_end_0\n"
++        "    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :mod17_catch\n\n"
++        "    goto :mod17_after\n\n"
++        "    :mod17_catch\n"
++        "    move-exception v0\n\n"
++        "    invoke-static {v0}, Lcom/samsung/android/watch/weather/mod/ModSettingsSupport;->logRenderError(Ljava/lang/Throwable;)V\n\n"
++        "    :mod17_after\n"
++        "    invoke-static {p0}, Lcom/samsung/android/watch/weather/mod/ModSettingsSupport;->renderModInfo(Ljava/lang/Object;)V\n\n"
++        "    sget-object p0, LI4/y;->a:LI4/y;\n\n"
++        "    return-object p0\n"
++        ".end method"
++    )
++    new = replace_method(
++        text,
++        r"\.method private static final onCreateView\$lambda\$2\(Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefFragment;Lcom/samsung/android/watch/app/setting/settings/state/SettingsState;\)LI4/y;",
++        body, M_FRAG, "SettingsPrefFragment.onCreateView$lambda$2")
++    if new is None:
++        return "skip (SettingsPrefFragment render lambda already patched)"
++    open(SETTINGS_FRAG, "w", encoding="utf-8").write(new)
++    return "patched: SettingsPrefFragment render lambda guarded + MOD_INFO runtime render"
++
++
++def patch_unit_fallback() -> str:
++    text = open(STATE_PROVIDER, encoding="utf-8").read()
++    if M_UNIT in text:
++        return "skip (getUnitName fallback already patched)"
++    pat = re.compile(r"\.method private final getUnitName\(Lcom/samsung/android/weather/api/unit/StandardUnitType;Ljava/lang/String;\)Ljava/lang/String;.*?\.end method", re.S)
++    m = pat.search(text)
++    if not m:
++        raise RuntimeError("getUnitName method not found")
++    method = m.group(0)
++    old = (
++        "    :cond_5\n"
++        "    new-instance p0, LG1/a;\n\n"
++        "    invoke-direct {p0}, Ljava/lang/RuntimeException;-><init>()V\n\n"
++        "    throw p0\n"
++        ".end method"
++    )
++    new = (
++        "    :cond_5\n"
++        "    " + M_UNIT + "\n"
++        "    iget-object p0, p0, Lcom/samsung/android/watch/app/setting/settings/state/SettingsStateProvider;->application:Landroid/app/Application;\n\n"
++        "    sget p1, Lcom/samsung/android/watch/app/R$string;->settings_units_metric_c_mm_kmh:I\n\n"
++        "    invoke-virtual {p0, p1}, Landroid/content/Context;->getString(I)Ljava/lang/String;\n\n"
++        "    move-result-object p0\n\n"
++        "    invoke-static {p0}, Lkotlin/jvm/internal/l;->b(Ljava/lang/Object;)V\n\n"
++        "    return-object p0\n"
++        ".end method"
++    )
++    if old not in method:
++        raise RuntimeError("getUnitName :cond_5 anchor not found")
++    text = text[:m.start()] + method.replace(old, new, 1) + text[m.end():]
++    open(STATE_PROVIDER, "w", encoding="utf-8").write(text)
++    return "patched: SettingsStateProvider.getUnitName unknown/null unit fallback"
++
++
++def patch_xml_keys() -> str:
++    text = open(SETTINGS_XML, encoding="utf-8").read()
++    items = (
++        ("MOD_INFO_REFRESH", "mod_info_refresh_title"),
++        ("MOD_INFO_VERSION", "mod_info_version_title"),
++        ("MOD_INFO_ABOUT", "mod_info_about_title"),
++    )
++    changed = 0
++    for key, title_ref in items:
++        if 'android:key="%s"' % key in text:
++            continue
++        old = (
++            "        <com.samsung.android.watch.app.view.CustomPreference\n"
++            "            android:persistent=\"false\"\n"
++            "            android:title=\"@string/%s\"" % title_ref
++        )
++        new = (
++            "        <com.samsung.android.watch.app.view.CustomPreference\n"
++            "            android:key=\"%s\"\n"
++            "            android:persistent=\"false\"\n"
++            "            android:title=\"@string/%s\"" % (key, title_ref)
++        )
++        if old not in text:
++            raise RuntimeError("MOD_INFO XML anchor not found for %s" % key)
++        text = text.replace(old, new, 1)
++        changed += 1
++    if changed == 0:
++        return "skip (MOD_INFO keys already present)"
++    open(SETTINGS_XML, "w", encoding="utf-8").write(text)
++    return "patched: MOD_INFO CustomPreference keys added (%d)" % changed
++
++
++def main() -> int:
++    print(patch_kids())
++    print(patch_custom_pref())
++    print(patch_eula())
++    print(patch_unit_fallback())
++    print(patch_settings_fragment())
++    print(patch_xml_keys())
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index 0dce5ed..6f2ab8c 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -23,7 +23,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
+ AAPT = os.path.join(BUILD_TOOLS, "aapt")
+ DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
+ 
+-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.16.apk")
++DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.17.apk")
+ DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
+ 
+ MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
+@@ -46,6 +46,7 @@ REQUIRED_CLASSES = [
+     "com/samsung/android/watch/weather/mod/ui/CityAdapter",
+     "com/samsung/android/watch/weather/mod/ui/CityRow",
+     "com/samsung/android/watch/weather/mod/ui/Ui",
++    "com/samsung/android/watch/weather/mod/ModSettingsSupport",
+ ]
+ 
+ EXPECTED_PACKAGE = "com.samsung.android.watch.weather"
+@@ -676,9 +677,11 @@ def mod16_checks(apk: str) -> None:
+ 
+     # ---- 版本单一来源 ----
+     version_txt = os.path.join(ROOT, "mod/mod-version.txt")
+-    version_ok = os.path.exists(version_txt) \
+-        and open(version_txt, encoding="utf-8").read().strip() == "16"
+-    check(version_ok, "mod/mod-version.txt=16", "mod/mod-version.txt missing or != 16")
++    mod_num = open(version_txt, encoding="utf-8").read().strip() if os.path.exists(version_txt) else ""
++    version_ok = mod_num.isdigit() and int(mod_num) >= 16
++    check(version_ok, "mod/mod-version.txt=%s" % mod_num,
++          "mod/mod-version.txt missing or invalid: %r" % mod_num)
++    expected_version = "1.1.30.60-mod." + mod_num
+ 
+     # ---- 30 分钟刷新口径 ----
+     mod_config = open(os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModConfig.java"),
+@@ -757,8 +760,8 @@ def mod16_checks(apk: str) -> None:
+     for locale in ("values", "values-zh-rCN"):
+         sp = os.path.join(ROOT, "reverse/apk-mod/res", locale, "mod_strings.xml")
+         stext = open(sp, encoding="utf-8").read()
+-        check('mod_settings_version">1.1.30.60-mod.16<' in stext,
+-              "%s mod_settings_version=1.1.30.60-mod.16" % locale,
++        check('mod_settings_version">%s<' % expected_version in stext,
++              "%s mod_settings_version=%s" % (locale, expected_version),
+               "%s mod_settings_version wrong" % locale)
+         check("mod_info_about_summary" in stext, "%s about summary present" % locale,
+               "%s missing about summary" % locale)
+@@ -809,8 +812,8 @@ def mod16_checks(apk: str) -> None:
+         return
+     res = subprocess.run([AAPT, "dump", "--values", "resources", apk],
+                          capture_output=True, text=True).stdout
+-    check("mod_settings_version" in res and "1.1.30.60-mod.16" in res,
+-          "APK resources contain mod_settings_version=1.1.30.60-mod.16",
++    check("mod_settings_version" in res and expected_version in res,
++          "APK resources contain mod_settings_version=%s" % expected_version,
+           "APK resources missing mod_settings_version/value")
+     check("mod_info_about_summary" in res, "APK resources contain about summary",
+           "APK resources missing mod_info_about_summary")
+@@ -828,6 +831,82 @@ def mod16_checks(apk: str) -> None:
+                   "classes4.dex still contains ModSettings classes")
+ 
+ 
++def mod17_checks(apk: str) -> None:
++    """mod.17 真机设置页崩溃静态收敛补丁：IsKidsMode/渲染兜底/空安全/说明项。"""
++    kids = os.path.join(ROOT, "reverse/apk-mod/smali/X2/j.smali")
++    ktext = open(kids, encoding="utf-8").read()
++    check("# [MOD] mod.17 force non-kids mode" in ktext,
++          "IsKidsMode mod.17 marker present", "IsKidsMode missing mod.17 marker")
++    kbody = ktext.split(".method public final invoke(LM4/d;)Ljava/lang/Object;", 1)[-1]
++    check("Ljava/lang/Boolean;->FALSE" in kbody
++          and "getAccountCountryCode" not in kbody
++          and "isChildAccount" not in kbody and "getFamilyMembers" not in kbody,
++          "IsKidsMode.invoke returns false without account/family calls",
++          "IsKidsMode still reaches Samsung account/family path")
++
++    cp = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/view/CustomPreference.smali")
++    ctext = open(cp, encoding="utf-8").read()
++    check(ctext.count("# [MOD] mod.17 null-safe") == 2,
++          "CustomPreference setTitle/setSummary null-safe",
++          "CustomPreference null-safe patch missing")
++    for mname in ("setTitle", "setSummary"):
++        mb = ctext.split(".method public final %s(Ljava/lang/String;)V" % mname, 1)[-1].split(".end method", 1)[0]
++        check("if-eqz p1" in mb and 'const-string p1, ""' in mb,
++              "CustomPreference.%s handles null" % mname,
++              "CustomPreference.%s still rejects null" % mname)
++
++    eula = os.path.join(ROOT, "reverse/apk-mod/smali_classes2/com/samsung/android/weather/data/resource/"
++                               "eula/EulaTextProviderImpl.smali")
++    etext = open(eula, encoding="utf-8").read()
++    check("# [MOD] mod.17 EulaTextProvider safe fallback" in etext
++          and "getEulaDefaultText" in etext and ".catch Ljava/lang/Throwable;" in etext,
++          "EulaTextProviderImpl.getEulaTitle fallback present",
++          "EulaTextProviderImpl.getEulaTitle fallback missing")
++
++    unit = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/state/"
++                               "SettingsStateProvider.smali")
++    utext = open(unit, encoding="utf-8").read()
++    check("# [MOD] mod.17 unknown unit fallback" in utext
++          and "settings_units_metric_c_mm_kmh" in utext,
++          "SettingsStateProvider.getUnitName fallback present",
++          "SettingsStateProvider.getUnitName fallback missing")
++
++    frag = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/"
++                               "fragment/SettingsPrefFragment.smali")
++    ftext = open(frag, encoding="utf-8").read()
++    check("# [MOD] mod.17 keep settings render alive + runtime MOD_INFO" in ftext
++          and "ModSettingsSupport;->renderModInfo(Ljava/lang/Object;)V" in ftext
++          and "ModSettingsSupport;->logRenderError(Ljava/lang/Throwable;)V" in ftext
++          and ".catch Ljava/lang/Throwable;" in ftext,
++          "SettingsPrefFragment render lambda guarded and renders MOD_INFO",
++          "SettingsPrefFragment render guard / MOD_INFO render missing")
++
++    xml = os.path.join(ROOT, "reverse/apk-mod/res/xml/weather_settings_preference.xml")
++    xtext = open(xml, encoding="utf-8").read()
++    for key in ("MOD_INFO_REFRESH", "MOD_INFO_VERSION", "MOD_INFO_ABOUT"):
++        check('android:key="%s"' % key in xtext,
++              "settings XML key %s present" % key,
++              "settings XML key %s missing" % key)
++
++    support = os.path.join(ROOT, "mod/src/com/samsung/android/watch/weather/mod/ModSettingsSupport.java")
++    check(os.path.exists(support), "ModSettingsSupport.java present", "ModSettingsSupport.java missing")
++    if os.path.exists(support):
++        st = open(support, encoding="utf-8").read()
++        check("renderModInfo(Object fragment)" in st and "logRenderError(Throwable" in st,
++              "ModSettingsSupport methods present", "ModSettingsSupport methods missing")
++
++    if os.path.exists(apk):
++        with zipfile.ZipFile(apk) as z:
++            if "classes4.dex" in z.namelist():
++                dex_bytes = z.read("classes4.dex")
++                check(b"Lcom/samsung/android/watch/weather/mod/ModSettingsSupport;" in dex_bytes,
++                      "classes4.dex contains ModSettingsSupport",
++                      "classes4.dex missing ModSettingsSupport")
++                check(b"renderModInfo" in dex_bytes and b"logRenderError" in dex_bytes,
++                      "classes4.dex contains ModSettingsSupport methods",
++                      "classes4.dex missing ModSettingsSupport methods")
++
++
+ def main() -> int:
+     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
+     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
+@@ -855,6 +934,8 @@ def main() -> int:
+     mod15_checks()
+     print("== mod.16 insight + native settings ==")
+     mod16_checks(apk)
++    print("== mod.17 native settings crash hardening ==")
++    mod17_checks(apk)
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")
