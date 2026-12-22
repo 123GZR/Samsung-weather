@@ -493,3 +493,23 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 | 刷新间隔口径一致 | PASS | `ModConfig` 默认 30、`inject-config.sh REFRESH=30`、`local.properties=30`、APK `assets/mod/config.properties refresh.minutes=30`，与文案「每 30 分钟」一致 | 30 分钟周期功耗（R-7） |
 
 **验收结论：PASS（离线/静态），无阻断 BUG；带 3 个非阻断观察项（OBS-MOD16-01 雨/雷分句缺标点、OBS-MOD16-02 空气等级逗号读感、OBS-MOD16-03 负例统一落兜底）。** R-1（profile 规则位二次拦截）、R-2（家长同意远端条件触发）、R-4（三星框架路径仅真机可复现）及表圈焦点、30 分钟功耗、空态文案为真机待验项，承接 `docs/logs/mod16-test.md` §7–§8 清单。
+
+## 14. mod.17 验收（离线/静态 · 真机设置页闪退收敛 + MOD_INFO 修复）
+
+- 分支/HEAD：`feat/mod9-detail-standalone` / `9db95d6`（test 提交；build `774fa90`）
+- 产物：`build/Weather-1.1.30.60-mod.17.apk`（29026050 B，SHA-256 `ba4e2584ea2d34d2ea3100ce8430f28ad1d44ca843416a3ad64fbbf917216d8a`）
+- 详细命令、输出、边界与真机清单：`docs/logs/mod17-verify.md`、`docs/logs/mod17-test.md`、`docs/logs/mod17-reverse.md`
+- 边界：无真机/adb、无 KVM，未启动 VM；核心闪退修复待真机带三星账号态复测确认。
+
+| 验收项 | 结果 | 证据 |
+| --- | --- | --- |
+| 构建 / 签名 / 版本 | PASS | 大小 29026050、SHA-256 `ba4e2584…d8a` 与构建报告一致；apksigner `Verifies`（v3 only）；包名/版本/versionCode/minSdk 与原版一致 |
+| 自检门禁 | PASS | `selfcheck.py` 退出 0，271 PASS / 0 FAIL（mod.17 新增 16 项） |
+| 回归门禁 | PASS | schema 14/28 index + alerts 9 键 + insights 13 键；keys 0/0；icon 59/59；payload JVM 生成成功 |
+| 真机设置闪退主因（静态） | PASS（真机待验） | `IsKidsMode.invoke` 字节码恒 `Boolean.FALSE`（smali + classes.dex dexdump），切断 SamsungAccountManager country/isChildAccount/getFamilyMembers 真机账号链及 R-2 家长同意条件路径 |
+| MOD_INFO 说明项 | PASS（真机待验） | XML 补 key `MOD_INFO_REFRESH/VERSION/ABOUT`（APK xmltree 可见）；`ModSettingsSupport.renderModInfo` 反射 setTitle/setSummary；classes4.dex 含新类及 key 字符串；版本串 `1.1.30.60-mod.17` |
+| 渲染兜底 | PASS | 渲染回调 try/catch(Throwable)；CustomPreference setTitle/setSummary null→`""`；EulaTextProviderImpl.getEulaTitle 回退默认；getUnitName 未知单位回退 metric |
+| 既有能力保持 | PASS | GalaxyStore 恒 false 保留；洞察 13 键/每城 1 条门禁通过；mod.10 自建页残留 = 0；30 分钟配置一致 |
+| 安全 / 凭据 | PASS | 日志不含 host/key；config 仅 `refresh.minutes=30` |
+
+**验收结论：PASS（离线/静态），无阻断 BUG；`OBS-MOD17-01` 真机 logcat 缺失，主因基于静态最强证据；真机需按 `docs/deploy.md` mod.17 节清单复测（配对+三星账号态进出设置页 ≥3 次、MOD_INFO 3 条文案、AI 洞察回归）。**
