@@ -450,3 +450,73 @@ SettingsPrefFragment.onCreate → getAppUpdateState()
 ### 13.8 验证边界
 
 离线/静态 PASS：selfcheck 255 PASS/0 FAIL、schema 14/28 index + 9 alert + 13 insight、图标 59/59、keys 0 missing/extra、JVM 边界 harness 35 项 0 失败。**未启动 VM/adb、未连真机**；R-1（`supportInsightCard` 规则位二次拦截）、R-2（家长同意远端条件触发）、R-4（三星框架路径仅真机可复现）、R-7（30 分钟功耗）及表圈焦点/布局、无预警城市分支文案回退待真机按 `docs/logs/mod16-test.md` §7–§8 取证；观察项 OBS-MOD16-01/02/03 见 `docs/verify.md` §13。
+
+## 14. mod.17：原生设置页真机闪退收敛与 MOD_INFO 运行时填充（2026-12-22）
+
+> 证据基线：`docs/logs/mod17-reverse.md`（静态根因与复核边界）、`mod17-build.md`（补丁锚点/门禁）、`mod17-test.md`（dex/资源取证）、`mod17-verify.md`（验收矩阵）；`docs/verify.md` §14、`docs/deploy.md` mod.17 节。补丁归档 `patches/mod17-settings-crash-hardening.patch`。
+
+### 14.1 根因校正：GalaxyStore 路径不是 FATAL 源
+
+- `SettingsViewModel.getAppUpdateState()` 更新检查流自带 `.catch`；`SettingsStateProvider.getAppUpdateResult()` 只读本地 `SettingsQueryDataSource.getAppUpdateStatus()`。Galaxy Store 远端异常被流捕获，不构成设置页 FATAL 的必要路径。
+- mod.16 的 `GalaxyStoreManager.getAvailable()=false` 保留为纵深冗余，本版不再视为主修复；主因另在 IsKidsMode 账号链（§14.2）。
+
+### 14.2 IsKidsMode 真机账号链与强制 false
+
+**调用链（静态证据，无真机 logcat）**：
+
+```
+SettingsViewModel$1（viewModelScope.launch，无外层 catch）
+  合并流 observeUclAgreement() + 条件 isKidsMode.invoke() + observeParentConsentState()
+SettingsStateProvider.invoke() / getPrivacyPolicy()
+  └─ isKidsMode.invoke() 生成初始 SettingsState
+X2/j（IsKidsMode 实现）
+  ├─ WeatherPolicy.supportKidsMode()          全区域默认 true
+  ├─ WeatherAccountManager.hasAccount()
+  │    └─ SamsungAccountManager.hasAccount()   AccountManager.getAccountsByType(三星账号类型)
+  │         模拟器无账号 → false 短路（不复现）；真机配对/登录 → true 继续
+  ├─ getAccountCountryCode()
+  └─ isChildAccount()
+       SamsungAccountManager.isChildAccount()
+         .catch(Exception) 仅包住 getAccountInfo()
+         try 之外 → getFamilyMembers()（三星账号家庭服务/远端，行 711）
+         异常（含 Error）未被 catch(Exception) 接住 → 回 X2/j.invoke → 协程未捕获 → FATAL
+```
+
+- 强制方案：`X2/j.smali` `invoke` 恒返回 `Boolean.FALSE`（字节码仅 `sget-object FALSE; return-object`），立刻切断 country/family/child 远端链。
+- 连带短路：`ObserveParentConsentState` 只在 `isKidsMode==true` 时收集，强制 false 后 R-2 家长同意远端条件路径整体关闭；独立魔改手表不启用儿童模式，正常设置/隐私分支走非 kids 路径。
+
+### 14.3 渲染兜底链路
+
+设置页渲染路径上的其它真机专属异常点，按「单点空安全 + 外层 catch 保页面存活」分层兜底：
+
+| 点 | 异常风险 | mod.17 兜底 |
+| --- | --- | --- |
+| `EulaTextProviderImpl.getEulaTitle()` | `runBlocking` 取 legalTitle；legal 表空返回 null，`setTitle` 经 `Intrinsics.checkNotNullParameter` 抛 `IllegalArgumentException` | try/catch(Throwable)，null/异常回退 `GetEulaDefaultText.getEulaTitle()` |
+| `SettingsStateProvider.getUnitName()` | unit null/未知走 `when` 缺分支 → `NoWhenBranchMatchedException` | `:cond_5` 回退 metric 默认文案 `settings_units_metric_c_mm_kmh` |
+| `CustomPreference.setTitle/setSummary` | 子类私有字段 null 传入抛参数校验 | null → `""` 空安全，`notifyChanged()` 保留 |
+| `SettingsPrefFragment.onCreateView$lambda$2` | 主线程 Observer 回调内任一渲染项抛异常 → FATAL，无 catch | `try { renderer.invoke(state); } catch (Throwable) { ModSettingsSupport.logRenderError(t); }`，随后恒调 `ModSettingsSupport.renderModInfo(fragment)` |
+
+- 兜底副作用：外层 catch 捕获未知异常时页面保持打开，但个别条目可能空白；不闪退。空白条目需抓 logcat 回溯定位（OBS-MOD17-01）。
+
+### 14.4 MOD_INFO 运行时注入数据流与反射字段
+
+- **空白根因**：`CustomPreference.getTitle()/getSummary()` 读子类私有 `title/summary`（初值 `""`）；XML `android:title/android:summary` 只写父类 `mTitle/mSummary`。官方 `SettingsPrefRenderer` 只对 `SettingsPrefKeys` 业务 key 调 `setTitle/setSummary`；无 key 条目永不被填充，且 `findPreference` 找不到。
+- **mod.17 数据流**：
+
+```
+XML weather_settings_preference.xml
+  MOD_INFO Category → 3 条 CustomPreference
+    key=MOD_INFO_REFRESH / MOD_INFO_VERSION / MOD_INFO_ABOUT（persistent=false）
+渲染回调（renderer.invoke 之后）
+  └─ ModSettingsSupport.renderModInfo(fragment)
+       反射 findPreference(key) → setVisible(true) → setTitle(标题串) / setSummary(摘要串)
+         标题/摘要取 mod/res/values*/mod_strings.xml 与 mod_settings_version
+       全程 try/catch：缺资源/反射失败仅打 ModSettings 日志，不抛
+```
+
+- 反射字段：`android:key` 用于 `findPreference` 定位；标题/摘要不经 XML 父类字段传递，而由运行时 `setTitle/setSummary` 写入子类私有字段；版本串 `mod_settings_version` 由 `mod/mod-version.txt`（=17）单一来源生成，中英同值 `1.1.30.60-mod.17`。
+- 无 key 本身不是 androidx 崩溃源：`PreferenceGroup.addPreference` 不禁止 null key；save state 先判 `hasKey()`；`persistent=false` 不读写 SharedPreferences。补 key 的目的是可被运行时查找与填充。
+
+### 14.5 验证边界
+
+离线/静态 PASS：selfcheck 271 PASS / 0 FAIL（mod.17 新增 16 项）、schema 14/28 index + 9 alert + 13 insight、keys 0/0、icon 59/59、JVM 双城市 payload 生成成功；dexdump 复核 IsKidsMode 恒 FALSE、空安全、Eula/unit 回退、渲染 catch + `renderModInfo`、classes4 新增 `ModSettingsSupport`。**未启动 VM/adb、无 KVM、未连真机**，无真机 logcat；主因定位为静态最强证据（同时满足「模拟器无账号短路、真机配对账号必走、存在未受 catch 保护的 `getFamilyMembers`、mod.9/mod.16 共同未修」四条件）。真机判据：配对+登录三星账号态进出设置页 ≥3 次不崩、MOD_INFO 3 条文案显示、AI 洞察回归；清单见 `docs/logs/mod17-test.md` §6 与 `docs/deploy.md` mod.17 节。

@@ -157,6 +157,7 @@
 - **28 型回读链路**：DTO → `WearConverterKt.toInsightContent/toCard` → `Weather.insightContent` → `WeatherToDbExtKt.toInsightEntity`（14 列 `InsightContentEntity`，`key=locationKey`）→ `DbToWeatherExtKt.toInsightContent`（按 `order` 升序回 domain）。`getParseClass(28)` 命中 `default → EmptyAdditionalInfo.class`，`additionalInfoJson=""` 落库/回读均不解析附加 JSON；实体按 `locationKey` 隔离，多城市不串条。
 - 展示侧：`DetailInsightCardStateProvider` 过滤 `showDetail=true` 且 `!isExpired`；28 型 `isExpired` 恒 false，固定走 `toAIInsight`，只读 `title/content`，`url`/`additionalInfo` 不参与渲染。mod.16 另用 smali 补丁绕过 provider.invoke 的 `isChina()` 区域门禁（保留 `isEmpty()` 空数据门禁），详见 `docs/design.md` §13.4。
 - 备注：原生设置页 3 条说明项（刷新方式/版本/说明）与 `mod_settings_version` 版本串是设置 XML 与字符串资源（`mod/res/values*/mod_strings.xml`），**不是**天气 DTO 字段，不在本模型登记。
+- mod.17 仅改设置页运行时（IsKidsMode/渲染兜底/`ModSettingsSupport` 反射填充）与版本串资源，**未改** WearDto/WearWeatherDto schema 与任何 DTO 字段；§3.8 的 13 字段契约与 mod.16 口径一致。
 
 ### 3.9 `ContentRuleDto`（功能开关规则）
 

@@ -473,3 +473,47 @@
 - **R-7**：30 分钟刷新间隔功耗未实测；长待机观察电量与刷新频率，如回调 60 分钟需同步改文案与三处配置。
 - 其余待真机：表圈焦点/选中高亮/长文案换行、无预警城市走 UV/AQI/温差/大风/兜底分支的实际文案与空值安全回落；28 型洞察不随时间过期（`isExpired` 仅覆盖 ShortTermPrecipitation），本版不处理时效型文案。
 - **观察项（非阻断，不影响 PASS 结论）**：OBS-MOD16-01 雨/雷分支 content 风分句与「出门记得带好雨具。」之间缺标点；OBS-MOD16-02 空气分支「当前空气，{category}…」逗号读感略顿；OBS-MOD16-03 负例（UV5/优良空气/温差9 等）未命中前置分支时统一落兜底「今日天气」，仅带已观测要素。
+
+## 2026-12-22 · mod.17 · 原生设置页真机闪退收敛（IsKidsMode 账号链主因修复）+ MOD_INFO 说明项运行时填充
+
+> 逆向/构建/测试/验收线 2026-12-22 完成；提交链 `62f8bff`（reverse）→ `774fa90`（build）→ `9db95d6`（test）→ `e1234a4`（verify）。详细证据见 `docs/logs/mod17-reverse.md`、`mod17-build.md`、`mod17-test.md`、`mod17-verify.md` 与 `docs/verify.md` §14、`docs/deploy.md` mod.17 节；补丁归档 `patches/mod17-settings-crash-hardening.patch`。
+
+### 根因校正：mod.16 的 GalaxyStore 补丁不是真机闪退主因
+
+- **mod.16 结论复核**：`SettingsViewModel.getAppUpdateState()` 本身对更新检查流带 `.catch`，`SettingsStateProvider.getAppUpdateResult()` 只读本地 `SettingsQueryDataSource.getAppUpdateStatus()`；Galaxy Store 远端异常不会成为设置页 FATAL 的必要路径。mod.16 只补丁 `GalaxyStoreManager.getAvailable()`，未命中真正闪退点，故真机仍崩是预期结果。该补丁在本版保留为纵深冗余，但不再视为主修复。
+- **真正真机专属路径（静态最强证据，无真机 logcat）**：`IsKidsMode.invoke()`（`X2/j`）→ 三星账号/家庭远端链：
+  1. 设置页入口协程（`SettingsViewModel$1` 合并流，`viewModelScope.launch` 无外层 catch）条件调用 `isKidsMode.invoke()`；`SettingsStateProvider.invoke()` / `getPrivacyPolicy()` 也调 `isKidsMode` 生成初始 `SettingsState`，结果一旦抛异常直接打崩协程。
+  2. `X2/j`：`WeatherPolicy.supportKidsMode()` 全区域策略默认 `true`；`WeatherAccountManager.hasAccount()` → `SamsungAccountManager.hasAccount()` 查三星账号类型——模拟器无账号 → `false` 短路返回 `false`（不复现）；真机配对手机/登录三星账号 → `true` → 继续 `getAccountCountryCode()` → `isChildAccount()`。
+  3. `SamsungAccountManager.isChildAccount()`：`.catch(Exception)` 只包住 `getAccountInfo()`；其后在 try 之外调用 `getFamilyMembers()`（三星账号家庭服务/远端，行 711）。该调用若因账号服务/网络/JSON/框架缺失（含 `Error`）抛出，`catch(Exception)` 接不住，异常沿 `X2/j.invoke` 回到 ViewModel/StateProvider 协程 → 未捕获 → 进程 FATAL。
+  4. **R-2 家长同意远端同入口**：`ObserveParentConsentState` 只在 `isKidsMode == true` 时被收集；强制 IsKidsMode 恒 false 后该远端条件路径整体短路。
+- **为何模拟器/此前静态验证没发现**：模拟器无三星账号，`hasAccount=false` 短路，不进账号/家庭服务；且无 KVM/无 adb，无法复现真机配对态。
+
+### MOD_INFO 三条说明项：无 key 不是崩溃源，但确实空白
+
+- **不是 androidx 膨胀/状态恢复崩溃源**：`PreferenceGroup.addPreference` 不禁止 null key；`dispatchSaveInstanceState/onSaveInstanceState` 先判 `hasKey()`；`persistent="false"` 不读写 SharedPreferences；`MOD_INFO` 是合法 `PreferenceCategory`，3 条 `@string` 引用中英均存在。
+- **空白 BUG 根因**：`CustomPreference` 重写 `getTitle()/getSummary()` 返回子类私有字段 `title/summary`（构造初值 `""`）；XML `android:title/android:summary` 只写父类 `Preference.mTitle/mSummary`。官方 `SettingsPrefRenderer.invoke` 只遍历 `SettingsPrefKeys.prefKeys` 业务 key 调 `setTitle/setSummary`；mod.16 3 条既无 key 也不在列表，永不被填充，`onBindViewHolder` 读到空串 → 显示空白；同时无 key 使 `findPreference("MOD_INFO_*")` 找不到，无法运行时填充。
+
+### mod.17 修复（6 项补丁 + ModSettingsSupport，脚本幂等）
+
+1. **IsKidsMode 恒 false**：`X2/j.smali` `invoke` 恒返回 `Boolean.FALSE`，立刻切断真机三星账号 country/family/child 远端链（含 R-2 家长同意条件），模拟器/真机行为一致。
+2. **CustomPreference 空安全**：`setTitle/setSummary` null → `""`，`notifyChanged()` 保留。
+3. **EULA 标题兜底**：`EulaTextProviderImpl.getEulaTitle()` 包 try/catch(Throwable)，null/异常回退 `GetEulaDefaultText.getEulaTitle()`（legal 表空时不再抛 `IllegalArgumentException`）。
+4. **单位名兜底**：`SettingsStateProvider.getUnitName()` 未知/空 unit 回退 metric 默认文案（`settings_units_metric_c_mm_kmh`），不再 `NoWhenBranchMatchedException`。
+5. **渲染外层保护**：`SettingsPrefFragment.onCreateView$lambda$2` 用 `try/catch(Throwable)` 包 `renderer.invoke(state)`，异常只调 `ModSettingsSupport.logRenderError`，随后恒调 `ModSettingsSupport.renderModInfo(fragment)`，页面保持打开。
+6. **XML 补 key + 运行时注入**：`weather_settings_preference.xml` MOD_INFO 3 条增 `android:key="MOD_INFO_REFRESH" / "MOD_INFO_VERSION" / "MOD_INFO_ABOUT"`（`persistent=false` 保持）；新增 `mod/src/.../ModSettingsSupport.java`（classes4.dex）：反射 `findPreference(key)` → `setVisible(true)` → `setTitle(String)` / `setSummary(String)`，标题/摘要取中英 `mod_strings` 与 `mod_settings_version`；全程 try/catch，缺资源/反射失败仅打日志不抛。
+- 版本单一来源：`mod/mod-version.txt` = 17，生成 `mod_settings_version=1.1.30.60-mod.17`（中英同值）；mod.16 GalaxyStore 恒 false 补丁保留作冗余。
+
+### 门禁、取证与产物（离线/静态）
+
+- **门禁**：`selfcheck.py` 退出 0，`SELFCHECK PASSED`，**271 PASS / 0 FAIL**（mod.17 新增 16 项断言：IsKidsMode、CustomPreference×2、Eula fallback、unit fallback、fragment guard、3 个 XML key、ModSettingsSupport 源码/方法/classes4 dex）；`check-index-schema.py` 单城 14 / 双城 28 index、alerts 9 键、insights 13 键；`check-keys.py` 0 missing / 0 extra（sample 656 / generated 689）；`test-icon-map.sh` 59/59；JVM 双城市 payload 生成成功。
+- **dex 取证**：`X2/j.invoke` 仅 `sget-object FALSE; return-object`，无账号/家庭远端调用；`CustomPreference` setTitle/setSummary 含 null→`""` 分支；`EulaTextProviderImpl.getEulaTitle` 含 catch 与默认标题回退；`SettingsPrefFragment` lambda 含 `.catch Throwable` + `renderModInfo`；`classes4.dex`（82180 B）含 `ModSettingsSupport`/`renderModInfo`/`logRenderError` 与 3 个 key 字符串；四 dex 无 `ModSettingsActivity`/`ModSettingsClick`；APK 无 `mod_settings.xml`；`config.properties` 仅 `refresh.minutes=30`（host/key 隐藏未读）。
+- **产物**：`build/Weather-1.1.30.60-mod.17.apk`，29,026,050 B，SHA-256 `ba4e2584ea2d34d2ea3100ce8430f28ad1d44ca843416a3ad64fbbf917216d8a`；versionName `1.1.30.60` / versionCode `113060000`（minSdk 30 / targetSdk 36）；`apksigner verify` = Verifies（v3 only，v1/v2/v3.1/v4=false），证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`（与 mod.9~16 一致）。
+- **验证边界**：本轮**未启动 VM/adb、未连真机、无 KVM**，无真机 logcat/stacktrace；上述为静态调用链证据、dex 反汇编复核与门禁回归结论。真机部署与取证清单见 `docs/deploy.md` mod.17 节、`docs/logs/mod17-test.md` §6，验收矩阵见 `docs/verify.md` §14。
+
+### 真机待验项与观察项
+
+- **真机复测前提**：手表与手机配对且已登录三星账号（必须保留该账号态，这是 mod.17 主修复路径）。
+- 详情页 → 设置连续进出 ≥3 次（含熄屏/亮屏后再进）不闪退、不退回「添加城市」界面；原生设置项（单位/当前位置/自动刷新/权限/隐私/关于）可操作，表圈滚动/聚焦正常。
+- 底部 MOD_INFO 3 条真正显示：刷新方式 — 每 30 分钟 · 手动；版本 — `1.1.30.60-mod.17`；说明 — 独立联网版：不依赖手机与蓝牙。中英语言各看一次，无空行/重叠/不可聚焦。
+- 回归：详情页 AI 洞察卡片仍显示；刷新后天气/生活指数/空气/预警正常；30 分钟刷新功耗（R-7 既有观察项）。
+- **OBS-MOD17-01（非阻断）**：无真机 logcat，主因基于静态最强证据；渲染兜底可避免未知渲染异常崩溃，但可能使个别条目空白。若真机仍崩或出现空白条目，需抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref|IsKidsMode|SamsungAccount'` 回溯，必要时二轮定位补丁。

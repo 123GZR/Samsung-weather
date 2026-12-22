@@ -235,3 +235,48 @@ SettingsPrefFragment.onCreate
 | R-7 | 30 分钟刷新间隔功耗未实测（AlarmManager 周期在 WLAN 常驻场景耗电） | 配置四处统一为 30 | 长待机观察电量与刷新频率；回调 60 分钟需同步改文案与三处配置 |
 | — | 表圈焦点/选中高亮/长文案换行；无预警城市走 UV/AQI/温差/大风/兜底分支的实际文案与空值回落 | 资源未加 `selectable=false`；离线模板 7 分支确定性生成 | 表圈逐项聚焦；无预警城市逐分支对照 title/content |
 | R-3 | 28 型洞察不随时间过期（`isExpired` 仅覆盖 ShortTermPrecipitation） | 28 型 `isExpired` 恒 false | 本版不处理；接入时效型洞察时再评 |
+
+## 8. mod.17：原生设置页真机闪退收敛（IsKidsMode 账号链主因）与 MOD_INFO 修复
+
+> 历史：§6（mod.10 自有设置页过渡方案）已被 §7（mod.16 恢复官方 SettingsFragment）取代；本节在 §7 基础上校正 mod.16 的根因判断并补齐渲染兜底。证据：`docs/logs/mod17-reverse.md`、`mod17-build.md`、`mod17-test.md`、`mod17-verify.md`；验收 `docs/verify.md` §14，部署清单 `docs/deploy.md` mod.17 节。
+
+### 8.1 mod.16 GalaxyStore 结论校正
+
+- mod.16 将闪退主因归于 Galaxy Store 更新检查链并补丁 `GalaxyStoreManager.getAvailable()=false`。mod.17 复核：`SettingsViewModel.getAppUpdateState()` 流自带 `.catch`，`SettingsStateProvider.getAppUpdateResult()` 只读本地状态，Galaxy Store 远端异常不构成 FATAL 必要路径。该补丁保留为纵深冗余，但真机仍崩的主因不在此链。
+- 真正真机专属、模拟器走不到的路径是 IsKidsMode 三星账号/家庭远端链（§8.2）。
+
+### 8.2 主因链与补丁点
+
+**调用链**（静态证据，无真机 logcat）：
+
+```
+SettingsViewModel$1 / SettingsStateProvider.getPrivacyPolicy
+  └─ isKidsMode.invoke()
+X2/j（IsKidsMode）
+  ├─ supportKidsMode() 全区域默认 true
+  ├─ hasAccount() → SamsungAccountManager.hasAccount()
+  │    模拟器无账号 → false 短路；真机配对/登录 → true
+  ├─ getAccountCountryCode() → isChildAccount()
+  └─ SamsungAccountManager.isChildAccount()
+       catch(Exception) 仅包 getAccountInfo()
+       try 外 getFamilyMembers()（家庭服务/远端）抛异常未被接住 → 协程 FATAL
+```
+
+- 补丁①：`X2/j.smali` `invoke` 恒 `Boolean.FALSE`，切断 country/family/child 远端链；同时短路 R-2 家长同意远端条件路径（`ObserveParentConsentState` 仅 kids=true 时收集）。
+- 补丁②：`CustomPreference.setTitle/setSummary` null → `""` 空安全。
+- 补丁③：`EulaTextProviderImpl.getEulaTitle()` try/catch(Throwable)，null/异常回退 `GetEulaDefaultText.getEulaTitle()`。
+- 补丁④：`SettingsStateProvider.getUnitName()` 未知/空 unit 回退 metric 默认文案。
+- 补丁⑤：`SettingsPrefFragment.onCreateView$lambda$2` try/catch(Throwable) 包 `renderer.invoke`，异常只记 `logRenderError`，随后恒调 `ModSettingsSupport.renderModInfo`，页面保持打开。
+- 补丁⑥：XML MOD_INFO 3 条补 key `MOD_INFO_REFRESH/MOD_INFO_VERSION/MOD_INFO_ABOUT`（`persistent=false`）；`ModSettingsSupport`（classes4.dex）反射 `findPreference` + `setVisible(true)` + `setTitle/setSummary`，全程 try/catch。
+- 版本：`mod/mod-version.txt`=17 → `mod_settings_version=1.1.30.60-mod.17`（中英同值）。
+
+### 8.3 MOD_INFO 空白结论（补充 §7.5）
+
+- 无 `android:key` 不是 androidx 膨胀/状态恢复崩溃源（PreferenceGroup 不禁止 null key；save state 先 `hasKey()`；`persistent=false` 不持久化）。
+- 空白根因：`CustomPreference` 标题/摘要读子类私有字段（初值 `""`），XML 只写父类字段；官方 renderer 只对业务 key 填充。补 key 后由 `ModSettingsSupport` 运行时反射写入子类字段，3 条说明项才能真正显示。
+
+### 8.4 风险与真机判据
+
+- **待真机（必须配对+登录三星账号态，主修复路径）**：详情页 → 设置连续进出 ≥3 次（含熄屏/亮屏后再进）不闪退、不退回「添加城市」；原生设置项可操作；MOD_INFO 3 条文案（刷新方式/每 30 分钟 · 手动；版本/1.1.30.60-mod.17；说明/独立联网版：不依赖手机与蓝牙。）中英显示正常，表圈可聚焦；AI 洞察卡片回归正常。
+- **OBS-MOD17-01**：无真机 logcat，主因基于静态最强证据；外层 catch 可避免未知渲染异常崩溃，但可能使个别条目空白。若真机仍崩或出现空白，抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref|IsKidsMode|SamsungAccount'` 回溯后二轮定位。
+- R-7（30 分钟周期功耗）仍为既有观察项；无真机/adb/KVM，本轮未做运行期验证。
