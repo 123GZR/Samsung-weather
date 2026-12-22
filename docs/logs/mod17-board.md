@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 逆向线 | done | docs/logs/mod17-reverse.md | 静态根因：IsKidsMode→SamsungAccountManager→getFamilyMembers 真机账号链；MOD_INFO 无 key/未 setTitle 导致空白 |
 | 构建线 | done | ModSettingsSupport.java / patch-mod17.py / selfcheck.py / APK | `build/Weather-1.1.30.60-mod.17.apk`（门禁 271 PASS / 0 FAIL）；见 `docs/logs/mod17-build.md` |
-| 测试线 | pending | docs/logs/mod17-test.md + docs/deploy.md | APK/签名/dex/资源/门禁取证；真机清单 |
+| 测试线 | done | docs/logs/mod17-test.md + docs/deploy.md | APK/签名/dex/资源/门禁取证；真机清单 |
 | 验收线 | pending | docs/verify.md §14 + docs/logs/mod17-verify.md | 独立复核 |
 | 文档线 | pending | docs/CHANGELOG.md / design.md / parts / README / 本板 | 归档并回填 commit/push |
 

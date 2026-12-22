@@ -142,3 +142,34 @@ adb install -r -t build/Weather-1.1.30.60-mod.15.apk
 ### 待真机确认
 
 R-1 `supportInsightCard` 二次拦截、R-2 家长同意远端、R-4 三星框架路径镜像内不可复现、R-7 30 分钟功耗、表圈焦点/布局、预警过期后文案回退。完整静态取证与清单见 `docs/logs/mod16-test.md` §7–§8。
+
+## mod.17（真机设置页闪退静态收敛 + MOD_INFO 说明项修复）
+
+- 产物：`build/Weather-1.1.30.60-mod.17.apk`（29026050 B）
+- SHA-256：`ba4e2584ea2d34d2ea3100ce8430f28ad1d44ca843416a3ad64fbbf917216d8a`
+- 包名/版本：`com.samsung.android.watch.weather` / `1.1.30.60`（versionCode `113060000`，minSdk 30 / targetSdk 36）
+- 签名：v3 only，证书 `CN=Samsung Weather Mod, OU=dev, O=self, L=Foshan, ST=Guangdong, C=CN`，SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`
+- 分支/HEAD：`feat/mod9-detail-standalone` @ `774fa90`（构建提交 `checkpoint(build): mod.17 原生设置页崩溃收敛与说明项修复`）
+- 相对 mod.16：
+  - IsKidsMode（`X2/j`）恒 false，切断真机三星账号/家庭/家长同意远端链（mod.9/16 真机设置页闪退主因候选）；
+  - 渲染兜底：`SettingsPrefFragment` 渲染回调 try/catch；`CustomPreference.setTitle/setSummary` null→`""`；`EulaTextProviderImpl.getEulaTitle` 回退默认标题；`getUnitName` 未知单位回退 metric；
+  - MOD_INFO 3 条说明项补 `android:key` 并由 `ModSettingsSupport` 运行时 `setTitle/setSummary` 填充（修复 mod.16 因 `CustomPreference` 子类字段未赋值而空白的问题）；
+  - `GalaxyStoreManager.getAvailable()=false` 补丁保留作纵深冗余（但不再是主修复）。
+
+### 安装（覆盖、保留城市数据）
+
+```bash
+adb logcat -c
+adb install -r -t build/Weather-1.1.30.60-mod.17.apk
+# 或 push 后安装
+adb push build/Weather-1.1.30.60-mod.17.apk /sdcard/Download/
+adb install -r -t /sdcard/Download/Weather-1.1.30.60-mod.17.apk
+```
+
+### 真机验收（配对手机 + 登录三星账号态）
+
+1. 详情页 → 底部「设置」：进入官方原生设置页，不闪退、不退回添加城市页。
+2. 连续进出 ≥3 次；表圈滚动/聚焦正常；原厂设置项可操作。
+3. 底部 `MOD_INFO` 3 条实际显示：`刷新方式 / 每 30 分钟 · 手动`、`版本 / 1.1.30.60-mod.17`、`说明 / 独立联网版：不依赖手机与蓝牙。`
+4. logcat：`adb logcat -v threadtime | grep -E 'AndroidRuntime|FATAL EXCEPTION|ModSettings|SettingsPref'` 无 FATAL；如异常抓完整栈回报。
+5. 回归 AI 洞察卡片与天气刷新正常。
