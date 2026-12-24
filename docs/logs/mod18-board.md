@@ -16,3 +16,5 @@
 - 门禁：selfcheck 283 PASS / 0 FAIL；schema、keys、icon map 全 PASS；签名 v3 Verifies。
 - 真机待测：真实三星账号/家庭态、表圈手感、30 分钟后台功耗；旧版同 versionCode 问题已消除。
 - commit 链：`970c2fd`（feat(mod.18)：补丁/版本码/证据）→ `d3d9c6b`（docs(mod.18)：文档归档）→ 本回填提交（patch 归档 + board 状态）；远端 `origin/feat/mod9-detail-standalone`。
+
+- 模拟器快照（持久化）：`/home/user/vmdisk/wearos3-20261225-0032-mod.18已验.tar.gz`（659M；`wearos3-latest.tar.gz` 已指向该快照；含已安装 mod.18、privacy=0、佛山城市数据与刷新后的洞察）。
