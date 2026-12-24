@@ -23,7 +23,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
 AAPT = os.path.join(BUILD_TOOLS, "aapt")
 DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
 
-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.17.apk")
+DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.18.apk")
 DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
 
 MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
@@ -50,7 +50,7 @@ REQUIRED_CLASSES = [
 ]
 
 EXPECTED_PACKAGE = "com.samsung.android.watch.weather"
-EXPECTED_VERSION_CODE = "113060000"
+EXPECTED_VERSION_CODE = "113060018"
 
 failures = []
 
@@ -907,6 +907,84 @@ def mod17_checks(apk: str) -> None:
                       "classes4.dex missing ModSettingsSupport methods")
 
 
+def mod18_checks(apk: str) -> None:
+    """mod.18 导航重定向修复 + versionCode 可辨识：源码/smali/资源/APK 字节码断言。"""
+    version_txt = os.path.join(ROOT, "mod/mod-version.txt")
+    mod_num = open(version_txt, encoding="utf-8").read().strip()
+    check(mod_num == "18", "mod/mod-version.txt=18", "mod/mod-version.txt != 18: %r" % mod_num)
+    expected_version = "1.1.30.60-mod.18"
+
+    nav = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/"
+                               "settings/fragment/SettingsPrefNavigation.smali")
+    ntext = open(nav, encoding="utf-8").read()
+    check("# [MOD] mod.18 disable Nav.AddLocation redirect" in ntext,
+          "SettingsPrefNavigation mod.18 marker present",
+          "SettingsPrefNavigation missing mod.18 marker")
+    mbody = ntext.split(".method public navToAddLocation()V", 1)[-1].split(".end method", 1)[0]
+    check("return-void" in mbody
+          and "invoke-virtual" not in mbody and "invoke-static" not in mbody
+          and "action_global_to_add_location" not in mbody
+          and "NavController" not in mbody and "nav_graph" not in mbody,
+          "navToAddLocation() is pure no-op (no NavController/addlocation redirect)",
+          "navToAddLocation() still invokes NavController/action_global_to_add_location")
+    # 其余导航不能被误伤
+    for keep in ("navToEula", "navToPrivacy", "navToAbout", "navToUnit"):
+        kb = ntext.split(".method public %s()V" % keep, 1)[-1].split(".end method", 1)[0]
+        check("invoke-virtual" in kb and "return-void" in kb,
+              "SettingsPrefNavigation.%s still navigates" % keep,
+              "SettingsPrefNavigation.%s was broken by mod.18" % keep)
+    # 调用点核对：仅 SettingsPrefFragment side-effect 分发 + 接口/Intent 声明，不存在其它必需入口
+    frag = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/"
+                               "fragment/SettingsPrefFragment$observeSideEffect$2.smali")
+    ftext = open(frag, encoding="utf-8").read()
+    check("SettingsPrefNavigation;->navToAddLocation()V" in ftext,
+          "side-effect caller still routes Nav.AddLocation to navToAddLocation",
+          "side-effect caller no longer references navToAddLocation")
+
+    apktool = os.path.join(ROOT, "reverse/apk-mod/apktool.yml")
+    atext = open(apktool, encoding="utf-8").read()
+    vm = re.search(r"versionInfo:\s*\n\s*versionCode:\s*(\d+)\s*\n\s*versionName:\s*([^\s]+)", atext)
+    check(vm is not None and vm.group(1) == "113060018" and vm.group(2) == "1.1.30.60",
+          "apktool.yml versionCode=113060018 versionName=1.1.30.60",
+          "apktool.yml version mismatch: %r" % (vm.groups() if vm else None,))
+
+    # 中英文 mod_settings_version 同步到 mod.18
+    for locale in ("values", "values-zh-rCN"):
+        sp = os.path.join(ROOT, "reverse/apk-mod/res/%s/mod_strings.xml" % locale)
+        st = open(sp, encoding="utf-8").read()
+        check(('>%s<' % expected_version) in st,
+              "%s mod_settings_version=%s" % (locale, expected_version),
+              "%s mod_settings_version not %s" % (locale, expected_version))
+
+    # APK 字节码：classes.dex 中 navToAddLocation 仅 return-void；badging versionCode 已由 badging_checks 检查
+    if os.path.exists(apk):
+        with zipfile.ZipFile(apk) as z:
+            if "classes.dex" in z.namelist():
+                with tempfile.TemporaryDirectory() as tmp:
+                    dex_path = os.path.join(tmp, "classes.dex")
+                    with z.open("classes.dex") as src, open(dex_path, "wb") as dst:
+                        dst.write(src.read())
+                    out = subprocess.run([DEXDUMP, "-d", dex_path],
+                                         capture_output=True, text=True, errors="replace").stdout
+                mm = re.search(
+                    r"\|\[[0-9a-f]+\] com\.samsung\.android\.watch\.app\.setting\.settings\.fragment\."
+                    r"SettingsPrefNavigation\.navToAddLocation:\(\)V\n(.*?)\n\s*catches",
+                    out, re.S)
+                if mm is None:
+                    check(False, "", "dexdump: navToAddLocation method not found in APK classes.dex")
+                else:
+                    dbody = mm.group(1)
+                    n_ins = len(re.findall(r"\|\d{4}: ", dbody))
+                    check(n_ins == 1 and "return-void" in dbody
+                          and "action_global_to_add_location" not in dbody
+                          and "invoke-virtual" not in dbody,
+                          "dexdump: navToAddLocation is single return-void instruction",
+                          "dexdump: navToAddLocation body unexpected:\n" + dbody[:400])
+            else:
+                check(False, "", "APK missing classes.dex")
+
+
+
 def main() -> int:
     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
@@ -936,6 +1014,8 @@ def main() -> int:
     mod16_checks(apk)
     print("== mod.17 native settings crash hardening ==")
     mod17_checks(apk)
+    print("== mod.18 nav redirect no-op + versionCode ==")
+    mod18_checks(apk)
     print("== Config ==")
     config_checks()
     print("== JSON key set ==")

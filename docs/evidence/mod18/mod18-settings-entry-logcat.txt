@@ -1,0 +1,17 @@
+12-25 00:29:17.843 D/AndroidRuntime( 6128): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:29:17.946 I/AndroidRuntime( 6128): Using default boot image
+12-25 00:29:17.947 I/AndroidRuntime( 6128): Leaving lock profiling enabled
+12-25 00:29:19.550 D/AndroidRuntime( 6128): Calling main entry com.android.commands.input.Input
+12-25 00:29:19.767 D/AndroidRuntime( 6128): Shutting down VM
+12-25 00:29:19.907 I/[WEATHER_WEAR]( 5088): [DetailIntent] navigateToSetting
+12-25 00:29:20.000 I/[WEATHER_WEAR]SourceFile(2)( 5088):  [SideEffect] Setting
+12-25 00:29:20.447 I/[WEATHER_WEAR]( 5088):  onCreate arguments: null
+12-25 00:29:21.429 I/[WEATHER_WEAR]SourceFile(2)( 5088):  setting mvi side effect : com.samsung.android.watch.app.setting.settings.state.SettingsSideEffect$Nav$AddLocation@a0127e0
+12-25 00:29:21.431 I/[WEATHER_WEAR]SourceFile(2)( 5088):  setting mvi side effect : com.samsung.android.watch.app.setting.settings.state.SettingsSideEffect$GetUpdateState@3e46a99
+12-25 00:29:21.452 I/[WEATHER_WEAR]SourceFile(2)( 5088):  getAppUpdateState 0
+12-25 00:29:21.501 I/[WEATHER_WEAR]( 5088): [SettingsFragment] ON_CREATE
+12-25 00:29:21.506 I/[WEATHER_WEAR]( 5088): [SettingsPrefFragment] ON_CREATE
+12-25 00:29:21.515 I/[WEATHER_WEAR]( 5088): [SettingsFragment] ON_START
+12-25 00:29:21.519 I/[WEATHER_WEAR]( 5088): [SettingsPrefFragment] ON_START
+12-25 00:29:21.817 I/[WEATHER_WEAR]( 5088): [SettingsFragment] ON_RESUME
+12-25 00:29:21.819 I/[WEATHER_WEAR]( 5088): [SettingsPrefFragment] ON_RESUME

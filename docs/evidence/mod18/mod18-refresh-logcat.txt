@@ -1,0 +1,17 @@
+12-25 00:24:00.509 D/AndroidRuntime( 5457): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:24:00.539 I/AndroidRuntime( 5457): Using default boot image
+12-25 00:24:00.540 I/AndroidRuntime( 5457): Leaving lock profiling enabled
+12-25 00:24:01.523 D/AndroidRuntime( 5457): Calling main entry com.android.commands.input.Input
+12-25 00:24:01.628 D/AndroidRuntime( 5457): Shutting down VM
+12-25 00:24:01.733 I/[WEATHER_WEAR]( 5088): [DetailIntent] refreshWeather withContent : true, refreshState : ManualRefreshing, reason : 0
+12-25 00:24:02.173 I/[WEATHER_WEAR]( 5088): [DetailFragment] startRefreshScenario] standalone reason: 0
+12-25 00:24:02.524 D/[WEATHER-MOD]( 5088): mod refresh: source=foreground start
+12-25 00:24:15.451 D/[WEATHER-MOD]( 5088): save weathers ok
+12-25 00:24:15.458 D/[WEATHER-MOD]( 5088): save profile ok
+12-25 00:24:15.459 D/[WEATHER-MOD]( 5088): restore auto refresh ok
+12-25 00:24:15.469 D/[WEATHER-MOD]( 5088): data sync ok
+12-25 00:24:15.501 D/[WEATHER-MOD]( 5088): set favorite=cityId:101280805
+12-25 00:24:15.986 D/[WEATHER-MOD]( 5088): mod refresh: source=foreground done in 13462ms
+12-25 00:24:17.588 D/[WEATHER-MOD]( 5088): saved key=cityId:101280805 weathers=1 firstExist=1 daoCount=1
+12-25 00:24:20.251 I/[WEATHER_WEAR]( 5088): [DetailIntent] updateWeathers select Key : cityId:101280805
+12-25 00:24:20.443 D/[WEATHER-MOD]( 5088): guard: key=cityId:101280805 want=1798129320000 dbUpdateTime=1798129320000 provider=TWC -> OK

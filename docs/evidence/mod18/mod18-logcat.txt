@@ -1,0 +1,218 @@
+12-25 00:24:00.509 D/AndroidRuntime( 5457): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:24:00.539 I/AndroidRuntime( 5457): Using default boot image
+12-25 00:24:00.540 I/AndroidRuntime( 5457): Leaving lock profiling enabled
+12-25 00:24:01.523 D/AndroidRuntime( 5457): Calling main entry com.android.commands.input.Input
+12-25 00:24:01.628 D/AndroidRuntime( 5457): Shutting down VM
+12-25 00:24:01.733 I/[WEATHER_WEAR]( 5088): [DetailIntent] refreshWeather withContent : true, refreshState : ManualRefreshing, reason : 0
+12-25 00:24:01.762 I/[WEATHER_WEAR]SourceFile(2)( 5088):  [Observer] State Changed
+12-25 00:24:01.768 I/[WEATHER_WEAR]SourceFile(2)( 5088):  [SideEffect] RefreshWeather(withContent=true, reason=0)
+12-25 00:24:01.773 I/[WEATHER_WEAR]( 5088):  Tile Refresh Scenario] Start
+12-25 00:24:01.775 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Companion Scenario from 27 code 34
+12-25 00:24:01.785 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 2 code 0
+12-25 00:24:01.891 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 24 code 0
+12-25 00:24:01.943 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 21 code 0
+12-25 00:24:02.009 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 22 code 0
+12-25 00:24:02.044 I/[WEATHER_WEAR]( 5088):  LocationProviderCondition] status HIGH_ACCURACY
+12-25 00:24:02.045 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 4 code 0
+12-25 00:24:02.147 W/[WEATHER_WEAR]( 5088):  LocationPermissionCondition] PRECISE
+12-25 00:24:02.148 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 5 code 0
+12-25 00:24:02.166 W/[WEATHER_WEAR]( 5088):  BackgroundLocationPermissionCondition] : true 
+12-25 00:24:02.168 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 26 code 0
+12-25 00:24:02.169 I/[WEATHER_WEAR]( 5088):  Condition] Complete
+12-25 00:24:02.171 I/[WEATHER_WEAR]( 5088):  RefreshScenarioHandler] Standalone Scenario from 17 code 100
+12-25 00:24:02.173 I/[WEATHER_WEAR]( 5088): [DetailFragment] startRefreshScenario] standalone reason: 0
+12-25 00:24:02.309 I/[WEATHER_WEAR]( 5088):  ConditionManager] finish k, IDLE
+12-25 00:24:02.315 I/[WEATHER_WEAR]( 5088):  ConditionManager] finish m, IDLE
+12-25 00:24:02.524 D/[WEATHER-MOD]( 5088): mod refresh: source=foreground start
+12-25 00:24:03.326 I/[WEATHER_WEAR]( 5088):  RefreshForegroundInfo] getRefreshForegroundInfo called
+12-25 00:24:15.391 I/[WEATHER_WEAR]SourceFile(3)( 5088): [SaveDeliveredWeatherData] SaveDeliveredWeatherData] invoke size: 1
+12-25 00:24:15.451 D/[WEATHER-MOD]( 5088): save weathers ok
+12-25 00:24:15.458 I/[WEATHER_WEAR]( 5088): [SaveDeliveredProfileData] invoke
+12-25 00:24:15.458 D/[WEATHER-MOD]( 5088): save profile ok
+12-25 00:24:15.459 I/[WEATHER_WEAR]( 5088):  RestoreAutoRefresh] reschedule
+12-25 00:24:15.459 D/[WEATHER-MOD]( 5088): restore auto refresh ok
+12-25 00:24:15.469 D/[WEATHER-MOD]( 5088): data sync ok
+12-25 00:24:15.501 D/[WEATHER-MOD]( 5088): set favorite=cityId:101280805
+12-25 00:24:15.777 I/[WEATHER_WEAR]( 5088): [DataSyncManager] sync reason : DataSyncReason.FAVORITE_LOCATION_UPDATED
+12-25 00:24:15.778 I/[WEATHER_WEAR]( 5088):  requestUpdateComplication called
+12-25 00:24:15.811 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.watch.watchface.complicationhelper
+12-25 00:24:15.891 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : FAVORITE_LOCATION_UPDATED, pkg: com.samsung.android.weather.devopts
+12-25 00:24:15.970 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : FAVORITE_LOCATION_UPDATED, pkg: com.samsung.android.weather.api.app
+12-25 00:24:15.975 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.weather.devopts
+12-25 00:24:15.986 D/[WEATHER-MOD]( 5088): mod refresh: source=foreground done in 13462ms
+12-25 00:24:16.000 I/[WEATHER_WEAR]( 5088): [AutoSetWidgetDataSync] reason : FAVORITE_LOCATION_UPDATED
+12-25 00:24:16.002 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.weather.api.app
+12-25 00:24:16.020 I/[WEATHER_WEAR]( 5088): [AutoSetWidgetDataSync] reason : WEAR_DATA_RECEIVED
+12-25 00:24:17.588 D/[WEATHER-MOD]( 5088): saved key=cityId:101280805 weathers=1 firstExist=1 daoCount=1
+12-25 00:24:20.200 I/[WEATHER_WEAR]( 5088):  checkToday] now - 24, target - 24
+12-25 00:24:20.251 I/[WEATHER_WEAR]( 5088): [DetailIntent] updateWeathers select Key : cityId:101280805
+12-25 00:24:20.255 I/[WEATHER_WEAR]SourceFile(2)( 5088):  [Observer] State Changed
+12-25 00:24:20.443 D/[WEATHER-MOD]( 5088): guard: key=cityId:101280805 want=1798129320000 dbUpdateTime=1798129320000 provider=TWC -> OK
+12-25 00:24:49.695 D/AndroidRuntime( 5544): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:24:49.737 I/AndroidRuntime( 5544): Using default boot image
+12-25 00:24:49.737 I/AndroidRuntime( 5544): Leaving lock profiling enabled
+12-25 00:24:50.736 D/AndroidRuntime( 5544): Calling main entry com.android.commands.input.Input
+12-25 00:24:51.147 D/AndroidRuntime( 5544): Shutting down VM
+12-25 00:24:53.006 D/AndroidRuntime( 5556): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:24:53.035 I/AndroidRuntime( 5556): Using default boot image
+12-25 00:24:53.035 I/AndroidRuntime( 5556): Leaving lock profiling enabled
+12-25 00:24:54.187 D/AndroidRuntime( 5556): Calling main entry com.android.commands.input.Input
+12-25 00:24:54.659 D/AndroidRuntime( 5556): Shutting down VM
+12-25 00:24:56.727 D/AndroidRuntime( 5568): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:24:56.755 I/AndroidRuntime( 5568): Using default boot image
+12-25 00:24:56.755 I/AndroidRuntime( 5568): Leaving lock profiling enabled
+12-25 00:24:57.835 D/AndroidRuntime( 5568): Calling main entry com.android.commands.input.Input
+12-25 00:24:58.291 D/AndroidRuntime( 5568): Shutting down VM
+12-25 00:25:12.325 D/AndroidRuntime( 5591): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:12.355 I/AndroidRuntime( 5591): Using default boot image
+12-25 00:25:12.356 I/AndroidRuntime( 5591): Leaving lock profiling enabled
+12-25 00:25:13.358 D/AndroidRuntime( 5591): Calling main entry com.android.commands.input.Input
+12-25 00:25:13.927 D/AndroidRuntime( 5591): Shutting down VM
+12-25 00:25:15.801 D/AndroidRuntime( 5603): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:15.830 I/AndroidRuntime( 5603): Using default boot image
+12-25 00:25:15.831 I/AndroidRuntime( 5603): Leaving lock profiling enabled
+12-25 00:25:16.789 D/AndroidRuntime( 5603): Calling main entry com.android.commands.input.Input
+12-25 00:25:17.430 D/AndroidRuntime( 5603): Shutting down VM
+12-25 00:25:19.156 D/AndroidRuntime( 5616): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:19.188 I/AndroidRuntime( 5616): Using default boot image
+12-25 00:25:19.189 I/AndroidRuntime( 5616): Leaving lock profiling enabled
+12-25 00:25:20.147 D/AndroidRuntime( 5616): Calling main entry com.android.commands.input.Input
+12-25 00:25:20.632 I/[WEATHER_WEAR]( 5088): [SunArcView] checkTime Night
+12-25 00:25:20.639 I/[WEATHER_WEAR]( 5088): [SunArcView] draw nothing
+12-25 00:25:20.698 D/AndroidRuntime( 5616): Shutting down VM
+12-25 00:25:23.157 D/AndroidRuntime( 5628): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:23.242 I/AndroidRuntime( 5628): Using default boot image
+12-25 00:25:23.242 I/AndroidRuntime( 5628): Leaving lock profiling enabled
+12-25 00:25:24.227 I/[WEATHER_WEAR]SourceFile(3)( 5088): [SaveDeliveredWeatherData] SaveDeliveredWeatherData] invoke size: 1
+12-25 00:25:24.298 D/[WEATHER-MOD]( 5088): save weathers ok
+12-25 00:25:24.300 I/[WEATHER_WEAR]( 5088): [SaveDeliveredProfileData] invoke
+12-25 00:25:24.300 D/[WEATHER-MOD]( 5088): save profile ok
+12-25 00:25:24.318 I/[WEATHER_WEAR]( 5088):  RestoreAutoRefresh] reschedule
+12-25 00:25:24.319 D/[WEATHER-MOD]( 5088): restore auto refresh ok
+12-25 00:25:24.371 D/[WEATHER-MOD]( 5088): data sync ok
+12-25 00:25:24.394 D/[WEATHER-MOD]( 5088): set favorite=cityId:101280805
+12-25 00:25:24.810 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.watch.watchface.complicationhelper
+12-25 00:25:24.879 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.weather.devopts
+12-25 00:25:24.942 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.weather.api.app
+12-25 00:25:25.006 I/[WEATHER_WEAR]( 5088): [AutoSetWidgetDataSync] reason : WEAR_DATA_RECEIVED
+12-25 00:25:25.761 D/[WEATHER-MOD]( 5088): saved key=cityId:101280805 weathers=1 firstExist=1 daoCount=1
+12-25 00:25:26.228 D/AndroidRuntime( 5628): Calling main entry com.android.commands.input.Input
+12-25 00:25:26.861 D/AndroidRuntime( 5628): Shutting down VM
+12-25 00:25:28.009 I/[WEATHER_WEAR]( 5088): [DataSyncManager] sync reason : DataSyncReason.FORECAST_UPDATED
+12-25 00:25:28.041 I/[WEATHER_WEAR]( 5088):  requestUpdateComplication called
+12-25 00:25:28.244 I/[WEATHER_WEAR]( 5088): [AutoSetWidgetDataSync] reason : FORECAST_UPDATED
+12-25 00:25:28.270 D/[WEATHER-MOD]( 5088): guard: row missing key=cityId:101280805
+12-25 00:25:28.270 D/[WEATHER-MOD]( 5088): guard: db drift detected, rewrite once
+12-25 00:25:28.271 I/[WEATHER_WEAR]SourceFile(3)( 5088): [SaveDeliveredWeatherData] SaveDeliveredWeatherData] invoke size: 1
+12-25 00:25:28.303 D/[WEATHER-MOD]( 5088): save weathers ok
+12-25 00:25:28.304 I/[WEATHER_WEAR]( 5088): [SaveDeliveredProfileData] invoke
+12-25 00:25:28.305 D/[WEATHER-MOD]( 5088): save profile ok
+12-25 00:25:28.326 I/[WEATHER_WEAR]( 5088):  RestoreAutoRefresh] reschedule
+12-25 00:25:28.327 D/[WEATHER-MOD]( 5088): restore auto refresh ok
+12-25 00:25:28.339 D/[WEATHER-MOD]( 5088): data sync ok
+12-25 00:25:28.388 I/[WEATHER_WEAR]( 5088):  [Observer] Weather Changed
+12-25 00:25:28.704 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.watch.watchface.complicationhelper
+12-25 00:25:28.745 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.weather.devopts
+12-25 00:25:28.814 I/[WEATHER_WEAR]( 5088):  CorpAppDataSync] publish dev reason : WEAR_DATA_RECEIVED, pkg: com.samsung.android.weather.api.app
+12-25 00:25:28.860 I/[WEATHER_WEAR]( 5088): [AutoSetWidgetDataSync] reason : WEAR_DATA_RECEIVED
+12-25 00:25:29.507 I/[WEATHER_WEAR]( 5088):  checkToday] now - 24, target - 24
+12-25 00:25:29.529 I/[WEATHER_WEAR]( 5088): [DetailIntent] updateWeathers select Key : cityId:101280805
+12-25 00:25:29.537 I/[WEATHER_WEAR]SourceFile(2)( 5088):  [Observer] State Changed
+12-25 00:25:31.482 I/[WEATHER_WEAR]( 5088): [DataSyncManager] sync reason : DataSyncReason.FORECAST_UPDATED
+12-25 00:25:31.483 I/[WEATHER_WEAR]( 5088):  requestUpdateComplication called
+12-25 00:25:31.599 I/[WEATHER_WEAR]( 5088):  [Observer] Weather Changed
+12-25 00:25:31.658 I/[WEATHER_WEAR]( 5088): [AutoSetWidgetDataSync] reason : FORECAST_UPDATED
+12-25 00:25:31.667 D/[WEATHER-MOD]( 5088): guard: key=cityId:101280805 want=1798129320000 dbUpdateTime=1798129320000 provider=TWC -> OK
+12-25 00:25:32.445 I/[WEATHER_WEAR]( 5088):  checkToday] now - 24, target - 24
+12-25 00:25:32.491 I/[WEATHER_WEAR]( 5088): [DetailIntent] updateWeathers select Key : cityId:101280805
+12-25 00:25:32.495 I/[WEATHER_WEAR]SourceFile(2)( 5088):  [Observer] State Changed
+12-25 00:25:44.756 D/AndroidRuntime( 5673): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:44.786 I/AndroidRuntime( 5673): Using default boot image
+12-25 00:25:44.787 I/AndroidRuntime( 5673): Leaving lock profiling enabled
+12-25 00:25:45.794 D/AndroidRuntime( 5673): Calling main entry com.android.commands.input.Input
+12-25 00:25:46.292 D/AndroidRuntime( 5673): Shutting down VM
+12-25 00:25:48.647 D/AndroidRuntime( 5685): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:48.731 I/AndroidRuntime( 5685): Using default boot image
+12-25 00:25:48.732 I/AndroidRuntime( 5685): Leaving lock profiling enabled
+12-25 00:25:49.995 D/AndroidRuntime( 5685): Calling main entry com.android.commands.input.Input
+12-25 00:25:50.429 D/AndroidRuntime( 5685): Shutting down VM
+12-25 00:25:52.118 D/AndroidRuntime( 5697): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:25:52.157 I/AndroidRuntime( 5697): Using default boot image
+12-25 00:25:52.157 I/AndroidRuntime( 5697): Leaving lock profiling enabled
+12-25 00:25:55.458 D/AndroidRuntime( 5697): Calling main entry com.android.commands.input.Input
+12-25 00:25:55.905 D/AndroidRuntime( 5697): Shutting down VM
+12-25 00:26:25.711 D/AndroidRuntime( 5730): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:25.784 I/AndroidRuntime( 5730): Using default boot image
+12-25 00:26:25.784 I/AndroidRuntime( 5730): Leaving lock profiling enabled
+12-25 00:26:26.943 D/AndroidRuntime( 5730): Calling main entry com.android.commands.input.Input
+12-25 00:26:27.376 D/AndroidRuntime( 5730): Shutting down VM
+12-25 00:26:28.956 D/AndroidRuntime( 5742): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:28.983 I/AndroidRuntime( 5742): Using default boot image
+12-25 00:26:28.984 I/AndroidRuntime( 5742): Leaving lock profiling enabled
+12-25 00:26:30.672 D/AndroidRuntime( 5742): Calling main entry com.android.commands.input.Input
+12-25 00:26:31.124 D/AndroidRuntime( 5742): Shutting down VM
+12-25 00:26:32.876 D/AndroidRuntime( 5754): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:32.905 I/AndroidRuntime( 5754): Using default boot image
+12-25 00:26:32.906 I/AndroidRuntime( 5754): Leaving lock profiling enabled
+12-25 00:26:33.869 D/AndroidRuntime( 5754): Calling main entry com.android.commands.input.Input
+12-25 00:26:34.259 D/AndroidRuntime( 5754): Shutting down VM
+12-25 00:26:36.385 D/AndroidRuntime( 5766): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:36.454 I/AndroidRuntime( 5766): Using default boot image
+12-25 00:26:36.454 I/AndroidRuntime( 5766): Leaving lock profiling enabled
+12-25 00:26:37.462 D/AndroidRuntime( 5766): Calling main entry com.android.commands.input.Input
+12-25 00:26:38.017 D/AndroidRuntime( 5766): Shutting down VM
+12-25 00:26:39.867 D/AndroidRuntime( 5778): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:39.896 I/AndroidRuntime( 5778): Using default boot image
+12-25 00:26:39.896 I/AndroidRuntime( 5778): Leaving lock profiling enabled
+12-25 00:26:40.855 D/AndroidRuntime( 5778): Calling main entry com.android.commands.input.Input
+12-25 00:26:41.251 D/AndroidRuntime( 5778): Shutting down VM
+12-25 00:26:43.095 D/AndroidRuntime( 5790): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:43.128 I/AndroidRuntime( 5790): Using default boot image
+12-25 00:26:43.128 I/AndroidRuntime( 5790): Leaving lock profiling enabled
+12-25 00:26:44.193 D/AndroidRuntime( 5790): Calling main entry com.android.commands.input.Input
+12-25 00:26:44.617 D/AndroidRuntime( 5790): Shutting down VM
+12-25 00:26:46.502 D/AndroidRuntime( 5802): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:46.530 I/AndroidRuntime( 5802): Using default boot image
+12-25 00:26:46.533 I/AndroidRuntime( 5802): Leaving lock profiling enabled
+12-25 00:26:47.451 D/AndroidRuntime( 5802): Calling main entry com.android.commands.input.Input
+12-25 00:26:47.844 D/AndroidRuntime( 5802): Shutting down VM
+12-25 00:26:49.548 D/AndroidRuntime( 5814): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:49.576 I/AndroidRuntime( 5814): Using default boot image
+12-25 00:26:49.577 I/AndroidRuntime( 5814): Leaving lock profiling enabled
+12-25 00:26:50.541 D/AndroidRuntime( 5814): Calling main entry com.android.commands.input.Input
+12-25 00:26:50.968 D/AndroidRuntime( 5814): Shutting down VM
+12-25 00:26:52.716 D/AndroidRuntime( 5826): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:52.744 I/AndroidRuntime( 5826): Using default boot image
+12-25 00:26:52.745 I/AndroidRuntime( 5826): Leaving lock profiling enabled
+12-25 00:26:54.573 D/AndroidRuntime( 5826): Calling main entry com.android.commands.input.Input
+12-25 00:26:55.003 D/AndroidRuntime( 5826): Shutting down VM
+12-25 00:26:57.558 D/AndroidRuntime( 5838): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:26:57.606 I/AndroidRuntime( 5838): Using default boot image
+12-25 00:26:57.606 I/AndroidRuntime( 5838): Leaving lock profiling enabled
+12-25 00:26:58.960 D/AndroidRuntime( 5838): Calling main entry com.android.commands.input.Input
+12-25 00:26:59.353 D/AndroidRuntime( 5838): Shutting down VM
+12-25 00:27:14.755 D/AndroidRuntime( 5862): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:27:14.784 I/AndroidRuntime( 5862): Using default boot image
+12-25 00:27:14.784 I/AndroidRuntime( 5862): Leaving lock profiling enabled
+12-25 00:27:15.754 D/AndroidRuntime( 5862): Calling main entry com.android.commands.input.Input
+12-25 00:27:16.589 D/AndroidRuntime( 5862): Shutting down VM
+12-25 00:27:31.573 D/AndroidRuntime( 5892): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:27:31.603 I/AndroidRuntime( 5892): Using default boot image
+12-25 00:27:31.604 I/AndroidRuntime( 5892): Leaving lock profiling enabled
+12-25 00:27:32.571 D/AndroidRuntime( 5892): Calling main entry com.android.commands.input.Input
+12-25 00:27:33.163 D/AndroidRuntime( 5892): Shutting down VM
+12-25 00:27:34.752 D/AndroidRuntime( 5904): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:27:34.779 I/AndroidRuntime( 5904): Using default boot image
+12-25 00:27:34.779 I/AndroidRuntime( 5904): Leaving lock profiling enabled
+12-25 00:27:35.749 D/AndroidRuntime( 5904): Calling main entry com.android.commands.input.Input
+12-25 00:27:36.379 D/AndroidRuntime( 5904): Shutting down VM
+12-25 00:27:38.099 D/AndroidRuntime( 5917): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:27:38.139 I/AndroidRuntime( 5917): Using default boot image
+12-25 00:27:38.139 I/AndroidRuntime( 5917): Leaving lock profiling enabled
+12-25 00:27:39.283 D/AndroidRuntime( 5917): Calling main entry com.android.commands.input.Input
+12-25 00:27:40.021 D/AndroidRuntime( 5917): Shutting down VM
+12-25 00:27:42.860 D/AndroidRuntime( 5929): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:27:42.972 I/AndroidRuntime( 5929): Using default boot image
+12-25 00:27:42.973 I/AndroidRuntime( 5929): Leaving lock profiling enabled
+12-25 00:27:43.960 D/AndroidRuntime( 5929): Calling main entry com.android.commands.input.Input
+12-25 00:27:44.599 D/AndroidRuntime( 5929): Shutting down VM

@@ -1,0 +1,15 @@
+716c30:                                        |[716c30] com.samsung.android.watch.app.setting.settings.fragment.SettingsPrefNavigation.navToAddLocation:()V
+716c40: 0e00                                   |0000: return-void
+      catches       : (none)
+      positions     :
+      locals        :
+
+    #3              : (in Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefNavigation;)
+      name          : 'navToEula'
+      type          : '()V'
+      access        : 0x0001 (PUBLIC)
+      code          -
+      registers     : 3
+      ins           : 1
+      outs          : 3
+      insns size    : 13 16-bit code units

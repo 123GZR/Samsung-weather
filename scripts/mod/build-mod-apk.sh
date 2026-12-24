@@ -35,8 +35,15 @@ apksigner sign --ks "$KS" --ks-key-alias weathermod \
 
 apksigner verify --print-certs -v "$OUT" | head -12
 echo "---"
-"$ROOT/android-sdk/build-tools/36.1.0/aapt" dump badging "$OUT" \
-  | grep -E "^package|application-label:|sdkVersion|targetSdkVersion|native-code"
+BADGING=$("$ROOT/android-sdk/build-tools/36.1.0/aapt" dump badging "$OUT")
+echo "$BADGING" | grep -E "^package|application-label:|sdkVersion|targetSdkVersion|native-code"
+MOD_NUM=$(tr -d '[:space:]' < "$ROOT/mod/mod-version.txt")
+EXPECT_VC=$((113060000 + MOD_NUM))
+if ! echo "$BADGING" | grep -q "^package: name='com.samsung.android.watch.weather' versionCode='$EXPECT_VC' versionName='1.1.30.60'"; then
+  echo "[FAIL] APK versionCode/versionName mismatch; expected versionCode=$EXPECT_VC versionName=1.1.30.60" >&2
+  exit 1
+fi
+echo "[OK] versionCode=$EXPECT_VC matches mod.$MOD_NUM"
 echo "---"
 ls -l "$OUT"
 sha256sum "$OUT"

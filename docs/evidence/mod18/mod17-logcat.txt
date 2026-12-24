@@ -1,0 +1,69 @@
+12-25 00:10:24.963 D/AndroidRuntime( 3743): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 00:10:25.019 I/AndroidRuntime( 3743): Using default boot image
+12-25 00:10:25.020 I/AndroidRuntime( 3743): Leaving lock profiling enabled
+12-25 00:10:27.354 D/AndroidRuntime( 3743): Calling main entry com.android.commands.input.Input
+12-25 00:10:27.551 D/AndroidRuntime( 3743): Shutting down VM
+12-25 00:10:27.633 I/[WEATHER_WEAR]( 2595): [DetailIntent] navigateToSetting
+12-25 00:10:27.776 I/[WEATHER_WEAR]SourceFile(2)( 2595):  [SideEffect] Setting
+12-25 00:10:28.136 I/[WEATHER_WEAR]( 2595):  onCreate arguments: null
+12-25 00:10:28.991 I/[WEATHER_WEAR]SourceFile(2)( 2595):  setting mvi side effect : com.samsung.android.watch.app.setting.settings.state.SettingsSideEffect$GetUpdateState@75e6d87
+12-25 00:10:29.062 I/[WEATHER_WEAR]( 2595): [SettingsFragment] ON_CREATE
+12-25 00:10:29.071 I/[WEATHER_WEAR]( 2595): [SettingsPrefFragment] ON_CREATE
+12-25 00:10:29.091 I/[WEATHER_WEAR]( 2595): [SettingsFragment] ON_START
+12-25 00:10:29.093 I/[WEATHER_WEAR]( 2595): [SettingsPrefFragment] ON_START
+12-25 00:10:29.432 I/[WEATHER_WEAR]( 2595): [SettingsFragment] ON_RESUME
+12-25 00:10:29.444 I/[WEATHER_WEAR]( 2595): [SettingsPrefFragment] ON_RESUME
+12-25 00:10:31.106 I/[WEATHER_WEAR]SourceFile(2)( 2595):  getAppUpdateState 0
+12-25 00:10:31.444 I/[WEATHER_WEAR]SourceFile(2)( 2595):  setting mvi side effect : com.samsung.android.watch.app.setting.settings.state.SettingsSideEffect$Nav$AddLocation@54507ec
+12-25 00:10:31.920 I/[WEATHER_WEAR]( 2595): [SettingsPrefFragment] ON_PAUSE
+12-25 00:10:31.945 I/[WEATHER_WEAR]( 2595): [SettingsFragment] ON_PAUSE
+12-25 00:10:31.959 I/[WEATHER_WEAR]( 2595): [SettingsPrefFragment] ON_STOP
+12-25 00:10:31.967 I/[WEATHER_WEAR]( 2595): [SettingsFragment] ON_STOP
+12-25 00:10:32.428 I/[WEATHER_WEAR]( 2595): [SettingsPrefFragment] ON_DESTROY
+12-25 00:10:32.474 I/[WEATHER_WEAR]( 2595): [SettingsFragment] ON_DESTROY
+12-25 00:10:32.659 I/[WEATHER_WEAR]( 2595): [SunArcView] checkTime WhiteNight
+12-25 00:10:32.671 I/[WEATHER_WEAR]SourceFile(2)( 2595): [AddLocationViewModel] current location status : 1
+12-25 00:10:32.998 I/[WEATHER_WEAR]SourceFile(2)( 2595): [AddLocationViewModel] observeWeathers cityId:101280805
+12-25 00:10:33.169 I/[WEATHER_WEAR]( 2595): [DetailFragment] onCreate] externalFrom - 0
+12-25 00:10:33.176 I/[WEATHER_WEAR]( 2595): [DetailFragment] onCreateView
+12-25 00:10:33.933 I/[WEATHER_WEAR]( 2595):  checkToday] now - 24, target - 10
+12-25 00:10:34.030 I/[WEATHER_WEAR]SourceFile(2)( 2595):  [Observer] State Changed
+12-25 00:10:34.040 I/[WEATHER_WEAR]( 2595): [DetailFragment] onViewCreated
+12-25 00:10:34.211 I/[WEATHER_WEAR]( 2595): [DetailIntent] checkRefreshConditionOnStart
+12-25 00:10:34.213 I/[WEATHER_WEAR]( 2595): [DetailIntent] hideBadge
+12-25 00:10:34.243 I/[WEATHER_WEAR]( 2595):  Detail card infoViewHolder init
+12-25 00:10:34.251 I/[WEATHER_WEAR]( 2595):  Detail card infoViewHolder render
+12-25 00:10:34.287 I/[WEATHER_WEAR]( 2595):  Detail card infoViewHolder refresh
+12-25 00:10:34.384 I/[WEATHER_WEAR]SourceFile(2)( 2595):  [SideEffect] CheckRefreshConditionOnStart
+12-25 00:10:34.557 I/[WEATHER_WEAR]SourceFile(2)( 2595):  [Observer] Refresh Status : 1, isManualRefresh: false
+12-25 00:10:34.677 I/[WEATHER_WEAR]( 2595): [DetailIntent] refreshWeatherFinished result : Success
+12-25 00:10:35.201 I/[WEATHER_WEAR]( 2595):  ReachToShortIntervalRefreshTime] now : 2026年12月25日 上午12:10:35 last update time 2026年12月11日 上午12:28:00 interval time : 2026年12月11日 上午12:38:00 observation expire time : 2026年12月11日 上午1:28:00 expire time : 2026年12月11日 上午12:38:00 
+12-25 00:10:35.208 I/[WEATHER_WEAR]( 2595):  ReachToDetailRefreshTimeCondition] NEED_REFRESH
+12-25 00:10:35.209 I/[WEATHER_WEAR]( 2595):  Scenario] Detail Process from: 25, code: 13
+12-25 00:10:35.211 I/[WEATHER_WEAR]( 2595):  Condition] Complete
+12-25 00:10:35.212 I/[WEATHER_WEAR]( 2595):  Scenario] Detail Process from: 17, code: 100
+12-25 00:10:35.215 I/[WEATHER_WEAR]( 2595):  Tile Refresh Scenario] Start
+12-25 00:10:35.216 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Companion Scenario from 27 code 34
+12-25 00:10:35.253 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 2 code 0
+12-25 00:10:35.266 I/[WEATHER_WEAR]( 2595):  ConditionManager] finish g, IDLE
+12-25 00:10:35.281 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 24 code 0
+12-25 00:10:35.368 I/[WEATHER_WEAR]( 2595):  [Observer] Weather Changed
+12-25 00:10:35.407 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 21 code 0
+12-25 00:10:35.501 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 22 code 0
+12-25 00:10:35.596 I/[WEATHER_WEAR]( 2595):  LocationProviderCondition] status HIGH_ACCURACY
+12-25 00:10:35.599 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 4 code 0
+12-25 00:10:35.984 W/[WEATHER_WEAR]( 2595):  LocationPermissionCondition] PRECISE
+12-25 00:10:36.002 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 5 code 0
+12-25 00:10:36.012 W/[WEATHER_WEAR]( 2595):  BackgroundLocationPermissionCondition] : true 
+12-25 00:10:36.019 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 26 code 0
+12-25 00:10:36.020 I/[WEATHER_WEAR]( 2595):  Condition] Complete
+12-25 00:10:36.020 I/[WEATHER_WEAR]( 2595):  RefreshScenarioHandler] Standalone Scenario from 17 code 100
+12-25 00:10:36.024 I/[WEATHER_WEAR]( 2595): [DetailFragment] startRefreshScenario] standalone reason: 12
+12-25 00:10:36.059 I/[WEATHER_WEAR]( 2595):  ConditionManager] finish k, IDLE
+12-25 00:10:36.060 I/[WEATHER_WEAR]( 2595):  ConditionManager] finish m, IDLE
+12-25 00:10:36.564 I/[WEATHER_WEAR]( 2595):  checkToday] now - 24, target - 10
+12-25 00:10:36.699 I/[WEATHER_WEAR]( 2595): [DetailIntent] updateWeathers select Key : cityId:101280805
+12-25 00:10:36.702 I/[WEATHER_WEAR]SourceFile(2)( 2595):  [Observer] State Changed
+12-25 00:10:36.769 I/[WEATHER_WEAR]( 2595):  Detail card infoViewHolder render
+12-25 00:10:36.808 I/[WEATHER_WEAR]( 2595):  Detail card infoViewHolder refresh
+12-25 00:10:38.265 I/[WEATHER_WEAR]( 2595):  RefreshForegroundInfo] getRefreshForegroundInfo called
