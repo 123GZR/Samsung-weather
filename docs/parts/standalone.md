@@ -280,3 +280,27 @@ X2/j（IsKidsMode）
 - **待真机（必须配对+登录三星账号态，主修复路径）**：详情页 → 设置连续进出 ≥3 次（含熄屏/亮屏后再进）不闪退、不退回「添加城市」；原生设置项可操作；MOD_INFO 3 条文案（刷新方式/每 30 分钟 · 手动；版本/1.1.30.60-mod.17；说明/独立联网版：不依赖手机与蓝牙。）中英显示正常，表圈可聚焦；AI 洞察卡片回归正常。
 - **OBS-MOD17-01**：无真机 logcat，主因基于静态最强证据；外层 catch 可避免未知渲染异常崩溃，但可能使个别条目空白。若真机仍崩或出现空白，抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref|IsKidsMode|SamsungAccount'` 回溯后二轮定位。
 - R-7（30 分钟周期功耗）仍为既有观察项；无真机/adb/KVM，本轮未做运行期验证。
+
+
+## 9. mod.18 根因更正：隐私同意门禁触发的官方导航重定向（非闪退）
+
+> 本节覆盖 §6/§7/§8 对本次真机症状主因的判断：mod.16 的 GalaxyStore 与 mod.17 的 IsKidsMode 三星账号/家庭链**均不是**「详情页点设置瞬间退回『添加』界面」的主因；这些补丁属于纵深防御，全部保留。
+
+### 9.1 真机症状的真实链路
+
+1. `SettingsViewModel.init` 收集 `userPolicyConsentRepo.observeUclAgreement()`，底层读 Room `WeatherClock` 的 `TABLE_SETTING_INFO.privacy_policy_agreement`（smali 字段 `COL_SETTING_SHOW_USE_LOCATION_POPUP`）。
+2. 与家长同意态 combine 后调用 `SettingsIntent.reducePpAgreement(isAgree, isWaiting)`；当 `isAgree == false`（独立联网改造从未走官方隐私同意流程，值大概率 0）时发出 `SettingsSideEffect.Nav.AddLocation`。
+3. `SettingsPrefFragment.observeSideEffect` 收到后调用 `SettingsPrefNavigation.navToAddLocation()` → `NavController.navigate(R$id.action_global_to_add_location)`；该全局 action `popUpTo=@id/nav_graph, inclusive=true`，落到 `@id/addlocation`（官方 `AddLocationFragment` 空态「添加」页）。
+4. settings 表任何改动都让 Room Flow 重新发射；0 值会反复触发，所以表现为「点设置瞬间退回」而非一次性异常。若真机此前恰好点过同意（值=1），不会触发；VM 旧快照正是 1，故此前模拟器未复现。
+
+### 9.2 mod.18 修复
+
+- `reverse/apk-mod/smali/.../SettingsPrefNavigation.smali`：`navToAddLocation()V` 改为 `.locals 0` + `return-void`（`# [MOD] mod.18`）。全工程仅 `SettingsPrefFragment$observeSideEffect$2` 实际调用；`navToUnit/navToAbout/navToEula/navToPrivacy` 不动；添加城市走 `ModEntry.openAddCity` / `AddCityActivity`，不受影响。
+- 版本可辨识：`mod/mod-version.txt=18`、`mod_settings_version=1.1.30.60-mod.18`、`apktool.yml versionCode=113060018`（原 113060000 → 原版/mod.9~17 同码无法区分）；`versionName` 保持 `1.1.30.60`。构建脚本/selfcheck 增加 versionCode 断言。更新检查读取本地 versionCode 但 GalaxyStore 恒 false（`app update state : NOT_SUPPORT`），升高无副作用。
+- mod.17 的 6 项补丁 + `ModSettingsSupport` 全部保留。
+
+### 9.3 运行期证据（模拟器）
+
+- 复现（mod.17，privacy=0）：`SettingsPrefFragment ON_RESUME` 后出现 `SettingsSideEffect$Nav$AddLocation` → fragment `ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`；无 FATAL。`docs/evidence/mod18/mod17-logcat.txt`、`mod17-06-settings-tap.png`。
+- 修复后（mod.18，privacy=0）：同一 `Nav$AddLocation` 仍发出但页面保持设置；连续进出 3 次 + 刷新后再次进入均停留（`mod18-04/05/06/35`、`mod18-settings-entry-logcat.txt`）。UI dump 验证 MOD_INFO 3 条文案；表圈注入可滚动；单位子页/返回正常；测试环境联网刷新后 AI 洞察卡片「天气提醒」与其他卡片正常。
+- 真机待用户复测：覆盖安装 mod.18 后观察设置页停留、版本显示 `1.1.30.60-mod.18`、MOD_INFO 3 条、表圈手感与 30 分钟刷新功耗。

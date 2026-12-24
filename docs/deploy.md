@@ -173,3 +173,37 @@ adb install -r -t /sdcard/Download/Weather-1.1.30.60-mod.17.apk
 3. 底部 `MOD_INFO` 3 条实际显示：`刷新方式 / 每 30 分钟 · 手动`、`版本 / 1.1.30.60-mod.17`、`说明 / 独立联网版：不依赖手机与蓝牙。`
 4. logcat：`adb logcat -v threadtime | grep -E 'AndroidRuntime|FATAL EXCEPTION|ModSettings|SettingsPref'` 无 FATAL；如异常抓完整栈回报。
 5. 回归 AI 洞察卡片与天气刷新正常。
+
+
+## mod.18（设置页「退回添加」导航重定向根因修复 + versionCode 可辨识）
+
+- 产物：`build/Weather-1.1.30.60-mod.18.apk`（29,026,050 B）
+- SHA-256：`18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`
+- 包名/版本：`com.samsung.android.watch.weather` / `1.1.30.60`（**versionCode `113060018`**，minSdk 30 / targetSdk 36）
+- 签名：v3 only，证书 `CN=Samsung Weather Mod, OU=dev, O=self, L=Foshan, ST=Guangdong, C=CN`，SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`
+- 相对 mod.17：
+  - `SettingsPrefNavigation.navToAddLocation()` 改纯 `return-void`：阻断 `privacy_policy_agreement=0` 时官方 `Nav.AddLocation` 重定向，进入设置页不再被踢回「添加」页/天气页；
+  - **versionCode 113060000 → 113060018**，与旧版可区分；`versionName` 保持 `1.1.30.60`；`mod_settings_version=1.1.30.60-mod.18`；
+  - 保留 mod.17 全部补丁（IsKidsMode、空安全/回退、renderer catch、MOD_INFO 反射渲染、GalaxyStore 恒 false）。
+
+### 安装（覆盖、保留城市与设置数据）
+
+```bash
+adb logcat -c
+adb install -r -t build/Weather-1.1.30.60-mod.18.apk
+# 或 push 后安装
+adb push build/Weather-1.1.30.60-mod.18.apk /sdcard/Download/
+adb install -r -t /sdcard/Download/Weather-1.1.30.60-mod.18.apk
+adb shell dumpsys package com.samsung.android.watch.weather | grep -E 'versionCode|versionName'  # 应见 113060018 / 1.1.30.60
+```
+
+- 同签名、versionCode 已递增（113060018 > 113060000），`-r` 覆盖安装保留 `weather_mod_cities.xml` 与 Room 数据；无需卸载/清数据。
+- 若系统仍有旧包（同 ver 113060000）残留，安装后以 `dumpsys` 的 versionCode=113060018 为准。
+
+### 真机验收清单
+
+1. 详情页 → 底部「设置」：进入官方原生设置页并稳定停留，不再瞬间回到「添加」或天气页；连续进出 ≥3 次；即使未同意隐私政策（设置页「使用当前位置：不同意」）也停留。
+2. 底部 MOD_INFO 3 条实际显示：`刷新方式 / 每 30 分钟 · 手动`、`版本 / 1.1.30.60-mod.18`、`说明 / 独立联网版：不依赖手机与蓝牙。`；表圈可滚动聚焦。
+3. 「单位」等子页进入/返回正常；返回详情底部正常。
+4. 回归：AI 洞察卡片、空气/风/日出日落/紫外线/湿度等卡片、手动刷新与 30 分钟刷新、功耗正常。
+5. logcat：`adb logcat -v threadtime | grep -E 'FATAL EXCEPTION|SettingsPref|Nav\\$AddLocation|AddLocation'` 无 FATAL；设置页可在 `Nav$AddLocation` 发出后继续停留。

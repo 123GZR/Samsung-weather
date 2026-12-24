@@ -13,10 +13,10 @@
 
 ## 当前改造版本
 
-- 最新产物：`build/Weather-1.1.30.60-mod.17.apk`（29,026,050 B，SHA-256 `ba4e2584ea2d34d2ea3100ce8430f28ad1d44ca843416a3ad64fbbf917216d8a`，v3 签名）。
+- 最新产物：`build/Weather-1.1.30.60-mod.18.apk`（29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`，versionCode `113060018`，v3 签名）。
 - 详情页能力：日月升落/月相、生活指数（UV/湿度/风/露点/气压/能见度）、空气（AQI/PM2.5/PM10，CN 策略仅展示 AQI+PM2.5）、气象预警卡片、**AI 洞察卡片**（28 型离线确定性中文模板：预警/雨雪雷/紫外线/空气/温差/大风/兜底分支）；数据经手表独立联网获取，不依赖手机蓝牙。
-- 设置页能力：官方原生设置页；mod.17 收敛真机闪退（IsKidsMode 三星账号/家庭远端链强制非儿童模式，叠加 EULA/单位/空值/渲染多层兜底），底部 `MOD_INFO` 区 3 条说明项经运行时反射填充真正显示——刷新方式（每 30 分钟 · 手动）、版本（`1.1.30.60-mod.17`）、说明（独立联网版：不依赖手机与蓝牙）。
-- 真机部署与验收清单：`docs/deploy.md`、`docs/verify.md` §14；变更明细见 `docs/CHANGELOG.md`。
+- 设置页能力：官方原生设置页；mod.18 修复真机「点设置瞬间退回添加界面」根因（`privacy_policy_agreement=0` 时官方 `Nav.AddLocation` 重定向：`navToAddLocation()` 改 no-op），保留 mod.17 的 IsKidsMode/空值/渲染多层兜底；底部 `MOD_INFO` 区 3 条说明项经运行时反射填充真正显示——刷新方式（每 30 分钟 · 手动）、版本（`1.1.30.60-mod.18`）、说明（独立联网版：不依赖手机与蓝牙）。
+- 真机部署与验收清单：`docs/deploy.md`、`docs/verify.md` §15；变更明细见 `docs/CHANGELOG.md`。
 
 ## 快速开始
 

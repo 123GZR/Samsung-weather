@@ -513,3 +513,27 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
 | 安全 / 凭据 | PASS | 日志不含 host/key；config 仅 `refresh.minutes=30` |
 
 **验收结论：PASS（离线/静态），无阻断 BUG；`OBS-MOD17-01` 真机 logcat 缺失，主因基于静态最强证据；真机需按 `docs/deploy.md` mod.17 节清单复测（配对+三星账号态进出设置页 ≥3 次、MOD_INFO 3 条文案、AI 洞察回归）。**
+
+
+## 15. mod.18 验收：设置页导航重定向（真机症状根因修正）
+
+- 日期：2026-12-25；环境：QEMU Wear OS 3 模拟器（TCG），privacy_policy_agreement 置 0。
+- 产物：`build/Weather-1.1.30.60-mod.18.apk`，29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`，versionCode `113060018` / versionName `1.1.30.60`，v3 Verifies。
+- 根因：`privacyPolicyAgreement != 1` → `SettingsIntent.reducePpAgreement` 发 `Nav.AddLocation` → `SettingsPrefNavigation.navToAddLocation()` 跳 `addlocation`（`popUpTo=nav_graph inclusive`）；不是闪退。mod.16 GalaxyStore / mod.17 IsKidsMode 非本次主因，补丁保留作防御。
+- 修复：`navToAddLocation()` 纯 `return-void`；versionCode 113060000→113060018 可辨识；保留 mod.17 全部补丁。
+- 详细命令、日志与真机清单：`docs/logs/mod18-reverse.md`、`mod18-build.md`、`mod18-test.md`、`mod18-verify.md`；证据 `docs/evidence/mod18/`。
+
+| 验收项 | 结果 | 证据 |
+| --- | --- | --- |
+| mod.17 复现重定向（privacy=0） | PASS | `mod17-logcat.txt`：`Nav$AddLocation` → `SettingsPrefFragment ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`，无 FATAL；`mod17-06-settings-tap.png` |
+| `navToAddLocation` no-op | PASS | `docs/logs/mod18-dexdump-nav.txt`：`0000: return-void`；selfcheck mod.18 断言 |
+| 设置连续进出 ≥3 次 | PASS | `mod18-04/05/06-settings-enter*.png`；`Nav$AddLocation` 仍发出但页面保持 RESUMED |
+| MOD_INFO 3 条文案 | PASS | `mod18-11-ui.xml` 精确文本；`mod18-12-rotary-up.png` 三条同屏 |
+| 表圈滚动/聚焦 | PASS（模拟注入） | `virtio_input_rotary /dev/input/event13`，`mod18-12/13-rotary-*.png` |
+| 「单位」子页与返回 | PASS | `mod18-15-units-page.png`、`mod18-16-settings-after-units-back.png`、`mod18-17-detail-after-settings-back.png` |
+| 版本可辨识 | PASS | 设备 `dumpsys` versionCode=113060018；APK badging 一致；覆盖安装 lastUpdateTime 更新 |
+| AI 洞察与详情卡片回归 | PASS（测试环境联网刷新后） | DB 洞察 type=28/天气提醒；`mod18-32-insight-card.png`；空气/风/日出日落/紫外线/湿度截图；`mod18-refresh-logcat.txt` |
+| 门禁 | PASS | selfcheck **283 PASS / 0 FAIL**；schema 14/28+9+13；keys 0/0；icon 59/59 |
+| 签名 | PASS | v3 only `Verifies`；证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79` |
+
+**验收结论：PASS（模拟器运行期闭环）；真机待用户覆盖安装 mod.18 后复测页面停留、版本显示、表圈手感与 30 分钟刷新功耗。**

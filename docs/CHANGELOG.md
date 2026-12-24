@@ -517,3 +517,34 @@
 - 底部 MOD_INFO 3 条真正显示：刷新方式 — 每 30 分钟 · 手动；版本 — `1.1.30.60-mod.17`；说明 — 独立联网版：不依赖手机与蓝牙。中英语言各看一次，无空行/重叠/不可聚焦。
 - 回归：详情页 AI 洞察卡片仍显示；刷新后天气/生活指数/空气/预警正常；30 分钟刷新功耗（R-7 既有观察项）。
 - **OBS-MOD17-01（非阻断）**：无真机 logcat，主因基于静态最强证据；渲染兜底可避免未知渲染异常崩溃，但可能使个别条目空白。若真机仍崩或出现空白条目，需抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref|IsKidsMode|SamsungAccount'` 回溯，必要时二轮定位补丁。
+
+
+## 2026-12-25 · mod.18 · 真机「点设置瞬间退回添加界面」根因纠正（官方 Nav.AddLocation 重定向）+ versionCode 可辨识
+
+> 逆向/构建/测试/验收线完成；运行期 QEMU 复现 mod.17 → 验证 mod.18。详细证据见 `docs/logs/mod18-reverse.md`、`mod18-build.md`、`mod18-test.md`、`mod18-verify.md`、`mod18-board.md`、`docs/evidence/mod18/`；验收矩阵 `docs/verify.md` §15；部署 `docs/deploy.md` mod.18 节；补丁归档 `patches/mod18-nav-redirect-and-versioncode.patch`。
+
+### 根因更正（重要）
+
+- **不是闪退，是导航重定向**：`SettingsViewModel.init` 收集 `userPolicyConsentRepo.observeUclAgreement()`（DB `WeatherClock.TABLE_SETTING_INFO.COL_SETTING_SHOW_USE_LOCATION_POPUP`，即 `privacy_policy_agreement`）并与家长同意态 combine；当值 != 1（独立改造包未走官方同意流程，真机大概率 0）时 `SettingsIntent.reducePpAgreement` 发出 `SettingsSideEffect.Nav.AddLocation`；`SettingsPrefFragment.observeSideEffect` → `SettingsPrefNavigation.navToAddLocation()` → `NavController.navigate(action_global_to_add_location)`，该 action `popUpTo=nav_graph inclusive` 跳官方 `addlocation`（空态「添加」页）。
+- **mod.16 / mod.17 判断更正**：GalaxyStoreManager 只读本地/流自带 catch、IsKidsMode 三星账号/家庭链均**不是本次真机症状主因**；两项作为防御性补丁保留，不删除。VM 快照该值曾为 1，所以此前模拟器没复现；真机未同意隐私政策保持 0，设置页反复被踢。
+- **运行期复现（mod.17，privacy=0）**：`SettingsPrefFragment ON_CREATE/ON_RESUME` 后 `Nav$AddLocation` 发出 → `ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`，无 FATAL（`docs/evidence/mod18/mod17-logcat.txt`、`mod17-06-settings-tap.png`）。
+
+### 修复
+
+1. **根因修复**：`SettingsPrefNavigation.navToAddLocation()V` 改为 `.locals 0` + `return-void`（带 `# [MOD] mod.18` 注释）；其余 `navToUnit/About/Eula/Privacy` 保持不变；「添加城市」入口走 `ModEntry.openAddCity` / `AddCityActivity` 不受影响。
+2. **版本可辨识**：`mod/mod-version.txt=18`、中英文 `mod_settings_version=1.1.30.60-mod.18`、`apktool.yml versionCode=113060018`（原 `113060000` 与 mod.9~17 相同，无法判断是否装上），`versionName` 保持 `1.1.30.60`。`build-mod-apk.sh` 与 `selfcheck.py` 增加 versionCode 断言；`GetAppUpdateState` 仅将本机 versionCode 与已禁用的 Galaxy Store 远端信息比较，升高不触发强制更新（运行期日志 `app update state : NOT_SUPPORT`）。
+3. **保留 mod.17 全部补丁**：IsKidsMode、CustomPreference 空安全、Eula/unit fallback、renderer catch、ModSettingsSupport 反射渲染、GalaxyStore 恒 false、XML key 全部在 selfcheck 中回归通过。
+
+### 运行期验证（QEMU Wear OS，privacy=0）
+
+- **mod.18 设置连续进出 ≥3 次均停留设置页**：00:13:29 / 00:13:58 / 00:14:21 三次 ON_CREATE/ON_RESUME 均停留；`Nav$AddLocation` 仍发出但无 `ON_PAUSE/ON_DESTROY`/`AddLocationViewModel`（`mod18-04/05/06-settings-enter*.png`、`mod18-settings-entry-logcat.txt`）。
+- **MOD_INFO**：UI dump 精确文本 `刷新方式/每 30 分钟 · 手动`、`版本/1.1.30.60-mod.18`、`说明/独立联网版：不依赖手机与蓝牙`；`mod18-12-rotary-up.png` 三条同屏；表圈 `virtio_input_rotary` 可上下滚。
+- **子页/返回**：单位子页 `mod18-15-units-page.png`、返回设置 `mod18-16`、返回详情 `mod18-17` 正常。
+- **联网刷新 + AI 洞察回归**：测试环境挂载私有 CA + 注入佛山城市 prefs 后手动刷新成功（`mod refresh done in 13462ms`、`save weathers ok`）；DB 洞察 type=28「天气提醒 / 当前有 1 条预警，请留意天气变化。」；`mod18-32-insight-card.png` 实际渲染；空气/风/日出日落/紫外线/湿度等卡片正常（`mod18-refresh-logcat.txt`、`mod18-logcat.txt`）。
+- **安装可辨识**：设备 `dumpsys` versionCode=113060018 versionName=1.1.30.60，覆盖 mod.17 后 lastUpdateTime 更新；APK v3 Verifies。
+
+### 门禁与产物
+
+- `selfcheck.py`：**283 PASS / 0 FAIL**（新增 mod.18 断言：marker、no-op、其余导航保留、apktool versionCode、资源版本串、dexdump 仅 return-void）；schema 14/28+9+13 PASS；keys 0/0；icon 59/59；payload JVM 成功。
+- 产物：`build/Weather-1.1.30.60-mod.18.apk`，29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`；versionCode `113060018` / versionName `1.1.30.60`；v3 only，证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`。
+- 真机待验：用户真机覆盖安装 mod.18 后确认设置页停留 ≥3 次、版本显示 mod.18、MOD_INFO 3 条、AI 洞察与 30 分钟刷新/功耗；真机若仍异常请抓 `adb logcat | grep -E 'FATAL EXCEPTION|SettingsPref|Nav\\$AddLocation|AddLocation'`。

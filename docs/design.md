@@ -520,3 +520,40 @@ XML weather_settings_preference.xml
 ### 14.5 验证边界
 
 离线/静态 PASS：selfcheck 271 PASS / 0 FAIL（mod.17 新增 16 项）、schema 14/28 index + 9 alert + 13 insight、keys 0/0、icon 59/59、JVM 双城市 payload 生成成功；dexdump 复核 IsKidsMode 恒 FALSE、空安全、Eula/unit 回退、渲染 catch + `renderModInfo`、classes4 新增 `ModSettingsSupport`。**未启动 VM/adb、无 KVM、未连真机**，无真机 logcat；主因定位为静态最强证据（同时满足「模拟器无账号短路、真机配对账号必走、存在未受 catch 保护的 `getFamilyMembers`、mod.9/mod.16 共同未修」四条件）。真机判据：配对+登录三星账号态进出设置页 ≥3 次不崩、MOD_INFO 3 条文案显示、AI 洞察回归；清单见 `docs/logs/mod17-test.md` §6 与 `docs/deploy.md` mod.17 节。
+
+
+## 15. mod.18 设置页导航重定向收敛（真机「点设置退回添加」根因）
+
+### 15.1 根因链路
+
+```
+SettingsViewModel.init
+  └─ userPolicyConsentRepo.observeUclAgreement()
+       └─ settingsDao.observePrivacyPolicyAgreement()
+            └─ Room WeatherClock / TABLE_SETTING_INFO / privacy_policy_agreement（= COL_SETTING_SHOW_USE_LOCATION_POPUP）
+  └─ combine(parentConsent) → SettingsIntent.reducePpAgreement(isAgree, isWaiting)
+       └─ isAgree == false → SettingsSideEffect.Nav.AddLocation
+            └─ SettingsPrefFragment.observeSideEffect
+                 └─ SettingsPrefNavigation.navToAddLocation()
+                      └─ NavController.navigate(action_global_to_add_location)
+                           └─ popUpTo(nav_graph, inclusive=true) → addlocation（官方空态「添加」页）
+```
+
+- 独立改造包用户从未走官方隐私同意流程 → 列值大概率 0；settings 表变化重发 Flow → 反复重定向。VM 旧快照值为 1，导致此前未复现。
+- 更正 mod.16/17 结论：GalaxyStoreManager 与 IsKidsMode 三星账号/家庭链不是本次真机症状主因；两者作为防御性补丁保留（不改回）。
+
+### 15.2 修复与版本可辨识
+
+- 唯一导航执行点 `SettingsPrefNavigation.navToAddLocation()V` 改为纯 `return-void`（`.locals 0`，`# [MOD] mod.18`）。调用面仅 `SettingsPrefFragment$observeSideEffect$2`；其余导航方法不动；添加城市仍走 `ModEntry.openAddCity` / 独立 `AddCityActivity`。
+- `mod/mod-version.txt=18` → `mod_settings_version=1.1.30.60-mod.18`；`apktool.yml versionCode=113060018`（`113060000 + mod` 公式，`versionName` 恒 `1.1.30.60`），`build-mod-apk.sh` 按公式断言 badging；避免旧版同 versionCode 无法辨识是否安装。`GetAppUpdateState` 只做本地版本 vs 已禁用远端信息比较，升高无副作用。
+- mod.17 6 项补丁与 ModSettingsSupport 全保留，由 selfcheck 回归断言覆盖。
+
+### 15.3 运行期验证（QEMU Wear OS）
+
+- 复现（mod.17 + privacy=0）：设置页 `ON_RESUME` 约 2s 后 `Nav$AddLocation` → `ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`，无 FATAL。
+- 修复（mod.18 + privacy=0）：同日志仍出现 `Nav$AddLocation`（证明门禁仍在），但 `SettingsPrefFragment` 保持 RESUMED；连续进出 3 次 + 联网刷新后再次进入均停留设置页。
+- MOD_INFO 3 条 UI 文本精确核对；`virtio_input_rotary` 表圈注入可滚动；单位子页/返回正常；测试环境使能网络后手动刷新成功，AI 洞察（type 28「天气提醒」）与其他卡片渲染正常。
+
+### 15.4 边界
+
+- 模拟器无三星框架/真表圈；测试网络需额外挂载私有 CA + 注入城市 prefs（夹具，不入包）。真机需复测页面停留、版本显示、表圈手感、30 分钟刷新功耗。
