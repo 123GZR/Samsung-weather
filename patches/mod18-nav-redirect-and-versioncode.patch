@@ -1,0 +1,774 @@
+diff --git a/README.md b/README.md
+index 8d57d5f..2cee554 100644
+--- a/README.md
++++ b/README.md
+@@ -13,10 +13,10 @@
+ 
+ ## 当前改造版本
+ 
+-- 最新产物：`build/Weather-1.1.30.60-mod.17.apk`（29,026,050 B，SHA-256 `ba4e2584ea2d34d2ea3100ce8430f28ad1d44ca843416a3ad64fbbf917216d8a`，v3 签名）。
++- 最新产物：`build/Weather-1.1.30.60-mod.18.apk`（29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`，versionCode `113060018`，v3 签名）。
+ - 详情页能力：日月升落/月相、生活指数（UV/湿度/风/露点/气压/能见度）、空气（AQI/PM2.5/PM10，CN 策略仅展示 AQI+PM2.5）、气象预警卡片、**AI 洞察卡片**（28 型离线确定性中文模板：预警/雨雪雷/紫外线/空气/温差/大风/兜底分支）；数据经手表独立联网获取，不依赖手机蓝牙。
+-- 设置页能力：官方原生设置页；mod.17 收敛真机闪退（IsKidsMode 三星账号/家庭远端链强制非儿童模式，叠加 EULA/单位/空值/渲染多层兜底），底部 `MOD_INFO` 区 3 条说明项经运行时反射填充真正显示——刷新方式（每 30 分钟 · 手动）、版本（`1.1.30.60-mod.17`）、说明（独立联网版：不依赖手机与蓝牙）。
+-- 真机部署与验收清单：`docs/deploy.md`、`docs/verify.md` §14；变更明细见 `docs/CHANGELOG.md`。
++- 设置页能力：官方原生设置页；mod.18 修复真机「点设置瞬间退回添加界面」根因（`privacy_policy_agreement=0` 时官方 `Nav.AddLocation` 重定向：`navToAddLocation()` 改 no-op），保留 mod.17 的 IsKidsMode/空值/渲染多层兜底；底部 `MOD_INFO` 区 3 条说明项经运行时反射填充真正显示——刷新方式（每 30 分钟 · 手动）、版本（`1.1.30.60-mod.18`）、说明（独立联网版：不依赖手机与蓝牙）。
++- 真机部署与验收清单：`docs/deploy.md`、`docs/verify.md` §15；变更明细见 `docs/CHANGELOG.md`。
+ 
+ ## 快速开始
+ 
+diff --git a/docs/CHANGELOG.md b/docs/CHANGELOG.md
+index 2373d79..d40716e 100644
+--- a/docs/CHANGELOG.md
++++ b/docs/CHANGELOG.md
+@@ -517,3 +517,34 @@
+ - 底部 MOD_INFO 3 条真正显示：刷新方式 — 每 30 分钟 · 手动；版本 — `1.1.30.60-mod.17`；说明 — 独立联网版：不依赖手机与蓝牙。中英语言各看一次，无空行/重叠/不可聚焦。
+ - 回归：详情页 AI 洞察卡片仍显示；刷新后天气/生活指数/空气/预警正常；30 分钟刷新功耗（R-7 既有观察项）。
+ - **OBS-MOD17-01（非阻断）**：无真机 logcat，主因基于静态最强证据；渲染兜底可避免未知渲染异常崩溃，但可能使个别条目空白。若真机仍崩或出现空白条目，需抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref|IsKidsMode|SamsungAccount'` 回溯，必要时二轮定位补丁。
++
++
++## 2026-12-25 · mod.18 · 真机「点设置瞬间退回添加界面」根因纠正（官方 Nav.AddLocation 重定向）+ versionCode 可辨识
++
++> 逆向/构建/测试/验收线完成；运行期 QEMU 复现 mod.17 → 验证 mod.18。详细证据见 `docs/logs/mod18-reverse.md`、`mod18-build.md`、`mod18-test.md`、`mod18-verify.md`、`mod18-board.md`、`docs/evidence/mod18/`；验收矩阵 `docs/verify.md` §15；部署 `docs/deploy.md` mod.18 节；补丁归档 `patches/mod18-nav-redirect-and-versioncode.patch`。
++
++### 根因更正（重要）
++
++- **不是闪退，是导航重定向**：`SettingsViewModel.init` 收集 `userPolicyConsentRepo.observeUclAgreement()`（DB `WeatherClock.TABLE_SETTING_INFO.COL_SETTING_SHOW_USE_LOCATION_POPUP`，即 `privacy_policy_agreement`）并与家长同意态 combine；当值 != 1（独立改造包未走官方同意流程，真机大概率 0）时 `SettingsIntent.reducePpAgreement` 发出 `SettingsSideEffect.Nav.AddLocation`；`SettingsPrefFragment.observeSideEffect` → `SettingsPrefNavigation.navToAddLocation()` → `NavController.navigate(action_global_to_add_location)`，该 action `popUpTo=nav_graph inclusive` 跳官方 `addlocation`（空态「添加」页）。
++- **mod.16 / mod.17 判断更正**：GalaxyStoreManager 只读本地/流自带 catch、IsKidsMode 三星账号/家庭链均**不是本次真机症状主因**；两项作为防御性补丁保留，不删除。VM 快照该值曾为 1，所以此前模拟器没复现；真机未同意隐私政策保持 0，设置页反复被踢。
++- **运行期复现（mod.17，privacy=0）**：`SettingsPrefFragment ON_CREATE/ON_RESUME` 后 `Nav$AddLocation` 发出 → `ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`，无 FATAL（`docs/evidence/mod18/mod17-logcat.txt`、`mod17-06-settings-tap.png`）。
++
++### 修复
++
++1. **根因修复**：`SettingsPrefNavigation.navToAddLocation()V` 改为 `.locals 0` + `return-void`（带 `# [MOD] mod.18` 注释）；其余 `navToUnit/About/Eula/Privacy` 保持不变；「添加城市」入口走 `ModEntry.openAddCity` / `AddCityActivity` 不受影响。
++2. **版本可辨识**：`mod/mod-version.txt=18`、中英文 `mod_settings_version=1.1.30.60-mod.18`、`apktool.yml versionCode=113060018`（原 `113060000` 与 mod.9~17 相同，无法判断是否装上），`versionName` 保持 `1.1.30.60`。`build-mod-apk.sh` 与 `selfcheck.py` 增加 versionCode 断言；`GetAppUpdateState` 仅将本机 versionCode 与已禁用的 Galaxy Store 远端信息比较，升高不触发强制更新（运行期日志 `app update state : NOT_SUPPORT`）。
++3. **保留 mod.17 全部补丁**：IsKidsMode、CustomPreference 空安全、Eula/unit fallback、renderer catch、ModSettingsSupport 反射渲染、GalaxyStore 恒 false、XML key 全部在 selfcheck 中回归通过。
++
++### 运行期验证（QEMU Wear OS，privacy=0）
++
++- **mod.18 设置连续进出 ≥3 次均停留设置页**：00:13:29 / 00:13:58 / 00:14:21 三次 ON_CREATE/ON_RESUME 均停留；`Nav$AddLocation` 仍发出但无 `ON_PAUSE/ON_DESTROY`/`AddLocationViewModel`（`mod18-04/05/06-settings-enter*.png`、`mod18-settings-entry-logcat.txt`）。
++- **MOD_INFO**：UI dump 精确文本 `刷新方式/每 30 分钟 · 手动`、`版本/1.1.30.60-mod.18`、`说明/独立联网版：不依赖手机与蓝牙`；`mod18-12-rotary-up.png` 三条同屏；表圈 `virtio_input_rotary` 可上下滚。
++- **子页/返回**：单位子页 `mod18-15-units-page.png`、返回设置 `mod18-16`、返回详情 `mod18-17` 正常。
++- **联网刷新 + AI 洞察回归**：测试环境挂载私有 CA + 注入佛山城市 prefs 后手动刷新成功（`mod refresh done in 13462ms`、`save weathers ok`）；DB 洞察 type=28「天气提醒 / 当前有 1 条预警，请留意天气变化。」；`mod18-32-insight-card.png` 实际渲染；空气/风/日出日落/紫外线/湿度等卡片正常（`mod18-refresh-logcat.txt`、`mod18-logcat.txt`）。
++- **安装可辨识**：设备 `dumpsys` versionCode=113060018 versionName=1.1.30.60，覆盖 mod.17 后 lastUpdateTime 更新；APK v3 Verifies。
++
++### 门禁与产物
++
++- `selfcheck.py`：**283 PASS / 0 FAIL**（新增 mod.18 断言：marker、no-op、其余导航保留、apktool versionCode、资源版本串、dexdump 仅 return-void）；schema 14/28+9+13 PASS；keys 0/0；icon 59/59；payload JVM 成功。
++- 产物：`build/Weather-1.1.30.60-mod.18.apk`，29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`；versionCode `113060018` / versionName `1.1.30.60`；v3 only，证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`。
++- 真机待验：用户真机覆盖安装 mod.18 后确认设置页停留 ≥3 次、版本显示 mod.18、MOD_INFO 3 条、AI 洞察与 30 分钟刷新/功耗；真机若仍异常请抓 `adb logcat | grep -E 'FATAL EXCEPTION|SettingsPref|Nav\\$AddLocation|AddLocation'`。
+diff --git a/docs/deploy.md b/docs/deploy.md
+index 8a7b0c0..fdc39a4 100644
+--- a/docs/deploy.md
++++ b/docs/deploy.md
+@@ -173,3 +173,37 @@ adb install -r -t /sdcard/Download/Weather-1.1.30.60-mod.17.apk
+ 3. 底部 `MOD_INFO` 3 条实际显示：`刷新方式 / 每 30 分钟 · 手动`、`版本 / 1.1.30.60-mod.17`、`说明 / 独立联网版：不依赖手机与蓝牙。`
+ 4. logcat：`adb logcat -v threadtime | grep -E 'AndroidRuntime|FATAL EXCEPTION|ModSettings|SettingsPref'` 无 FATAL；如异常抓完整栈回报。
+ 5. 回归 AI 洞察卡片与天气刷新正常。
++
++
++## mod.18（设置页「退回添加」导航重定向根因修复 + versionCode 可辨识）
++
++- 产物：`build/Weather-1.1.30.60-mod.18.apk`（29,026,050 B）
++- SHA-256：`18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`
++- 包名/版本：`com.samsung.android.watch.weather` / `1.1.30.60`（**versionCode `113060018`**，minSdk 30 / targetSdk 36）
++- 签名：v3 only，证书 `CN=Samsung Weather Mod, OU=dev, O=self, L=Foshan, ST=Guangdong, C=CN`，SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`
++- 相对 mod.17：
++  - `SettingsPrefNavigation.navToAddLocation()` 改纯 `return-void`：阻断 `privacy_policy_agreement=0` 时官方 `Nav.AddLocation` 重定向，进入设置页不再被踢回「添加」页/天气页；
++  - **versionCode 113060000 → 113060018**，与旧版可区分；`versionName` 保持 `1.1.30.60`；`mod_settings_version=1.1.30.60-mod.18`；
++  - 保留 mod.17 全部补丁（IsKidsMode、空安全/回退、renderer catch、MOD_INFO 反射渲染、GalaxyStore 恒 false）。
++
++### 安装（覆盖、保留城市与设置数据）
++
++```bash
++adb logcat -c
++adb install -r -t build/Weather-1.1.30.60-mod.18.apk
++# 或 push 后安装
++adb push build/Weather-1.1.30.60-mod.18.apk /sdcard/Download/
++adb install -r -t /sdcard/Download/Weather-1.1.30.60-mod.18.apk
++adb shell dumpsys package com.samsung.android.watch.weather | grep -E 'versionCode|versionName'  # 应见 113060018 / 1.1.30.60
++```
++
++- 同签名、versionCode 已递增（113060018 > 113060000），`-r` 覆盖安装保留 `weather_mod_cities.xml` 与 Room 数据；无需卸载/清数据。
++- 若系统仍有旧包（同 ver 113060000）残留，安装后以 `dumpsys` 的 versionCode=113060018 为准。
++
++### 真机验收清单
++
++1. 详情页 → 底部「设置」：进入官方原生设置页并稳定停留，不再瞬间回到「添加」或天气页；连续进出 ≥3 次；即使未同意隐私政策（设置页「使用当前位置：不同意」）也停留。
++2. 底部 MOD_INFO 3 条实际显示：`刷新方式 / 每 30 分钟 · 手动`、`版本 / 1.1.30.60-mod.18`、`说明 / 独立联网版：不依赖手机与蓝牙。`；表圈可滚动聚焦。
++3. 「单位」等子页进入/返回正常；返回详情底部正常。
++4. 回归：AI 洞察卡片、空气/风/日出日落/紫外线/湿度等卡片、手动刷新与 30 分钟刷新、功耗正常。
++5. logcat：`adb logcat -v threadtime | grep -E 'FATAL EXCEPTION|SettingsPref|Nav\\$AddLocation|AddLocation'` 无 FATAL；设置页可在 `Nav$AddLocation` 发出后继续停留。
+diff --git a/docs/design.md b/docs/design.md
+index 3f2ff0f..40bc418 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -520,3 +520,40 @@ XML weather_settings_preference.xml
+ ### 14.5 验证边界
+ 
+ 离线/静态 PASS：selfcheck 271 PASS / 0 FAIL（mod.17 新增 16 项）、schema 14/28 index + 9 alert + 13 insight、keys 0/0、icon 59/59、JVM 双城市 payload 生成成功；dexdump 复核 IsKidsMode 恒 FALSE、空安全、Eula/unit 回退、渲染 catch + `renderModInfo`、classes4 新增 `ModSettingsSupport`。**未启动 VM/adb、无 KVM、未连真机**，无真机 logcat；主因定位为静态最强证据（同时满足「模拟器无账号短路、真机配对账号必走、存在未受 catch 保护的 `getFamilyMembers`、mod.9/mod.16 共同未修」四条件）。真机判据：配对+登录三星账号态进出设置页 ≥3 次不崩、MOD_INFO 3 条文案显示、AI 洞察回归；清单见 `docs/logs/mod17-test.md` §6 与 `docs/deploy.md` mod.17 节。
++
++
++## 15. mod.18 设置页导航重定向收敛（真机「点设置退回添加」根因）
++
++### 15.1 根因链路
++
++```
++SettingsViewModel.init
++  └─ userPolicyConsentRepo.observeUclAgreement()
++       └─ settingsDao.observePrivacyPolicyAgreement()
++            └─ Room WeatherClock / TABLE_SETTING_INFO / privacy_policy_agreement（= COL_SETTING_SHOW_USE_LOCATION_POPUP）
++  └─ combine(parentConsent) → SettingsIntent.reducePpAgreement(isAgree, isWaiting)
++       └─ isAgree == false → SettingsSideEffect.Nav.AddLocation
++            └─ SettingsPrefFragment.observeSideEffect
++                 └─ SettingsPrefNavigation.navToAddLocation()
++                      └─ NavController.navigate(action_global_to_add_location)
++                           └─ popUpTo(nav_graph, inclusive=true) → addlocation（官方空态「添加」页）
++```
++
++- 独立改造包用户从未走官方隐私同意流程 → 列值大概率 0；settings 表变化重发 Flow → 反复重定向。VM 旧快照值为 1，导致此前未复现。
++- 更正 mod.16/17 结论：GalaxyStoreManager 与 IsKidsMode 三星账号/家庭链不是本次真机症状主因；两者作为防御性补丁保留（不改回）。
++
++### 15.2 修复与版本可辨识
++
++- 唯一导航执行点 `SettingsPrefNavigation.navToAddLocation()V` 改为纯 `return-void`（`.locals 0`，`# [MOD] mod.18`）。调用面仅 `SettingsPrefFragment$observeSideEffect$2`；其余导航方法不动；添加城市仍走 `ModEntry.openAddCity` / 独立 `AddCityActivity`。
++- `mod/mod-version.txt=18` → `mod_settings_version=1.1.30.60-mod.18`；`apktool.yml versionCode=113060018`（`113060000 + mod` 公式，`versionName` 恒 `1.1.30.60`），`build-mod-apk.sh` 按公式断言 badging；避免旧版同 versionCode 无法辨识是否安装。`GetAppUpdateState` 只做本地版本 vs 已禁用远端信息比较，升高无副作用。
++- mod.17 6 项补丁与 ModSettingsSupport 全保留，由 selfcheck 回归断言覆盖。
++
++### 15.3 运行期验证（QEMU Wear OS）
++
++- 复现（mod.17 + privacy=0）：设置页 `ON_RESUME` 约 2s 后 `Nav$AddLocation` → `ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`，无 FATAL。
++- 修复（mod.18 + privacy=0）：同日志仍出现 `Nav$AddLocation`（证明门禁仍在），但 `SettingsPrefFragment` 保持 RESUMED；连续进出 3 次 + 联网刷新后再次进入均停留设置页。
++- MOD_INFO 3 条 UI 文本精确核对；`virtio_input_rotary` 表圈注入可滚动；单位子页/返回正常；测试环境使能网络后手动刷新成功，AI 洞察（type 28「天气提醒」）与其他卡片渲染正常。
++
++### 15.4 边界
++
++- 模拟器无三星框架/真表圈；测试网络需额外挂载私有 CA + 注入城市 prefs（夹具，不入包）。真机需复测页面停留、版本显示、表圈手感、30 分钟刷新功耗。
+diff --git a/docs/logs/mod18-board.md b/docs/logs/mod18-board.md
+new file mode 100644
+index 0000000..782377f
+--- /dev/null
++++ b/docs/logs/mod18-board.md
+@@ -0,0 +1,18 @@
++# mod.18 五线协作任务板
++
++| 线 | 状态 | 负责人 | 产物 |
++|---|---|---|---|
++| 逆向线 | done | 逆向线 | `docs/logs/mod18-reverse.md`、`scripts/mod/patch-mod18.py` |
++| 构建线 | done | 构建线 | `build/Weather-1.1.30.60-mod.18.apk`（29,026,050 B / SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`，versionCode=113060018）；`docs/logs/mod18-build.md` |
++| 测试线 | done | 测试线 | QEMU Wear OS 运行期复现 mod.17 + 验证 mod.18；`docs/logs/mod18-test.md`、`docs/evidence/mod18/`（35 个文件） |
++| 验收线 | done | 验收线 | `docs/logs/mod18-verify.md`、`docs/verify.md` §15、`docs/logs/mod18-dexdump-nav.txt` |
++| 文档线 | in_progress | 文档线 | CHANGELOG/design/standalone §9/deploy/README + 提交推送 |
++
++## 最终交付摘要
++
++- 根因：`privacyPolicyAgreement != 1` → `SettingsIntent.reducePpAgreement` 发出 `Nav.AddLocation` → `SettingsPrefNavigation.navToAddLocation()` 跳官方 `addlocation`（`popUpTo=nav_graph inclusive`）。
++- 修复：`navToAddLocation()` 改纯 `return-void`（no-op），保留 mod.17 全部补丁；versionCode 113060000→113060018 可辨识。
++- 运行期：mod.17 复现重定向（无崩溃）；mod.18 同 `privacy_policy_agreement=0` 下设置连续进出 ≥3 次停留、表圈/MOD_INFO/单位子页/返回正常；测试环境 CA+城市 prefs 联网刷新后 AI 洞察卡片与详情其余卡片正常。
++- 门禁：selfcheck 283 PASS / 0 FAIL；schema、keys、icon map 全 PASS；签名 v3 Verifies。
++- 真机待测：真实三星账号/家庭态、表圈手感、30 分钟后台功耗；旧版同 versionCode 问题已消除。
++- commit 链：feat 提交（见 git log `mod.18`）→ docs 提交（本文件回填见 `git log -1`）。
+diff --git a/docs/logs/mod18-build.md b/docs/logs/mod18-build.md
+new file mode 100644
+index 0000000..e3245da
+--- /dev/null
++++ b/docs/logs/mod18-build.md
+@@ -0,0 +1,48 @@
++# mod.18 构建线日志：增量补丁与 versionCode 可辨识
++
++- 日期：2026-12-25
++- 基线：HEAD `88b917a`
++- 变更：新增 `scripts/mod/patch-mod18.py`（幂等，marker `# [MOD] mod.18`），更新 `mod/mod-version.txt=18`、`scripts/mod/selfcheck.py`、`scripts/mod/build-mod-apk.sh`。
++
++## 1. 补丁脚本
++
++`scripts/mod/patch-mod18.py` 在现有 `reverse/apk-mod` 工作副本上增量执行：
++1. 将 `SettingsPrefNavigation.navToAddLocation()V` 替换为纯 `return-void`（`.locals 0`）。
++2. 将 `reverse/apk-mod/apktool.yml` 的 `versionInfo.versionCode` 设为 `113060000 + mod`（18 → `113060018`），保持 `versionName=1.1.30.60`。
++3. 若 manifest 显式带 `android:versionCode` 则同步（当前 apktool.yml 权威，manifest 无该属性）。
++4. 幂等：重复执行输出 skip；本次构建链跑完 patch-mod18 后又重放一次确认幂等。
++
++## 2. 构建链
++
++在 `/home/user/samsung-weather` 下执行：
++- `source scripts/env-toolchain.sh`
++- `bash scripts/mod/inject-config.sh`（凭据只从 `local.properties` 读取，未打印/落盘）
++- 依次重放既有 patch 脚本（`patch-smali.py` … `patch-mod16.py`、`patch-mod17.py`）→ `patch-mod18.py`
++- `bash scripts/mod/gen-payload-jvm.sh`
++- `python3 scripts/mod/check-index-schema.py`、`check-keys.py`、`bash scripts/mod/test-icon-map.sh`
++- `bash scripts/mod/build-mod-apk.sh reverse/apk-mod build/Weather-1.1.30.60-mod.18.apk`
++- `python3 scripts/mod/selfcheck.py build/Weather-1.1.30.60-mod.18.apk`
++
++构建脚本新增断言：按 `mod/mod-version.txt` 计算 `EXPECT_VC=113060000+mod`，用 `aapt dump badging` 校验 `versionCode` 与 `versionName` 一致，失败直接退出。
++
++## 3. 产物与门禁
++
++| 项目 | 结果 |
++|---|---|
++| APK | `/home/user/samsung-weather/build/Weather-1.1.30.60-mod.18.apk` |
++| 大小 | `29,026,050` B |
++| SHA-256 | `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845` |
++| badging | `name='com.samsung.android.watch.weather' versionCode='113060018' versionName='1.1.30.60' sdkVersion=30 targetSdk=36` |
++| 签名 | v3 only，`Verifies`；证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79`（与历史自签证书一致） |
++| selfcheck | **283 PASS / 0 FAIL**（`SELFCHECK PASSED`；含 mod.18 新断言：marker、no-op、其它导航保留、apktool versionCode、资源版本串、dexdump 仅 return-void） |
++| check-index-schema | 14/28 + 9 + 13 PASS |
++| check-keys | 0 missing / 0 extra；sample 656, generated 689 |
++| test-icon-map | 59/59 PASS |
++| dexdump | `docs/logs/mod18-dexdump-nav.txt`：`navToAddLocation:()V` 仅 `0000: return-void`，`catches: (none)` |
++
++## 4. 版本一致性
++
++- `mod/mod-version.txt` = 18
++- `res/values/mod_strings.xml` 与 `res/values-zh-rCN/mod_strings.xml` 的 `mod_settings_version` = `1.1.30.60-mod.18`
++- `apktool.yml` versionCode = `113060018`，versionName = `1.1.30.60`
++- APK badging 校验一致
+diff --git a/docs/logs/mod18-dexdump-nav.txt b/docs/logs/mod18-dexdump-nav.txt
+new file mode 100644
+index 0000000..b3ec275
+--- /dev/null
++++ b/docs/logs/mod18-dexdump-nav.txt
+@@ -0,0 +1,15 @@
++716c30:                                        |[716c30] com.samsung.android.watch.app.setting.settings.fragment.SettingsPrefNavigation.navToAddLocation:()V
++716c40: 0e00                                   |0000: return-void
++      catches       : (none)
++      positions     :
++      locals        :
++
++    #3              : (in Lcom/samsung/android/watch/app/setting/settings/fragment/SettingsPrefNavigation;)
++      name          : 'navToEula'
++      type          : '()V'
++      access        : 0x0001 (PUBLIC)
++      code          -
++      registers     : 3
++      ins           : 1
++      outs          : 3
++      insns size    : 13 16-bit code units
+diff --git a/docs/logs/mod18-reverse.md b/docs/logs/mod18-reverse.md
+new file mode 100644
+index 0000000..df343ee
+--- /dev/null
++++ b/docs/logs/mod18-reverse.md
+@@ -0,0 +1,60 @@
++# mod.18 逆向线日志：设置页「瞬间退回添加界面」根因收敛
++
++- 日期：2026-12-25
++- 基线：`feat/mod9-detail-standalone` HEAD `88b917a`（mod.17 已交付）
++- 结论：真机反馈不是崩溃，而是 **`privacy_policy_agreement != 1` 触发的官方导航重定向**。
++
++## 1. 根因链路（静态 + 运行期双向确认）
++
++```
++SettingsViewModel.init
++  └─ userPolicyConsentRepo.observeUclAgreement()
++       └─ WeatherUserPolicyConsentDataSource.observeUclAgreement()
++            └─ settingsDao.observePrivacyPolicyAgreement()
++                 └─ Room settings 表列 `privacy_policy_agreement`（smali 字段映射
++                    COL_SETTING_SHOW_USE_LOCATION_POPUP，DB=WeatherClock / TABLE_SETTING_INFO）
++  └─ combine 家长同意态 → SettingsIntent.reducePpAgreement(isAgree, isWaiting)
++       └─ isAgree == false 分支：emit(SettingsSideEffect.Nav.AddLocation)
++            └─ SettingsPrefFragment.observeSideEffect（$observeSideEffect$2.smali）
++                 └─ SettingsPrefNavigation.navToAddLocation()
++                      └─ NavController.navigate(R$id.action_global_to_add_location, null)
++                           └─ popUpTo(nav_graph, inclusive=true) → @id/addlocation
++```
++
++- 独立改造包的真机从未走过官方隐私同意流程，`privacyPolicyAgreement` 大概率为 0（真机反馈与 mod.9 以来的重复症状一致）。
++- VM 旧快照里该值曾为 1（`docs/verify.md` 提到早期点过同意），因此此前模拟器一直难以复现——这是 mod.16/17 静态排查偏到 GalaxyStore/IsKidsMode 的原因；这两个补丁与本次真机症状**无直接主因关系**，保留为防御性修复。
++- settings 表任意变化都会让 Room Flow 重新发射；只要值为 0，重定向会反复触发。
++
++## 2. 调用面核对
++
++- `SettingsPrefNavigation.navToAddLocation()V` 位于
++  `reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/fragment/SettingsPrefNavigation.smali`。
++- 全工程 `navToAddLocation` 引用仅：
++  - 接口声明 `SettingsNavigation`
++  - Intent 信号 `SettingsIntent` / `SettingsIntent$navToAddLocation$1`
++  - 唯一实际执行处 `SettingsPrefFragment$observeSideEffect$2.smali:195`
++- 「添加城市」入口仍走 `ModEntry.openAddCity` / 独立 `AddCityActivity`（从主页空态「添加」按钮），不依赖该官方导航方法，因此把它改为 no-op 不影响添加城市。
++
++## 3. mod.18 补丁点
++
++1. `SettingsPrefNavigation.navToAddLocation()V` → `.locals 0` + `return-void`，带 `# [MOD] mod.18` 注释。
++   其余 `navToUnit` / `navToAbout` / `navToEula` / `navToPrivacy` 等保持原样（selfcheck 断言仍包含 invoke）。
++2. 版本可辨识：
++   - `mod/mod-version.txt` = `18`
++   - 中英文 `mod_settings_version` = `1.1.30.60-mod.18`
++   - `reverse/apk-mod/apktool.yml` `versionInfo.versionCode`：`113060000` → **`113060018`**（`versionName` 保持 `1.1.30.60`）。模拟器已证实旧 mod.9 / mod.17 同 versionCode=113060000，无法从系统设置/`dumpsys package` 判断是否覆盖安装成功。
++3. 保留 mod.17 全部补丁：`X2/j`（IsKidsMode=false）、`CustomPreference` 空安全、`EulaTextProviderImpl` 回退、`SettingsStateProvider` 单位回退、`SettingsPrefFragment` renderer try/catch、`ModSettingsSupport` 反射渲染 MOD_INFO、GalaxyStoreManager=false、XML MOD_INFO key 等。
++
++## 4. versionCode 影响静态核对
++
++- `AppUpdateResult` / `GetAppUpdateState` 读取本机 `versionCode` 仅用于与远端（Galaxy Store）`AppUpdateInfo` 比较是否「有更新」；本地 versionCode 升高不会触发任何强制更新或弹窗。
++- mod.16 已把 `GalaxyStoreManager.getAvailable()` 强制为 false；运行期日志显示 `app update state : NOT_SUPPORT`。
++- `versionCode=113060018` 仍在 int 范围内，不影响 Android 安装/签名校验，且可以让 `adb install -r` 的升级语义显式生效。
++
++## 5. 运行期确认（关键日志）
++
++- 复现（mod.17，`privacyPolicyAgreement=0`）：
++  `00:10:29.071 SettingsPrefFragment ON_CREATE` → `00:10:31.444 setting mvi side effect : SettingsSideEffect$Nav$AddLocation` → `00:10:31.920 ON_PAUSE` → `00:10:32.428 ON_DESTROY` → `00:10:32.671 AddLocationViewModel`；无 `FATAL EXCEPTION`。截图 `docs/evidence/mod18/mod17-06-settings-tap.png` 回到天气页。
++- 修复后（mod.18，同 DB 仍为 0）：
++  `00:13:29.471 SettingsPrefFragment ON_CREATE`，`00:13:30.678` 仍出现 `Nav$AddLocation` 副作用但页面保持 `设置`；00:29:21 刷新后再次进入也保持设置页，无重定向。
++- 初始 DB 该列值：VM 快照 0010 为 1，测试前通过 root `sqlite3` 置 0；修复版本验证全程保持 0（设置页 UI 显示「使用当前位置：不同意」）。
+diff --git a/docs/logs/mod18-test.md b/docs/logs/mod18-test.md
+new file mode 100644
+index 0000000..787e050
+--- /dev/null
++++ b/docs/logs/mod18-test.md
+@@ -0,0 +1,79 @@
++# mod.18 测试线日志：QEMU 运行期复现 + 修复后验证
++
++- 日期：2026-12-25（北京时间）
++- 环境：QEMU TCG Wear OS 3 模拟器 `emulator-5554`（无 KVM，AVD 快照恢复）
++- 测试 APK：
++  - 复现：`build/Weather-1.1.30.60-mod.17.apk`（versionCode=113060000）
++  - 修复：`build/Weather-1.1.30.60-mod.18.apk`（versionCode=113060018，SHA-256 `18ca56ef…b75b0845`）
++- 证据目录：`docs/evidence/mod18/`
++
++## 1. 环境与前值
++
++- 从 `/home/user/vmdisk/wearos3-20261213-0010-mod.9已验.tar.gz` 恢复（该快照含佛山城市数据 101280805，但 mod.9 无 mod 自定义城市 prefs）。
++- 初始 `TABLE_SETTING_INFO.COL_SETTING_SHOW_USE_LOCATION_POPUP`（privacy_policy_agreement）= **1**，与真机不同；安装前通过模拟器 `su 0 sqlite3` 置 **0**，此后全程保持 0。
++- 快照旧数据 `TABLE_INSIGHT_CONTENT_INFO=0`（mod.16 之前数据）；为做 AI 洞察回归，后半程额外做**仅测试环境**的两项操作（不改 APK）：
++  1. 将宿主信任的 volcengine 根 CA 通过 `mount --bind` 挂到模拟器 `/system/etc/security/cacerts`（Android 11 旧 CA 库不信任该专属 QWeather Host 的私有 CA；`docs/verify.md` §14 已记录该限制）。
++  2. 按实际 app 写入 `shared_prefs/weather_mod_cities.xml`（佛山 101280805，lat 23.02/lon 113.12），使 ModUpdater 能联网刷新。
++- 模拟器操作只读/不落盘到仓库的凭据；截图与日志均在本目录。
++
++## 2. mod.17 复现（根因验证）
++
++1. 安装 mod.17：`adb install -r -t build/Weather-1.1.30.60-mod.17.apk` 成功；`dumpsys` versionCode 仍为 `113060000`，`lastUpdateTime=2026-12-25 00:04:07`；DB privacy=0、佛山 1 条保留。
++2. 启动 `WeatherActivity`，主页显示「佛山 14°」（`mod17-02-main.png`）。
++3. 上滑进详情并滚到底部：出现「管理位置」「设置」按钮（`mod17-05-detail-bottom.png`）。
++4. 点击「设置」（200,290）后：
++   - 截图 `mod17-06-settings-tap.png` 显示回到天气主界面，设置页未停留；
++   - `mod17-logcat.txt`：
++     - `00:10:29.071 [SettingsPrefFragment] ON_CREATE`
++     - `00:10:29.444 [SettingsPrefFragment] ON_RESUME`
++     - `00:10:31.444 setting mvi side effect : SettingsSideEffect$Nav$AddLocation`
++     - `00:10:31.920 [SettingsPrefFragment] ON_PAUSE` → `00:10:32.428 ON_DESTROY`
++     - `00:10:32.671/32.998 [AddLocationViewModel]`
++     - `00:10:33.169 [DetailFragment] onCreate`
++   - 无 `FATAL EXCEPTION`；复现了真机「点设置瞬间被踢出到 addlocation」的导航重定向（本地快照有城市数据，因此 addlocation 再回到天气/详情）。
++
++## 3. mod.18 修复后验证
++
++### 3.1 安装与版本辨识
++- `adb install -r -t build/Weather-1.1.30.60-mod.18.apk` 成功（增量安装完成）；`dumpsys package`：
++  `versionCode=113060018`、`versionName=1.1.30.60`、`lastUpdateTime=2026-12-25 00:11:10`。
++- 证明 versionCode 递增生效，用户/系统可明确区分 mod.17 与 mod.18，避免「同版本号没装上」的假象。
++
++### 3.2 设置连续进出 ≥3 次（privacy=0）
++| 次 | 结果 | 证据 |
++|---|---|---|
++| 1 | 00:13:29.471 ON_CREATE / 00:13:29.668 ON_RESUME；`00:13:30.678 Nav$AddLocation` 仍发出但页面停留设置（单位/使用当前位置/自动刷新） | `mod18-04-settings-enter1.png` |
++| 2 | 00:13:58.866 ON_CREATE / 00:13:59.116 ON_RESUME；BACK 回详情后再进仍停留设置 | `mod18-05-settings-enter2.png`、`mod18-17-detail-after-settings-back.png` |
++| 3 | 00:14:21.927 ON_CREATE / 00:14:22.322 ON_RESUME；停留设置 | `mod18-06-settings-enter3.png` |
++| 刷新后再次进入 | 00:29:21.429 `Nav$AddLocation` 发出、00:29:21.819 ON_RESUME，页面保持设置且仍显示「使用当前位置：不同意」（privacy=0 佐证） | `mod18-35-settings-after-refresh.png`、`mod18-settings-entry-logcat.txt` |
++
++无 `AddLocationViewModel`、无 `SettingsFragment ON_DESTROY`、无 `FATAL EXCEPTION`。
++
++### 3.3 MOD_INFO 三条文案 + 表圈
++- UI 层级 dump（`mod18-11-ui.xml`）精确包含：
++  - `刷新方式` / `每 30 分钟 · 手动`
++  - `版本` / `1.1.30.60-mod.18`
++  - `说明` / `独立联网版：不依赖手机与蓝牙。`
++- 表圈注入 `virtio_input_rotary`（`/dev/input/event13`，REL_WHEEL）：`mod18-12-rotary-up.png` 中三条 MOD_INFO 完整同屏可读；`mod18-13-rotary-down.png` 可反向滚动。
++
++### 3.4 子页与返回
++- 设置页点「单位」→ 子页 `mod18-15-units-page.png`（公制/英制，公制选中）；BACK 返回设置页 `mod18-16-settings-after-units-back.png`，无重定向。
++- 设置页 BACK 返回详情底部 `mod18-17-detail-after-settings-back.png`（管理位置/设置按钮仍在）。
++
++### 3.5 联网刷新、AI 洞察与其它卡片回归
++- 测试环境完成 CA 信任 + 城市 prefs 后，在详情底部点击刷新按钮（bounds `update_button [282,92][310,120]`，中心 296,106）：
++  - `00:24:01.733 [DetailIntent] refreshWeather withContent : true, refreshState : ManualRefreshing`
++  - `00:24:02.524 [WEATHER-MOD] mod refresh: source=foreground start`
++  - `00:24:15.451 save weathers ok` / `save profile ok` / `data sync ok` / `set favorite=cityId:101280805`
++  - `00:24:15.986 mod refresh: source=foreground done in 13462ms`
++  - `00:24:17.588 saved key=cityId:101280805 weathers=1 ...`
++  - 见 `mod18-refresh-logcat.txt`、`mod18-logcat.txt`。
++- DB 洞察行：`cityId:101280805 | type=28 | showDetail=1 | 天气提醒 | 当前有 1 条预警，请留意天气变化。`（`TABLE_INSIGHT_CONTENT_INFO=1`）。
++- 详情页 AI 洞察卡片实际渲染：`mod18-32-insight-card.png`（天气提醒 / 当前有 1 条预警，请留意天气变化。）。
++- 其它卡片回归：空气质量「优(28)」（`mod18-27-after-refresh-mid.png`）、风 4-5 级/日出日落（`mod18-28-after-refresh-cards.png`）、紫外线「中等」/湿度 82%/风（`mod18-33-after-refresh-bottom.png`）、底部记录与按钮（`mod18-34-after-refresh-bottom2.png`）；无 FATAL/Exception。
++
++## 4. 备注与边界
++
++- 首启 TCG 冷启动偶发 ANR/黑屏为已知模拟器性能现象（mod.9 已记录），二次启动正常；与 mod.18 补丁无关。
++- 模拟器无三星框架/无真实表圈硬件；真机仍需复测三星账号态、实际表圈手感与 30 分钟电池功耗。
++- 为主机隐私，本日志未记录 QWeather Host/key；仅记录本地 DB 状态与日志行。
+diff --git a/docs/logs/mod18-verify.md b/docs/logs/mod18-verify.md
+new file mode 100644
+index 0000000..cf5a22c
+--- /dev/null
++++ b/docs/logs/mod18-verify.md
+@@ -0,0 +1,38 @@
++# mod.18 验收线日志
++
++- 日期：2026-12-25
++- 结论：**运行期 PASS**（复现 → 修复后验证闭环）；真机待用户复测项见下。
++
++## 1. 验收对照
++
++| 验收项 | 结果 | 证据 |
++|---|---|---|
++| mod.17 可复现重定向（privacy=0） | PASS | `mod17-logcat.txt`：`Nav$AddLocation` 后 `SettingsPrefFragment ON_PAUSE/ON_DESTROY` + `AddLocationViewModel`；`mod17-06-settings-tap.png` |
++| mod.18 `navToAddLocation` 为 no-op | PASS | `docs/logs/mod18-dexdump-nav.txt`：仅 `0000: return-void`；selfcheck 283 PASS |
++| `Nav$AddLocation` 仍发出但不再跳转 | PASS | `mod18-settings-entry-logcat.txt`：00:29:21.429 Nav$AddLocation，随后仅 ON_CREATE/ON_START/ON_RESUME，无 DESTROY/AddLocation |
++| 设置连续进出 ≥3 次均停留 | PASS | `mod18-04/05/06-settings-enter*.png`，三次均显示设置首屏 |
++| MOD_INFO 3 条文案可见 | PASS | `mod18-11-ui.xml` 精确文本 + `mod18-12-rotary-up.png` 完整同屏 |
++| 表圈滚动/聚焦 | PASS（模拟注入） | `virtio_input_rotary /dev/input/event13`，`mod18-12/13-rotary-*.png` 可双向滚动 |
++| 「单位」子页 + 返回 | PASS | `mod18-15-units-page.png`、`mod18-16-settings-after-units-back.png` |
++| 返回详情 | PASS | `mod18-17-detail-after-settings-back.png` |
++| 版本可辨识 | PASS | 设备 `dumpsys` versionCode=113060018；versionName=1.1.30.60；APK badging 同 |
++| 保留 mod.17 补丁 | PASS | selfcheck 283/0（覆盖 mod.17 全部断言） |
++| AI 洞察卡片回归 | PASS（测试环境联网刷新后） | DB 洞察行 type=28/天气提醒；`mod18-32-insight-card.png`；`mod18-refresh-logcat.txt` |
++| 详情其余卡片回归 | PASS | 空气质量、风/日出日落、紫外线/湿度/风、更新时间/按钮截图；无 FATAL |
++| 崩溃/ANR（应用逻辑） | PASS | `mod18-logcat.txt` / `mod18-settings-entry-logcat.txt` 无 FATAL Exception |
++
++## 2. 门禁
++
++- selfcheck：283 PASS / 0 FAIL
++- check-index-schema：14/28 + 9 + 13 PASS
++- check-keys：0 missing / 0 extra
++- test-icon-map：59/59 PASS
++- APK：`build/Weather-1.1.30.60-mod.18.apk`，29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`，v3 签名 Verify OK
++
++## 3. 遗留风险与真机待复测
++
++1. 真机不同点：真机可能无城市数据时点设置会停在「添加」空态页而不是天气页；mod.18 已切断唯一官方重定向，预期均停留设置页。需用户真机覆盖安装 mod.18 后确认「设置页停留 + 版本显示 mod.18」。
++2. 真机三星账号/家庭/儿童态链路（mod.17 修复）仍未被真机复测；本版仅保证不再因 privacyPolicyAgreement=0 重定向。
++3. 真机表圈物理旋转与 30 分钟后台刷新功耗未测（模拟器仅注入 REL_WHEEL）。
++4. 模拟器联网验证需测试环境额外挂载私有 CA + 写入城市 prefs，属于测试夹具，不进入 APK；真机正常网络与真实 QWeather 配置下无需此步骤。
++5. OBS-MOD17-01：ModSettingsSupport 反射渲染在极端 ROM 差异下个别条目可能空白但不再崩溃；本次模拟器三条均正常。
+diff --git a/docs/parts/standalone.md b/docs/parts/standalone.md
+index ac33952..4f4ba63 100644
+--- a/docs/parts/standalone.md
++++ b/docs/parts/standalone.md
+@@ -280,3 +280,27 @@ X2/j（IsKidsMode）
+ - **待真机（必须配对+登录三星账号态，主修复路径）**：详情页 → 设置连续进出 ≥3 次（含熄屏/亮屏后再进）不闪退、不退回「添加城市」；原生设置项可操作；MOD_INFO 3 条文案（刷新方式/每 30 分钟 · 手动；版本/1.1.30.60-mod.17；说明/独立联网版：不依赖手机与蓝牙。）中英显示正常，表圈可聚焦；AI 洞察卡片回归正常。
+ - **OBS-MOD17-01**：无真机 logcat，主因基于静态最强证据；外层 catch 可避免未知渲染异常崩溃，但可能使个别条目空白。若真机仍崩或出现空白，抓 `adb logcat | grep -E 'FATAL EXCEPTION|ModSettings|SettingsPref|IsKidsMode|SamsungAccount'` 回溯后二轮定位。
+ - R-7（30 分钟周期功耗）仍为既有观察项；无真机/adb/KVM，本轮未做运行期验证。
++
++
++## 9. mod.18 根因更正：隐私同意门禁触发的官方导航重定向（非闪退）
++
++> 本节覆盖 §6/§7/§8 对本次真机症状主因的判断：mod.16 的 GalaxyStore 与 mod.17 的 IsKidsMode 三星账号/家庭链**均不是**「详情页点设置瞬间退回『添加』界面」的主因；这些补丁属于纵深防御，全部保留。
++
++### 9.1 真机症状的真实链路
++
++1. `SettingsViewModel.init` 收集 `userPolicyConsentRepo.observeUclAgreement()`，底层读 Room `WeatherClock` 的 `TABLE_SETTING_INFO.privacy_policy_agreement`（smali 字段 `COL_SETTING_SHOW_USE_LOCATION_POPUP`）。
++2. 与家长同意态 combine 后调用 `SettingsIntent.reducePpAgreement(isAgree, isWaiting)`；当 `isAgree == false`（独立联网改造从未走官方隐私同意流程，值大概率 0）时发出 `SettingsSideEffect.Nav.AddLocation`。
++3. `SettingsPrefFragment.observeSideEffect` 收到后调用 `SettingsPrefNavigation.navToAddLocation()` → `NavController.navigate(R$id.action_global_to_add_location)`；该全局 action `popUpTo=@id/nav_graph, inclusive=true`，落到 `@id/addlocation`（官方 `AddLocationFragment` 空态「添加」页）。
++4. settings 表任何改动都让 Room Flow 重新发射；0 值会反复触发，所以表现为「点设置瞬间退回」而非一次性异常。若真机此前恰好点过同意（值=1），不会触发；VM 旧快照正是 1，故此前模拟器未复现。
++
++### 9.2 mod.18 修复
++
++- `reverse/apk-mod/smali/.../SettingsPrefNavigation.smali`：`navToAddLocation()V` 改为 `.locals 0` + `return-void`（`# [MOD] mod.18`）。全工程仅 `SettingsPrefFragment$observeSideEffect$2` 实际调用；`navToUnit/navToAbout/navToEula/navToPrivacy` 不动；添加城市走 `ModEntry.openAddCity` / `AddCityActivity`，不受影响。
++- 版本可辨识：`mod/mod-version.txt=18`、`mod_settings_version=1.1.30.60-mod.18`、`apktool.yml versionCode=113060018`（原 113060000 → 原版/mod.9~17 同码无法区分）；`versionName` 保持 `1.1.30.60`。构建脚本/selfcheck 增加 versionCode 断言。更新检查读取本地 versionCode 但 GalaxyStore 恒 false（`app update state : NOT_SUPPORT`），升高无副作用。
++- mod.17 的 6 项补丁 + `ModSettingsSupport` 全部保留。
++
++### 9.3 运行期证据（模拟器）
++
++- 复现（mod.17，privacy=0）：`SettingsPrefFragment ON_RESUME` 后出现 `SettingsSideEffect$Nav$AddLocation` → fragment `ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`；无 FATAL。`docs/evidence/mod18/mod17-logcat.txt`、`mod17-06-settings-tap.png`。
++- 修复后（mod.18，privacy=0）：同一 `Nav$AddLocation` 仍发出但页面保持设置；连续进出 3 次 + 刷新后再次进入均停留（`mod18-04/05/06/35`、`mod18-settings-entry-logcat.txt`）。UI dump 验证 MOD_INFO 3 条文案；表圈注入可滚动；单位子页/返回正常；测试环境联网刷新后 AI 洞察卡片「天气提醒」与其他卡片正常。
++- 真机待用户复测：覆盖安装 mod.18 后观察设置页停留、版本显示 `1.1.30.60-mod.18`、MOD_INFO 3 条、表圈手感与 30 分钟刷新功耗。
+diff --git a/docs/verify.md b/docs/verify.md
+index ca51679..c74c355 100644
+--- a/docs/verify.md
++++ b/docs/verify.md
+@@ -513,3 +513,27 @@ mod.9 在真机上「点设置即闪退」，而官方 `setting/settings/**` 在
+ | 安全 / 凭据 | PASS | 日志不含 host/key；config 仅 `refresh.minutes=30` |
+ 
+ **验收结论：PASS（离线/静态），无阻断 BUG；`OBS-MOD17-01` 真机 logcat 缺失，主因基于静态最强证据；真机需按 `docs/deploy.md` mod.17 节清单复测（配对+三星账号态进出设置页 ≥3 次、MOD_INFO 3 条文案、AI 洞察回归）。**
++
++
++## 15. mod.18 验收：设置页导航重定向（真机症状根因修正）
++
++- 日期：2026-12-25；环境：QEMU Wear OS 3 模拟器（TCG），privacy_policy_agreement 置 0。
++- 产物：`build/Weather-1.1.30.60-mod.18.apk`，29,026,050 B，SHA-256 `18ca56ef51d2c023da3f05ed71bef86db4a235b53b297c4ffe95f6a2b75b0845`，versionCode `113060018` / versionName `1.1.30.60`，v3 Verifies。
++- 根因：`privacyPolicyAgreement != 1` → `SettingsIntent.reducePpAgreement` 发 `Nav.AddLocation` → `SettingsPrefNavigation.navToAddLocation()` 跳 `addlocation`（`popUpTo=nav_graph inclusive`）；不是闪退。mod.16 GalaxyStore / mod.17 IsKidsMode 非本次主因，补丁保留作防御。
++- 修复：`navToAddLocation()` 纯 `return-void`；versionCode 113060000→113060018 可辨识；保留 mod.17 全部补丁。
++- 详细命令、日志与真机清单：`docs/logs/mod18-reverse.md`、`mod18-build.md`、`mod18-test.md`、`mod18-verify.md`；证据 `docs/evidence/mod18/`。
++
++| 验收项 | 结果 | 证据 |
++| --- | --- | --- |
++| mod.17 复现重定向（privacy=0） | PASS | `mod17-logcat.txt`：`Nav$AddLocation` → `SettingsPrefFragment ON_PAUSE/ON_DESTROY` → `AddLocationViewModel`，无 FATAL；`mod17-06-settings-tap.png` |
++| `navToAddLocation` no-op | PASS | `docs/logs/mod18-dexdump-nav.txt`：`0000: return-void`；selfcheck mod.18 断言 |
++| 设置连续进出 ≥3 次 | PASS | `mod18-04/05/06-settings-enter*.png`；`Nav$AddLocation` 仍发出但页面保持 RESUMED |
++| MOD_INFO 3 条文案 | PASS | `mod18-11-ui.xml` 精确文本；`mod18-12-rotary-up.png` 三条同屏 |
++| 表圈滚动/聚焦 | PASS（模拟注入） | `virtio_input_rotary /dev/input/event13`，`mod18-12/13-rotary-*.png` |
++| 「单位」子页与返回 | PASS | `mod18-15-units-page.png`、`mod18-16-settings-after-units-back.png`、`mod18-17-detail-after-settings-back.png` |
++| 版本可辨识 | PASS | 设备 `dumpsys` versionCode=113060018；APK badging 一致；覆盖安装 lastUpdateTime 更新 |
++| AI 洞察与详情卡片回归 | PASS（测试环境联网刷新后） | DB 洞察 type=28/天气提醒；`mod18-32-insight-card.png`；空气/风/日出日落/紫外线/湿度截图；`mod18-refresh-logcat.txt` |
++| 门禁 | PASS | selfcheck **283 PASS / 0 FAIL**；schema 14/28+9+13；keys 0/0；icon 59/59 |
++| 签名 | PASS | v3 only `Verifies`；证书 SHA-256 `0ad7b8903d9e85b184d15675a89419dd1ce5a964e677f0f516e172908aee4c79` |
++
++**验收结论：PASS（模拟器运行期闭环）；真机待用户覆盖安装 mod.18 后复测页面停留、版本显示、表圈手感与 30 分钟刷新功耗。**
+diff --git a/mod/mod-version.txt b/mod/mod-version.txt
+index 98d9bcb..3c03207 100644
+--- a/mod/mod-version.txt
++++ b/mod/mod-version.txt
+@@ -1 +1 @@
+-17
++18
+diff --git a/scripts/mod/build-mod-apk.sh b/scripts/mod/build-mod-apk.sh
+index fa22d11..3b7986a 100755
+--- a/scripts/mod/build-mod-apk.sh
++++ b/scripts/mod/build-mod-apk.sh
+@@ -35,8 +35,15 @@ apksigner sign --ks "$KS" --ks-key-alias weathermod \
+ 
+ apksigner verify --print-certs -v "$OUT" | head -12
+ echo "---"
+-"$ROOT/android-sdk/build-tools/36.1.0/aapt" dump badging "$OUT" \
+-  | grep -E "^package|application-label:|sdkVersion|targetSdkVersion|native-code"
++BADGING=$("$ROOT/android-sdk/build-tools/36.1.0/aapt" dump badging "$OUT")
++echo "$BADGING" | grep -E "^package|application-label:|sdkVersion|targetSdkVersion|native-code"
++MOD_NUM=$(tr -d '[:space:]' < "$ROOT/mod/mod-version.txt")
++EXPECT_VC=$((113060000 + MOD_NUM))
++if ! echo "$BADGING" | grep -q "^package: name='com.samsung.android.watch.weather' versionCode='$EXPECT_VC' versionName='1.1.30.60'"; then
++  echo "[FAIL] APK versionCode/versionName mismatch; expected versionCode=$EXPECT_VC versionName=1.1.30.60" >&2
++  exit 1
++fi
++echo "[OK] versionCode=$EXPECT_VC matches mod.$MOD_NUM"
+ echo "---"
+ ls -l "$OUT"
+ sha256sum "$OUT"
+diff --git a/scripts/mod/patch-mod18.py b/scripts/mod/patch-mod18.py
+new file mode 100755
+index 0000000..dfade32
+--- /dev/null
++++ b/scripts/mod/patch-mod18.py
+@@ -0,0 +1,120 @@
++#!/usr/bin/env python3
++# -*- coding: utf-8 -*-
++"""
++[MOD] mod.18 补丁（幂等，在 mod.17 工作副本上重复运行）：
++
++真机安装 mod.17 后仍反馈「详情页 → 设置」瞬间回到「添加城市」空态页。
++运行期/静态链路确认这不是闪退，而是官方隐私同意门禁触发的导航重定向：
++  SettingsViewModel.init 收集 userPolicyConsentRepo.observeUclAgreement()
++    -> WeatherUserPolicyConsentDataSource.observeUclAgreement()
++    -> settingsDao.observePrivacyPolicyAgreement()
++    -> Room settings 表 COL_SETTING_SHOW_USE_LOCATION_POPUP
++  combine 家长同意态后 SettingsIntent.reducePpAgreement(isAgree, isWaiting)。
++  当 privacy_policy_agreement != 1（独立改造包从未走过官方同意流程，真机大概率 0；
++  VM 快照曾点过同意可能为 1，因此模拟器此前难以复现）时，
++  reducePpAgreement 在 isAgree=false 分支发出 SettingsSideEffect.Nav.AddLocation；
++  SettingsPrefFragment.observeSideEffect 收到后调用
++  SettingsPrefNavigation.navToAddLocation() -> NavController.navigate(
++  action_global_to_add_location) -> popUpTo(nav_graph, inclusive=true) -> addlocation。
++  即用户看到的现象。且 settings 表任意变化会让 Flow 重新发射，重复重定向。
++
++补丁清单：
++  1. SettingsPrefNavigation.smali 的 navToAddLocation()V 改为直接 return-void
++     —— 仅切断该错误重定向；navToUnit/navToAbout/navToEula/navToPrivacy 等其余导航
++        保持不变，「添加城市」入口仍走 ModEntry.openAddCity / LocationsFragment。
++  2. apktool.yml versionInfo.versionCode 由 113060000 递增为 113060000 + mod 版本号
++     （mod.18 -> 113060018），versionName 仍为 1.1.30.60。
++     —— 让 adb/系统/用户可辨识是否真正覆盖安装成功；App 内部更新检查读取设备
++        versionCode 与（已禁用的）Galaxy Store 远端信息比较，本地 versionCode 升高
++        不会触发任何强制更新/提示，详见 docs/logs/mod18-reverse.md。
++  3. 版本串 mod_settings_version 仍由 mod/mod-version.txt 单一来源，由
++     patch-mod16.py 按 18 刷新为 1.1.30.60-mod.18。
++"""
++import os
++import re
++import sys
++
++ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
++REVERSE = os.path.join(ROOT, "reverse/apk-mod")
++NAV = os.path.join(REVERSE, "smali/com/samsung/android/watch/app/setting/settings/fragment/"
++                             "SettingsPrefNavigation.smali")
++APKTOOL = os.path.join(REVERSE, "apktool.yml")
++MANIFEST = os.path.join(REVERSE, "AndroidManifest.xml")
++VERSION_TXT = os.path.join(ROOT, "mod/mod-version.txt")
++
++M_NAV = "# [MOD] mod.18 disable Nav.AddLocation redirect"
++BASE_VERSION_CODE = 113060000
++EXPECTED_VERSION_NAME = "1.1.30.60"
++
++
++def read_mod_num() -> int:
++    raw = open(VERSION_TXT, encoding="utf-8").read().strip()
++    if not raw.isdigit():
++        raise RuntimeError("invalid mod/mod-version.txt: %r" % raw)
++    return int(raw)
++
++
++def patch_nav() -> str:
++    text = open(NAV, encoding="utf-8").read()
++    if M_NAV in text:
++        return "skip (SettingsPrefNavigation.navToAddLocation already no-op)"
++    pat = re.compile(r"\.method public navToAddLocation\(\)V.*?\.end method", re.S)
++    if not pat.search(text):
++        raise RuntimeError("navToAddLocation()V not found in %s" % NAV)
++    body = (
++        ".method public navToAddLocation()V\n"
++        "    .locals 0\n\n"
++        "    " + M_NAV + ": privacyPolicyAgreement!=1 must not kick user back to addlocation\n"
++        "    return-void\n"
++        ".end method"
++    )
++    merged = pat.sub(lambda _m: body, text, count=1)
++    open(NAV, "w", encoding="utf-8").write(merged)
++    return "patched: SettingsPrefNavigation.navToAddLocation() -> no-op"
++
++
++def patch_version_code() -> str:
++    mod_num = read_mod_num()
++    expected = BASE_VERSION_CODE + mod_num
++    text = open(APKTOOL, encoding="utf-8").read()
++    m = re.search(r"(versionInfo:\s*\n\s*versionCode:\s*)(\d+)", text)
++    if not m:
++        raise RuntimeError("versionInfo.versionCode not found in %s" % APKTOOL)
++    cur = int(m.group(2))
++    if cur == expected:
++        return "skip (apktool.yml versionCode already %d)" % expected
++    merged = re.sub(r"(versionInfo:\s*\n\s*versionCode:\s*)\d+",
++                    lambda mm: mm.group(1) + str(expected), text, count=1)
++    open(APKTOOL, "w", encoding="utf-8").write(merged)
++    return "patched: apktool.yml versionCode %d -> %d" % (cur, expected)
++
++
++def patch_manifest_version_code() -> str:
++    """apktool 当前 manifest 无显式 versionCode（由 apktool.yml 注入）。
++    若以后 apk-mod 采用显式属性，则同步递增；没有则不需要改。"""
++    mod_num = read_mod_num()
++    expected = BASE_VERSION_CODE + mod_num
++    text = open(MANIFEST, encoding="utf-8").read()
++    m = re.search(r'android:versionCode="(\d+)"', text)
++    if not m:
++        return "skip (AndroidManifest.xml has no explicit android:versionCode; apktool.yml authoritative)"
++    cur = int(m.group(1))
++    if cur == expected:
++        return "skip (AndroidManifest.xml versionCode already %d)" % expected
++    merged = text.replace(m.group(0), 'android:versionCode="%d"' % expected, 1)
++    open(MANIFEST, "w", encoding="utf-8").write(merged)
++    return "patched: AndroidManifest.xml versionCode %d -> %d" % (cur, expected)
++
++
++def main() -> int:
++    mod_num = read_mod_num()
++    if mod_num < 18:
++        raise SystemExit("mod/mod-version.txt must be >= 18 before applying patch-mod18")
++    print("[1/3] " + patch_nav())
++    print("[2/3] " + patch_version_code())
++    print("[3/3] " + patch_manifest_version_code())
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/scripts/mod/selfcheck.py b/scripts/mod/selfcheck.py
+index 6f2ab8c..a6fdb9a 100755
+--- a/scripts/mod/selfcheck.py
++++ b/scripts/mod/selfcheck.py
+@@ -23,7 +23,7 @@ BUILD_TOOLS = os.path.join(ROOT, "android-sdk/build-tools/36.1.0")
+ AAPT = os.path.join(BUILD_TOOLS, "aapt")
+ DEXDUMP = os.path.join(BUILD_TOOLS, "dexdump")
+ 
+-DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.17.apk")
++DEFAULT_APK = os.path.join(ROOT, "build/Weather-1.1.30.60-mod.18.apk")
+ DEFAULT_MANIFEST = os.path.join(ROOT, "reverse/apk-mod/AndroidManifest.xml")
+ 
+ MOD_PACKAGE = "com.samsung.android.watch.weather.mod"
+@@ -50,7 +50,7 @@ REQUIRED_CLASSES = [
+ ]
+ 
+ EXPECTED_PACKAGE = "com.samsung.android.watch.weather"
+-EXPECTED_VERSION_CODE = "113060000"
++EXPECTED_VERSION_CODE = "113060018"
+ 
+ failures = []
+ 
+@@ -907,6 +907,84 @@ def mod17_checks(apk: str) -> None:
+                       "classes4.dex missing ModSettingsSupport methods")
+ 
+ 
++def mod18_checks(apk: str) -> None:
++    """mod.18 导航重定向修复 + versionCode 可辨识：源码/smali/资源/APK 字节码断言。"""
++    version_txt = os.path.join(ROOT, "mod/mod-version.txt")
++    mod_num = open(version_txt, encoding="utf-8").read().strip()
++    check(mod_num == "18", "mod/mod-version.txt=18", "mod/mod-version.txt != 18: %r" % mod_num)
++    expected_version = "1.1.30.60-mod.18"
++
++    nav = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/"
++                               "settings/fragment/SettingsPrefNavigation.smali")
++    ntext = open(nav, encoding="utf-8").read()
++    check("# [MOD] mod.18 disable Nav.AddLocation redirect" in ntext,
++          "SettingsPrefNavigation mod.18 marker present",
++          "SettingsPrefNavigation missing mod.18 marker")
++    mbody = ntext.split(".method public navToAddLocation()V", 1)[-1].split(".end method", 1)[0]
++    check("return-void" in mbody
++          and "invoke-virtual" not in mbody and "invoke-static" not in mbody
++          and "action_global_to_add_location" not in mbody
++          and "NavController" not in mbody and "nav_graph" not in mbody,
++          "navToAddLocation() is pure no-op (no NavController/addlocation redirect)",
++          "navToAddLocation() still invokes NavController/action_global_to_add_location")
++    # 其余导航不能被误伤
++    for keep in ("navToEula", "navToPrivacy", "navToAbout", "navToUnit"):
++        kb = ntext.split(".method public %s()V" % keep, 1)[-1].split(".end method", 1)[0]
++        check("invoke-virtual" in kb and "return-void" in kb,
++              "SettingsPrefNavigation.%s still navigates" % keep,
++              "SettingsPrefNavigation.%s was broken by mod.18" % keep)
++    # 调用点核对：仅 SettingsPrefFragment side-effect 分发 + 接口/Intent 声明，不存在其它必需入口
++    frag = os.path.join(ROOT, "reverse/apk-mod/smali/com/samsung/android/watch/app/setting/settings/"
++                               "fragment/SettingsPrefFragment$observeSideEffect$2.smali")
++    ftext = open(frag, encoding="utf-8").read()
++    check("SettingsPrefNavigation;->navToAddLocation()V" in ftext,
++          "side-effect caller still routes Nav.AddLocation to navToAddLocation",
++          "side-effect caller no longer references navToAddLocation")
++
++    apktool = os.path.join(ROOT, "reverse/apk-mod/apktool.yml")
++    atext = open(apktool, encoding="utf-8").read()
++    vm = re.search(r"versionInfo:\s*\n\s*versionCode:\s*(\d+)\s*\n\s*versionName:\s*([^\s]+)", atext)
++    check(vm is not None and vm.group(1) == "113060018" and vm.group(2) == "1.1.30.60",
++          "apktool.yml versionCode=113060018 versionName=1.1.30.60",
++          "apktool.yml version mismatch: %r" % (vm.groups() if vm else None,))
++
++    # 中英文 mod_settings_version 同步到 mod.18
++    for locale in ("values", "values-zh-rCN"):
++        sp = os.path.join(ROOT, "reverse/apk-mod/res/%s/mod_strings.xml" % locale)
++        st = open(sp, encoding="utf-8").read()
++        check(('>%s<' % expected_version) in st,
++              "%s mod_settings_version=%s" % (locale, expected_version),
++              "%s mod_settings_version not %s" % (locale, expected_version))
++
++    # APK 字节码：classes.dex 中 navToAddLocation 仅 return-void；badging versionCode 已由 badging_checks 检查
++    if os.path.exists(apk):
++        with zipfile.ZipFile(apk) as z:
++            if "classes.dex" in z.namelist():
++                with tempfile.TemporaryDirectory() as tmp:
++                    dex_path = os.path.join(tmp, "classes.dex")
++                    with z.open("classes.dex") as src, open(dex_path, "wb") as dst:
++                        dst.write(src.read())
++                    out = subprocess.run([DEXDUMP, "-d", dex_path],
++                                         capture_output=True, text=True, errors="replace").stdout
++                mm = re.search(
++                    r"\|\[[0-9a-f]+\] com\.samsung\.android\.watch\.app\.setting\.settings\.fragment\."
++                    r"SettingsPrefNavigation\.navToAddLocation:\(\)V\n(.*?)\n\s*catches",
++                    out, re.S)
++                if mm is None:
++                    check(False, "", "dexdump: navToAddLocation method not found in APK classes.dex")
++                else:
++                    dbody = mm.group(1)
++                    n_ins = len(re.findall(r"\|\d{4}: ", dbody))
++                    check(n_ins == 1 and "return-void" in dbody
++                          and "action_global_to_add_location" not in dbody
++                          and "invoke-virtual" not in dbody,
++                          "dexdump: navToAddLocation is single return-void instruction",
++                          "dexdump: navToAddLocation body unexpected:\n" + dbody[:400])
++            else:
++                check(False, "", "APK missing classes.dex")
++
++
++
+ def main() -> int:
+     apk = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_APK
+     manifest = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_MANIFEST
+@@ -936,6 +1014,8 @@ def main() -> int:
+     mod16_checks(apk)
+     print("== mod.17 native settings crash hardening ==")
+     mod17_checks(apk)
++    print("== mod.18 nav redirect no-op + versionCode ==")
++    mod18_checks(apk)
+     print("== Config ==")
+     config_checks()
+     print("== JSON key set ==")
